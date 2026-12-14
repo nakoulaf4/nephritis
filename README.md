@@ -1,4 +1,8 @@
-# Nephritis
+<p align="center">
+  <img src="docs/logo.gif" alt="Nephritis" width="180" />
+</p>
+
+<h1 align="center">Nephritis</h1>
 
 Nephritis is a server- and client-side performance mod for Minecraft (`1.20.1` through `26.1.2`) targeting Forge, NeoForge, and Fabric from a single Stonecutter codebase.
 
