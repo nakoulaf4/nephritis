@@ -1,0 +1,101 @@
+# Configuration & Commands
+
+Nephritis reads and writes `config/nephritis-common.toml` identically on Forge, NeoForge, and Fabric. Any explicit `-Dnephritis.*` JVM property takes priority on initial startup so server launch scripts are never overwritten.
+
+## Presets
+
+Presets can be picked from the in-game config screen (`Mods -> Nephritis -> Config` on Forge/NeoForge) or switched live via `/nephritis preset apply <name>`.
+
+| Setting | `balanced` (default) | `max_performance` | `vanilla_safe` | `compatibility` |
+|---|---|---|---|---|
+| `pathfinding.enabled` | `true` | `true` | `true` | `true` |
+| `pathfinding.weight` | `1.50` | `1.80` | `1.00` | `1.50` |
+| `pathfinding.smooth` | `true` | `true` | `false` | `true` |
+| `pathfinding.sharedCache` | `true` | `true` | `true` | `true` |
+| `pathfinding.cacheTtlTicks` | `600` | `1200` | `300` | `600` |
+| `pathfinding.goalFieldEnabled` | `true` | `true` | `true` | `false` |
+| `pathfinding.goalFieldPartialEnabled` | `true` | `true` | `false` | `false` |
+| `pathfinding.asyncGoalField` | `true` | `true` | `false` | `false` |
+| `pathfinding.goalFieldSlots` | `16` | `24` | `8` | `8` |
+| `pathfinding.goalFieldMaxNodes` | `2500` | `3500` | `1500` | `1500` |
+| `entities.crammingEnabled` | `true` | `true` | `true` | `true` |
+| `entities.crammingNative` | `true` | `true` | `true` | `true` |
+| `entities.entityQueryCache` | `true` | `true` | `true` | `false` |
+| `entities.entityQueryCandidates` | `false` | `true` | `false` | `false` |
+| `entities.colliderSkip` | `true` | `true` | `true` | `false` |
+| `chunks.predictiveChunkForce` | `false` | `true` | `false` | `false` |
+| `compatibility.lithiumCompat` | `"auto"` | `"auto"` | `"auto"` | `"force"` |
+
+## Config Reference (`config/nephritis-common.toml`)
+
+```toml
+[general]
+preset = "BALANCED"
+
+[pathfinding]
+enabled = true
+weight = 1.50
+smooth = true
+sharedCache = true
+cacheTtlTicks = 600
+sessions = "auto"
+goalFieldEnabled = true
+goalFieldPartialEnabled = true
+asyncGoalField = true
+goalFieldSlots = 16
+goalFieldMaxNodes = 2500
+
+[entities]
+crammingEnabled = true
+crammingNative = true
+entityQueryCache = true
+entityQueryCandidates = false
+colliderSkip = true
+
+[chunks]
+predictiveChunkForce = false
+chunkForceInflight = 16
+chunkForceLead = 4
+
+[compatibility]
+logMonitors = false
+lithiumCompat = "auto"
+```
+
+Changing `compatibility.lithiumCompat` requires a restart because mixin filtering runs during bootstrap. Every other option applies immediately at runtime.
+
+## Commands
+
+All commands require OP level 2 (`LEVEL_GAMEMASTERS` on `1.21.11+`).
+
+### General & Config
+
+- `/nephritis status` — prints native backend, SIMD level, Lithium compat state, and live subsystem counters.
+- `/nephritis preset list` — lists presets and marks the active one.
+- `/nephritis preset apply <balanced|max_performance|vanilla_safe|compatibility>` — applies and saves a preset live.
+- `/nephritis config show` — displays current runtime values.
+- `/nephritis config save` — writes current runtime settings to `config/nephritis-common.toml`.
+- `/nephritis config reload` — re-reads `config/nephritis-common.toml` from disk and applies it live.
+
+### Pathfinding
+
+- `/nephritis pathfinding on|off|status|reset` — toggle JPS engine, view stats, or reset after errors.
+- `/nephritis pathfinding weight <1.0..3.0>` — set heuristic weight (`1.0` = strictly optimal, `1.5` = vanilla-like default).
+- `/nephritis pathfinding smooth on|off` — straighten flat staircase segments.
+- `/nephritis pathfinding cache on|off|clear|status` — manage the shared cell cache.
+- `/nephritis pathfinding cache ttl <60..6000>` — max ticks before a shared cache restarts.
+- `/nephritis pathfinding goalfield on|off|partial on|off|slots <1..32>|nodes <256..8192>|status` — tune shared reverse shortest-path trees.
+- `/nephritis pathfinding async on|off|status` — toggle off-thread `GoalField` building (with automatic sync fallback).
+- `/nephritis pathfinding sessions auto|on|off` — control retained per-mob search trees.
+- `/nephritis pathfinding verify on|off` — diagnostic oracle that checks every returned path against vanilla `getNeighbors`.
+- `/nephritis pathfinding compare on|off` — diagnostic A/B runner comparing JPS against vanilla A*.
+
+### Entities, Chunks & Diagnostics
+
+- `/nephritis cramming on|off|status` — toggle batched entity cramming.
+- `/nephritis cramming backend native|java|status` — switch between Rust JNI/Nalim and Java fallback.
+- `/nephritis entityquery cache on|off|status|reset` — manage spatial `AabbGrid` candidate queries and oracle state.
+- `/nephritis entityquery colliderskip on|off|status` — toggle empty entity collision short-circuiting.
+- `/nephritis pregen <1..50>|status|cancel|inflight <1..200>` — resumable center-out world pregenerator.
+- `/nephritis chunkforce on|off|status|inflight <1..128>|lead <2..12>` — predictive chunk loading ahead of moving players.
+- `/nephritis log monitors on|off|status` — periodic 100-tick MSPT and profiler bucket logs.

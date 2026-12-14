@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "package": "me.nakoulaf4.nephritis.mixin",
+  "plugin": "me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin",
+  "compatibilityLevel": "${java_compat}",
+  ${refmap_line}
+  "minVersion": "0.8",
+  "mixins": [
+    "LivingEntityMixin",
+    "AbstractFurnaceBlockEntityAccessorMixin",
+    "LevelChunkInvokerMixin",
+    "LevelChunkTickerGateMixin",
+    "FurnaceStackChangeMixin",
+    "SignEditorChangeMixin",
+    "LevelEntityQueryMixin",
+    "EntityCollideSkipMixin",
+    "EntitySpatialIndexMovementMixin",
+    "HopperExtractHintMixin",
+    "LootableContainerExtractHintMixin",
+    "LevelPathLogMixin",
+    "LevelChunkPathChangeMixin",
+    "PathFinderMixin"${extra_mixins}
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

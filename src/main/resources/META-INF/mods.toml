@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+showAsResourcePack=false
+logoFile="logo.png"
+
+[[mods]]
+modId="nephritis"
+version="${version}"
+displayName="Nephritis"
+authors="nakoulaf4"
+description='''Server and client performance mod with weighted JPS and GoalField pathfinding, native Rust entity cramming, spatial entity query acceleration, idle block entity ticker gating, hopper extract hints, and opt-in redstone network optimization.'''
+
+[[dependencies.nephritis]]
+modId="forge"
+mandatory=true
+versionRange="${loader_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.nephritis]]
+modId="minecraft"
+mandatory=true
+versionRange="${mc_range}"
+ordering="NONE"
+side="BOTH"

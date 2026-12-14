@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "nephritis",
+  "version": "${version}",
+  "name": "Nephritis",
+  "description": "Server and client performance mod with weighted JPS and GoalField pathfinding, native Rust entity cramming, spatial entity query acceleration, idle block entity ticker gating, hopper extract hints, and opt-in redstone network optimization.",
+  "authors": [
+    "nakoulaf4"
+  ],
+  "license": "MIT",
+  "icon": "logo.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "me.nakoulaf4.nephritis.Nephritis"
+    ],
+    "client": [
+      "me.nakoulaf4.nephritis.client.NephritisClient"
+    ]
+  },
+  "mixins": [
+    "nephritis.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "${mc_range}",
+    "java": ">=${java_version}",
+    "fabric-api": "*"
+  }
+}
