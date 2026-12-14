@@ -1,3 +1,5 @@
+#![cfg_attr(not(target_arch = "x86_64"), allow(dead_code, unused_imports))]
+
 use core::sync::atomic::{AtomicI32, Ordering};
 
 #[cfg_attr(not(test), allow(dead_code))]

@@ -1,3 +1,5 @@
+#![cfg_attr(not(target_arch = "x86_64"), allow(dead_code, unused_imports))]
+
 #[cfg(target_arch = "x86_64")]
 use crate::simd::{self, Simd};
 use crate::{FLAG_NO_PHYSICS, FLAG_PASSENGER, FLAG_PUSHABLE, FLAG_VEHICLE};
