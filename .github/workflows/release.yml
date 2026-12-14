@@ -96,6 +96,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: Nephritis ${{ github.ref_name }}
+          generate_release_notes: true
           files: |
             build/releases/standalone/*.jar
             build/releases/universal/*.jar

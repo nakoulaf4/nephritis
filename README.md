@@ -12,11 +12,11 @@ It focuses on the main-thread hotspots that hit high-entity worlds and busy serv
 
 | Minecraft | Range | Forge / NeoForge | Fabric | Universal JAR |
 |---|---|---|---|---|
-| 1.20.1 | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-1.0.0+mc1.20.1-universal.jar` |
-| 1.21.1 | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-1.0.0+mc1.21.1-universal.jar` |
-| 1.21.4 | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-1.0.0+mc1.21.4-universal.jar` |
-| 1.21.11 | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-1.0.0+mc1.21.11-universal.jar` |
-| 26.1.2 | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-1.0.0+mc26.1.2-universal.jar` |
+| 1.20.1 | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-1.1.0+mc1.20.1-universal.jar` |
+| 1.21.1 | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-1.1.0+mc1.21.1-universal.jar` |
+| 1.21.4 | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-1.1.0+mc1.21.4-universal.jar` |
+| 1.21.11 | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-1.1.0+mc1.21.11-universal.jar` |
+| 26.1.2 | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-1.1.0+mc26.1.2-universal.jar` |
 
 Standalone loader JARs (`-forge`, `-neoforge`, `-fabric`) and merged per-version universal JARs (`-universal`, bundling Fabric + Forge/NeoForge via native Jar-in-Jar) are both produced by the build.
 
