@@ -16,6 +16,9 @@
     ],
     "client": [
       "me.nakoulaf4.nephritis.client.NephritisClient"
+    ],
+    "modmenu": [
+      "me.nakoulaf4.nephritis.client.NephritisModMenu"
     ]
   },
   "mixins": [

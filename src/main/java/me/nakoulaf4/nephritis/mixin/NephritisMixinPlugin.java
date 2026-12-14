@@ -119,6 +119,11 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             return false;
         }
         *///? }
+        //? if >=26.1 {
+        /*if ("LevelChunkSectionFluidMixin".equals(simpleName) || "EntityFluidSkipMixin".equals(simpleName)) {
+            return false;
+        }
+        *///? }
         ensureDetected();
         if (!lithiumCompatActive) {
             return true;

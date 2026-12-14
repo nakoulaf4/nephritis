@@ -38,4 +38,21 @@ public final class ChangeLog {
         }
         return true;
     }
+
+    public synchronized boolean anyInBox(long since, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        if (head == since) return false;
+        if (head - since > CAP) return true;
+        for (long i = since; i < head; i++) {
+            long p = ring[(int) i & (CAP - 1)];
+            int x = Pos.x(p);
+            int y = Pos.y(p);
+            int z = Pos.z(p);
+            if (y == CHUNK_Y) {
+                if (x <= maxX && x + 15 >= minX && z <= maxZ && z + 15 >= minZ) return true;
+            } else {
+                if (x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ) return true;
+            }
+        }
+        return false;
+    }
 }

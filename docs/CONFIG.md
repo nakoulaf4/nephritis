@@ -4,27 +4,32 @@ Nephritis reads and writes `config/nephritis-common.toml` identically on Forge, 
 
 ## Presets
 
-Presets can be picked from the in-game config screen (`Mods -> Nephritis -> Config` on Forge/NeoForge) or switched live via `/nephritis preset apply <name>`.
+Presets can be picked from the in-game config screen (`Mods -> Nephritis -> Config` on Forge/NeoForge, or via Mod Menu on Fabric) or switched live via `/nephritis preset apply <name>`.
 
 | Setting | `balanced` (default) | `max_performance` | `vanilla_safe` | `compatibility` |
 |---|---|---|---|---|
 | `pathfinding.enabled` | `true` | `true` | `true` | `true` |
-| `pathfinding.weight` | `1.50` | `1.80` | `1.00` | `1.50` |
-| `pathfinding.smooth` | `true` | `true` | `false` | `true` |
+| `pathfinding.weight` | `1.50` | `1.50` | `1.00` | `1.25` |
+| `pathfinding.smooth` | `true` | `true` | `true` | `false` |
 | `pathfinding.sharedCache` | `true` | `true` | `true` | `true` |
-| `pathfinding.cacheTtlTicks` | `600` | `1200` | `300` | `600` |
+| `pathfinding.cacheTtlTicks` | `600` | `1200` | `400` | `300` |
+| `pathfinding.sessions` | `"auto"` | `"auto"` | `"auto"` | `"off"` |
 | `pathfinding.goalFieldEnabled` | `true` | `true` | `true` | `false` |
 | `pathfinding.goalFieldPartialEnabled` | `true` | `true` | `false` | `false` |
 | `pathfinding.asyncGoalField` | `true` | `true` | `false` | `false` |
-| `pathfinding.goalFieldSlots` | `16` | `24` | `8` | `8` |
+| `pathfinding.distanceLod` | `false` | `true` | `false` | `false` |
+| `pathfinding.goalFieldSlots` | `16` | `24` | `8` | `4` |
 | `pathfinding.goalFieldMaxNodes` | `2500` | `3500` | `1500` | `1500` |
 | `entities.crammingEnabled` | `true` | `true` | `true` | `true` |
 | `entities.crammingNative` | `true` | `true` | `true` | `true` |
 | `entities.entityQueryCache` | `true` | `true` | `true` | `false` |
 | `entities.entityQueryCandidates` | `false` | `true` | `false` | `false` |
 | `entities.colliderSkip` | `true` | `true` | `true` | `false` |
+| `entities.sensingCache` | `true` | `true` | `false` | `false` |
+| `entities.fluidCheckSkip` | `true` | `true` | `true` | `false` |
+| `entities.supportingBlockFastPath` | `true` | `true` | `true` | `false` |
 | `chunks.predictiveChunkForce` | `false` | `true` | `false` | `false` |
-| `compatibility.lithiumCompat` | `"auto"` | `"auto"` | `"auto"` | `"force"` |
+| `compatibility.lithiumCompat` | `"auto"` | `"auto"` | `"auto"` | `"auto"` |
 
 ## Config Reference (`config/nephritis-common.toml`)
 
@@ -42,6 +47,7 @@ sessions = "auto"
 goalFieldEnabled = true
 goalFieldPartialEnabled = true
 asyncGoalField = true
+distanceLod = false
 goalFieldSlots = 16
 goalFieldMaxNodes = 2500
 
@@ -51,6 +57,9 @@ crammingNative = true
 entityQueryCache = true
 entityQueryCandidates = false
 colliderSkip = true
+sensingCache = true
+fluidCheckSkip = true
+supportingBlockFastPath = true
 
 [chunks]
 predictiveChunkForce = false
@@ -86,6 +95,7 @@ All commands require OP level 2 (`LEVEL_GAMEMASTERS` on `1.21.11+`).
 - `/nephritis pathfinding cache ttl <60..6000>` — max ticks before a shared cache restarts.
 - `/nephritis pathfinding goalfield on|off|partial on|off|slots <1..32>|nodes <256..8192>|status` — tune shared reverse shortest-path trees.
 - `/nephritis pathfinding async on|off|status` — toggle off-thread `GoalField` building (with automatic sync fallback).
+- `/nephritis pathfinding lod on|off|status` — toggle distance-based pathfinding node-budget LOD for distant mobs.
 - `/nephritis pathfinding sessions auto|on|off` — control retained per-mob search trees.
 - `/nephritis pathfinding verify on|off` — diagnostic oracle that checks every returned path against vanilla `getNeighbors`.
 - `/nephritis pathfinding compare on|off` — diagnostic A/B runner comparing JPS against vanilla A*.
@@ -96,6 +106,9 @@ All commands require OP level 2 (`LEVEL_GAMEMASTERS` on `1.21.11+`).
 - `/nephritis cramming backend native|java|status` — switch between Rust JNI/Nalim and Java fallback.
 - `/nephritis entityquery cache on|off|status|reset` — manage spatial `AabbGrid` candidate queries and oracle state.
 - `/nephritis entityquery colliderskip on|off|status` — toggle empty entity collision short-circuiting.
+- `/nephritis sensing on|off|status` — toggle `Sensing` line-of-sight cache and fast DDA raycaster.
+- `/nephritis fluidskip on|off|status` — toggle per-section empty fluid check skipping (`1.20.1`–`1.21.11`; native on `26.1+`).
+- `/nephritis supportfast on|off|status` — toggle O(1) full-cube `findSupportingBlock` fast-path.
 - `/nephritis pregen <1..50>|status|cancel|inflight <1..200>` — resumable center-out world pregenerator.
 - `/nephritis chunkforce on|off|status|inflight <1..128>|lead <2..12>` — predictive chunk loading ahead of moving players.
 - `/nephritis log monitors on|off|status` — periodic 100-tick MSPT and profiler bucket logs.

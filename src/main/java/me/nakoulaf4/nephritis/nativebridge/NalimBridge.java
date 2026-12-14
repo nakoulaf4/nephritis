@@ -435,6 +435,7 @@ public final class NalimBridge {
         String prefix;
         String ext;
         boolean windows = os.contains("win");
+        boolean macos = os.contains("mac") || os.contains("darwin");
         if (windows) {
             if (!(arch.equals("amd64") || arch.equals("x86_64") || arch.equals("x64"))) {
                 throw new IOException("Unsupported Windows architecture for Nephritis native backend: " + arch);
@@ -452,11 +453,21 @@ public final class NalimBridge {
             }
             prefix = "libnephritis_native";
             ext = ".so";
+        } else if (macos) {
+            if (arch.contains("aarch64") || arch.contains("arm64")) {
+                resource = "/assets/nephritis/natives/macos-aarch64/libnephritis_native.dylib";
+            } else if (arch.equals("amd64") || arch.equals("x86_64") || arch.equals("x64")) {
+                resource = "/assets/nephritis/natives/macos/libnephritis_native.dylib";
+            } else {
+                throw new IOException("Unsupported macOS architecture for Nephritis native backend: " + arch);
+            }
+            prefix = "libnephritis_native";
+            ext = ".dylib";
         } else {
             throw new IOException("Unsupported OS for Nephritis native backend: " + os);
         }
 
-        Path dir = Path.of(System.getProperty("java.io.tmpdir"), "nephritis-native", "1.20.1");
+        Path dir = Path.of(System.getProperty("java.io.tmpdir"), "nephritis-native", "v1");
         Files.createDirectories(dir);
 
         byte[] bytes;
@@ -469,7 +480,7 @@ public final class NalimBridge {
             hash = sha256(bytes);
             nativeResource = resource;
             nativeSha256 = hash;
-            String problem = headerProblem(windows, bytes);
+            String problem = headerProblem(windows, macos, bytes);
             if (problem != null) {
                 throw new CorruptNativeException(resource, problem);
             }
@@ -509,7 +520,7 @@ public final class NalimBridge {
             && expectedHash.equalsIgnoreCase(sha256(Files.readAllBytes(path)));
     }
 
-    private static String headerProblem(boolean windows, byte[] bytes) {
+    private static String headerProblem(boolean windows, boolean macos, byte[] bytes) {
         if (windows) {
             if (bytes.length < 0x40 || bytes[0] != 'M' || bytes[1] != 'Z') {
                 return "missing MZ header";
@@ -526,6 +537,14 @@ public final class NalimBridge {
             int machine = buffer.getShort(peOffset + 4) & 0xFFFF;
             if (machine != 0x8664) {
                 return "machine is 0x" + Integer.toHexString(machine) + ", expected 0x8664";
+            }
+            return null;
+        }
+        if (macos) {
+            if (bytes.length < 4) return "missing Mach-O header";
+            int magic = ByteBuffer.wrap(bytes, 0, 4).order(ByteOrder.BIG_ENDIAN).getInt();
+            if (magic != 0xFEEDFACF && magic != 0xCFFAEDFE && magic != 0xCAFEBABE && magic != 0xBEBAFECA) {
+                return "invalid Mach-O magic 0x" + Integer.toHexString(magic);
             }
             return null;
         }

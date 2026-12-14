@@ -58,6 +58,10 @@ final class PathingCommand {
             .then(Commands.literal("async")
                 .then(Commands.literal("on").executes(ctx -> asyncMode(ctx.getSource(), true)))
                 .then(Commands.literal("off").executes(ctx -> asyncMode(ctx.getSource(), false)))
+                .then(Commands.literal("status").executes(ctx -> goalFieldStatus(ctx.getSource()))))
+            .then(Commands.literal("lod")
+                .then(Commands.literal("on").executes(ctx -> lodMode(ctx.getSource(), true)))
+                .then(Commands.literal("off").executes(ctx -> lodMode(ctx.getSource(), false)))
                 .then(Commands.literal("status").executes(ctx -> goalFieldStatus(ctx.getSource()))));
     }
 
@@ -162,11 +166,18 @@ final class PathingCommand {
         return 1;
     }
 
+    private static int lodMode(CommandSourceStack source, boolean value) {
+        JpsPathEngine.setDistanceLod(value);
+        source.sendSuccess(() -> Component.literal("Nephritis pathfinding distance LOD: " + (value ? "ON" : "OFF")), true);
+        return 1;
+    }
+
     private static int goalFieldStatus(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("Nephritis pathfinding GoalField: "
             + (JpsPathEngine.isGoalFieldEnabled() ? "ON" : "OFF")
             + ", partial=" + (JpsPathEngine.isGoalFieldPartialEnabled() ? "ON" : "OFF")
             + ", async=" + (JpsPathEngine.isAsyncPathfinding() ? "ON" : "OFF")
+            + ", distanceLod=" + (JpsPathEngine.isDistanceLod() ? "ON" : "OFF")
             + ", slots=" + JpsPathEngine.getGoalFieldSlots()
             + ", maxNodes=" + JpsPathEngine.getGoalFieldMaxNodes()), false);
         return JpsPathEngine.isGoalFieldEnabled() ? 1 : 0;

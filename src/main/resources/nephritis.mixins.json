@@ -15,6 +15,7 @@
     "LevelEntityQueryMixin",
     "EntityCollideSkipMixin",
     "EntitySpatialIndexMovementMixin",
+    "SensingCacheMixin",
     "HopperExtractHintMixin",
     "LootableContainerExtractHintMixin",
     "LevelPathLogMixin",

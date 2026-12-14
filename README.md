@@ -6,7 +6,7 @@
 
 Nephritis is a server- and client-side performance mod for Minecraft (`1.20.1` through `26.1.2`) targeting Forge, NeoForge, and Fabric from a single Stonecutter codebase.
 
-It focuses on the main-thread hotspots that hit high-entity worlds and busy servers hardest: mob pathfinding, entity cramming, spatial entity collision checks, idle block-entity ticking, and hopper slot scans. No JVM flags are required — the bundled Rust library loads automatically via JNI on startup and falls back to pure Java on unsupported platforms.
+It focuses on the main-thread hotspots that hit high-entity worlds and busy servers hardest: mob pathfinding, entity cramming, line-of-sight checks, fluid section scans, supporting-block lookups, spatial entity collisions, idle block-entity ticking, and hopper slot scans. No JVM flags are required — the bundled Rust library loads automatically via JNI on startup (Windows x64, Linux x64/ARM64, macOS ARM64) and falls back to pure Java on unsupported platforms.
 
 ## Supported Versions
 
@@ -22,8 +22,11 @@ Standalone loader JARs (`-forge`, `-neoforge`, `-fabric`) and merged per-version
 
 ## What It Optimizes
 
-- **Pathfinding (Weighted JPS + Shared Cell Cache + Async GoalField):** Replaces vanilla `PathFinder`'s A* search for walking mobs (`WalkNodeEvaluator`) while delegating block classification and malus pricing back to vanilla so modded blocks and custom mob rules still work. When a crowd chases the same target (including unreachable or caged targets), Nephritis builds a shared reverse shortest-path tree (`GoalField`) off-thread on an immutable snapshot of the shared cell cache, with automatic synchronous fallback if the snapshot is cold or stale. See [docs/PATHFINDING.md](docs/PATHFINDING.md).
-- **Entity Cramming (Rust SIMD / JNI):** Batches `LivingEntity#pushEntities` once per server tick per level using a spatial hash grid and an AVX2/NEON-accelerated Rust kernel (loaded via JNI out of the box, optional Nalim bridge, or automatic pure-Java fallback).
+- **Pathfinding (Weighted JPS + Shared Cell Cache + Async GoalField + Distance LOD):** Replaces vanilla `PathFinder`'s A* search for walking mobs (`WalkNodeEvaluator`) while delegating block classification and malus pricing back to vanilla so modded blocks and custom mob rules still work. When a crowd chases the same target (including unreachable or caged targets), Nephritis builds a shared reverse shortest-path tree (`GoalField`) off-thread on an immutable snapshot of the shared cell cache, with automatic synchronous fallback if the snapshot is cold or stale. Optional distance-based node-budget LOD (`Max Perf` preset) scales budgets down for mobs far from players. See [docs/PATHFINDING.md](docs/PATHFINDING.md).
+- **Entity Cramming (Rust SIMD / JNI + Tracked Mob List):** Batches `LivingEntity#pushEntities` once per server tick per level using an O(1) tracked mob list, zero-allocation native input packing, and an AVX2/NEON-accelerated Rust kernel (loaded via JNI out of the box, optional Nalim bridge, or automatic pure-Java fallback).
+- **Line-of-Sight Fast DDA & Sensing Cache:** Accelerates `LivingEntity#hasLineOfSight` with an exact zero-allocation DDA raycaster (chunk/section caching, direct `AIR` skip, zero `getFluidState` calls for `Fluid.NONE`) backed by a per-mob `Sensing` cache invalidated on movement or intervening block changes.
+- **Per-Section Fluid Check Fast-Skip (`1.20.1`–`1.21.11`):** Tracks a lazy fluid block count per `LevelChunkSection` so `Entity#updateFluidHeightAndDoFluidPushing` skips block-by-block scans whenever overlapping sections contain zero fluid blocks (automatically disabled on `26.1+`, where Mojang added `LevelChunkSection#hasFluid()` natively).
+- **Supporting-Block Fast-Path:** Handles interior full-cube `CollisionGetter#findSupportingBlock` queries in O(1) directly from the chunk section without allocating a full `VoxelShape` block-collision sweep, falling back to vanilla on edges, slabs, stairs, and partial blocks.
 - **Entity Collision Skip & Spatial Query Index:** Maintains a structure-of-arrays `AabbGrid` to short-circuit empty `ServerLevel#getEntityCollisions` calls without `@Redirect` on `Entity#collide`. Optional candidate queries for `Level#getEntities` are guarded by a sampled vanilla oracle that automatically disables itself on any mismatch.
 - **Idle Block Entity Ticker Gate:** Suspends server tickers for idle furnaces, blast furnaces, smokers, and signs when no work or editor is active, waking them as soon as inventory or editor state changes.
 - **Hopper Extract Hints:** Tracks the first non-empty slot on containers so hoppers avoid rescanning leading empty slots every cooldown.
@@ -33,14 +36,15 @@ Standalone loader JARs (`-forge`, `-neoforge`, `-fabric`) and merged per-version
 
 Measured on a dedicated server (Intel Core i5-13400F, Java 17, 4 GiB heap, Minecraft 1.20.1, standalone Nephritis with zero JVM arguments and JNI + Rust AVX2 active) over 100-tick windows on two stress-test arenas with ~1,000 zombies chasing a villager on Hard difficulty:
 
-| World | Setup | Avg MSPT | Max Tick | Ticks > 50 ms | Pathfinding / 100t |
-|---|---|---|---|---|---|
-| Open arena (~1,021 entities) | Vanilla | 136.43 ms | 229.16 ms | 100 / 100 | — |
-| Open arena (~1,021 entities) | Nephritis (sync GoalField) | 18.55 ms | 30.85–68.77 ms | 1 / 300 | 428 ms |
-| Open arena (~1,021 entities) | Nephritis (async GoalField) | 17.52 ms | 24.64–27.78 ms | 0 / 300 | 189 ms |
-| Obstacle arena (~1,006 entities) | Nephritis (async GoalField) | 15.65 ms | 25.11–30.49 ms | 0 / 300 | 152 ms |
+| World | Setup | Avg MSPT | Max Tick | Ticks > 50 ms |
+|---|---|---|---|---|
+| Open arena (~1,021 entities) | Vanilla | 136.43 ms | 229.16 ms | 100 / 100 |
+| Open arena (~1,021 entities) | Nephritis (base JPS + Cramming + ColliderSkip) | 19.59 ms | 25–35 ms | 0 / 600 |
+| Open arena (~1,021 entities) | Nephritis (all entity fast-paths ON) | 17.60 ms | 24–30 ms | 0 / 600 |
+| Obstacle arena (~1,006 entities) | Nephritis (base JPS + Cramming + ColliderSkip) | 16.92 ms | 25–32 ms | 0 / 600 |
+| Obstacle arena (~1,006 entities) | Nephritis (all entity fast-paths ON) | 14.97 ms | 22–28 ms | 0 / 600 |
 
-With Harium 2.0 (Lithium port) + ModernFix 5.28.9 installed alongside Nephritis in an integrated client world (~930 entities), average tick time dropped from ~56 ms (Harium alone) to 14.7 ms.
+Single-JVM P-core ABAB measurements show an additional ~2.0 ms/tick (-10.2% to -11.5%) reduction from the Sensing/FastLineOfSight, FluidCheckSkip, and SupportingBlockFastPath engines on top of base Nephritis. With Harium 2.0 (Lithium port) + ModernFix 5.28.9 installed alongside Nephritis in an integrated client world (~930 entities), average tick time dropped from ~56 ms (Harium alone) to 14.7 ms.
 
 ## Compatibility
 
@@ -55,7 +59,7 @@ Override detection in `config/nephritis-common.toml` (`lithiumCompat = "auto" | 
 1. Drop the JAR matching your Minecraft version and loader (or the `-universal` JAR) into `mods/`.
 2. Start the game or server once to generate `config/nephritis-common.toml`.
 3. Edit settings in any of three ways:
-   - **In-game GUI (Forge / NeoForge):** `Mods -> Nephritis -> Config`
+   - **In-game GUI:** `Mods -> Nephritis -> Config` on Forge / NeoForge, or via **Mod Menu** on Fabric
    - **Commands (OP level 2+):** `/nephritis status`, `/nephritis preset apply <preset>`, `/nephritis config show|save|reload`
    - **Config file:** `config/nephritis-common.toml`
 

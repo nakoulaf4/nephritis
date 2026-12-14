@@ -84,6 +84,7 @@ public final class JpsPathEngine {
     private static volatile boolean goalFieldEnabled = readBoolean(PROPERTY + ".goalfield", true);
     private static volatile boolean goalFieldPartialEnabled = readBoolean(PROPERTY + ".goalfield.partial", true);
     private static volatile boolean asyncGoalFieldEnabled = readBoolean(PROPERTY + ".async", true);
+    private static volatile boolean distanceLodEnabled = readBoolean(PROPERTY + ".distanceLod", false);
     private static volatile int goalFieldSlots = clampInt(Integer.getInteger(PROPERTY + ".goalfield.slots", DEFAULT_GOAL_FIELD_SLOTS), MIN_GOAL_FIELD_SLOTS, MAX_GOAL_FIELD_SLOTS);
     private static volatile int goalFieldMaxNodes = clampInt(Integer.getInteger(PROPERTY + ".goalfield.maxNodes", DEFAULT_GOAL_FIELD_MAX_NODES), MIN_GOAL_FIELD_MAX_NODES, MAX_GOAL_FIELD_MAX_NODES);
     private static volatile int sessionMode = readSessionMode();
@@ -624,7 +625,11 @@ public final class JpsPathEngine {
             Config config = pool.config;
             limits(config, mob);
             config.hWeight = w;
-            config.maxNodes = Math.max(1, (int) ((float) maxVisitedNodes * multiplier));
+            int budget = Math.max(1, (int) ((float) maxVisitedNodes * multiplier));
+            if (distanceLodEnabled) {
+                budget = applyDistanceLod(level, mob, budget);
+            }
+            config.maxNodes = budget;
             config.maxRange = range;
             config.reach = reach;
             long kind = JpsTerrain.scan(walk, view, mob, pool.table);
@@ -1119,6 +1124,34 @@ public final class JpsPathEngine {
 
     public static boolean isAsyncPathfinding() {
         return asyncGoalFieldEnabled;
+    }
+
+    public static boolean isDistanceLod() {
+        return distanceLodEnabled;
+    }
+
+    public static void setDistanceLod(boolean value) {
+        distanceLodEnabled = value;
+    }
+
+    private static int applyDistanceLod(Level level, Mob mob, int budget) {
+        var players = level.players();
+        if (players.isEmpty()) return budget;
+        double mx = mob.getX();
+        double my = mob.getY();
+        double mz = mob.getZ();
+        double nearestSq = Double.MAX_VALUE;
+        for (int i = 0; i < players.size(); i++) {
+            var p = players.get(i);
+            double dx = p.getX() - mx;
+            double dy = p.getY() - my;
+            double dz = p.getZ() - mz;
+            double d = dx * dx + dy * dy + dz * dz;
+            if (d < nearestSq) nearestSq = d;
+        }
+        if (nearestSq > 4096.0D) return Math.max(24, budget >>> 2);
+        if (nearestSq > 1024.0D) return Math.max(32, budget >>> 1);
+        return budget;
     }
 
     public static void setAsyncPathfinding(boolean value) {

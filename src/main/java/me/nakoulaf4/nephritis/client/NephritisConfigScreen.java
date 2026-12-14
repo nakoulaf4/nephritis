@@ -7,6 +7,9 @@ import me.nakoulaf4.nephritis.config.NephritisPreset;
 import me.nakoulaf4.nephritis.entity.ColliderSkip;
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
+import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
+import me.nakoulaf4.nephritis.entity.SensingCache;
+import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
 import me.nakoulaf4.nephritis.nativebridge.NalimBridge;
@@ -199,6 +202,13 @@ public final class NephritisConfigScreen extends Screen {
                 "Lead distance in chunks ahead of player velocity."
             ));
 
+            addToggle(col1, row0 + rowStep * 4, colW, "Sensing LoS Cache", draft.sensingCache,
+                "Reuse mob line-of-sight results across ticks when eye positions and intervening blocks are unchanged.",
+                v -> { draft.sensingCache = v; init(); });
+            addToggle(col2, row0 + rowStep * 4, colW, "Fluid Section Skip", draft.fluidCheckSkip,
+                "Skip entity fluid checks when overlapping chunk sections contain zero fluid blocks.",
+                v -> { draft.fluidCheckSkip = v; init(); });
+
         } else {
             addCycle(col1, row0, colW, "Lithium Compat*", draft.lithiumCompat, LITHIUM_MODES,
                 "Auto-yield overlapping mixins to Harium/Radium/Canary/Lithium. *Requires restart to change Mixins.",
@@ -207,14 +217,21 @@ public final class NephritisConfigScreen extends Screen {
                 "Build GoalFields off-thread on immutable snapshots with guaranteed sync fallback.",
                 v -> { draft.asyncPathfinding = v; init(); });
 
-            addToggle(col1, row0 + rowStep, colW, "Monitor Logs", draft.logMonitors,
+            addToggle(col1, row0 + rowStep, colW, "Support Block FastPath", draft.supportingBlockFastPath,
+                "Fast O(1) full-cube check for CollisionGetter#findSupportingBlock.",
+                v -> { draft.supportingBlockFastPath = v; init(); });
+            addToggle(col2, row0 + rowStep, colW, "Path Distance LOD", draft.distanceLod,
+                "Scale down pathfinding node budget for mobs far from any player (>32 / >64 blocks).",
+                v -> { draft.distanceLod = v; init(); });
+
+            addToggle(col1, row0 + rowStep * 2, colW, "Monitor Logs", draft.logMonitors,
                 "Write periodic 100-tick MSPT & subsystem summaries to latest.log.",
                 v -> { draft.logMonitors = v; init(); });
-            addToggle(col2, row0 + rowStep, colW, "Path Verify (Oracle)", draft.pathVerify,
+            addToggle(col2, row0 + rowStep * 2, colW, "Path Verify (Oracle)", draft.pathVerify,
                 "Check every returned path against vanilla getNeighbors (diagnostic; adds CPU cost).",
                 v -> { draft.pathVerify = v; init(); });
 
-            addToggle(col1, row0 + rowStep * 2, colW, "Path Compare (A/B)", draft.pathCompare,
+            addToggle(col1, row0 + rowStep * 3, colW, "Path Compare (A/B)", draft.pathCompare,
                 "Run vanilla A* alongside JPS for timing comparison (diagnostic; high CPU cost).",
                 v -> { draft.pathCompare = v; init(); });
             addRenderableWidget(Button.builder(
@@ -224,7 +241,7 @@ public final class NephritisConfigScreen extends Screen {
                     EntityQueryIndex.resetOracle();
                     flash("Pathfinding caches cleared & EntityQuery oracle reset.");
                 }
-            ).bounds(col2, row0 + rowStep * 2, colW, 20)
+            ).bounds(col2, row0 + rowStep * 3, colW, 20)
              .tooltip(Tooltip.create(Component.literal("Drops shared path caches & resets EntityQuery oracle.")))
              .build());
         }
@@ -336,8 +353,8 @@ public final class NephritisConfigScreen extends Screen {
         gui.centeredText(this.font, trimToWidth(subLine, panelW), this.width / 2, 55, subColor);
 
         if (activeTab == TAB_COMPAT) {
-            int infoY = 162;
-            if (infoY + 42 < panelBottom) {
+            int infoY = 184;
+            if (infoY + 34 < panelBottom) {
                 gui.text(this.font, "Native backend: " + NalimBridge.backendName()
                     + " (transport=" + NalimBridge.transportName() + ", SIMD=" + NalimBridge.aabbKernel() + ")",
                     left + 2, infoY, 0xFFE0E0E0, false);
@@ -387,8 +404,8 @@ public final class NephritisConfigScreen extends Screen {
         gui.drawCenteredString(this.font, trimToWidth(subLine, panelW), this.width / 2, 55, subColor);
 
         if (activeTab == TAB_COMPAT) {
-            int infoY = 162;
-            if (infoY + 42 < panelBottom) {
+            int infoY = 184;
+            if (infoY + 34 < panelBottom) {
                 gui.drawString(this.font, "Native backend: " + NalimBridge.backendName()
                     + " (transport=" + NalimBridge.transportName() + ", SIMD=" + NalimBridge.aabbKernel() + ")",
                     left + 2, infoY, 0xFFE0E0E0, false);
@@ -431,8 +448,8 @@ public final class NephritisConfigScreen extends Screen {
         gui.drawCenteredString(this.font, trimToWidth(subLine, panelW), this.width / 2, 55, subColor);
 
         if (activeTab == TAB_COMPAT) {
-            int infoY = 162;
-            if (infoY + 42 < panelBottom) {
+            int infoY = 184;
+            if (infoY + 34 < panelBottom) {
                 gui.drawString(this.font, "Native backend: " + NalimBridge.backendName()
                     + " (transport=" + NalimBridge.transportName() + ", SIMD=" + NalimBridge.aabbKernel() + ")",
                     left + 2, infoY, 0xFFE0E0E0, false);
@@ -506,6 +523,7 @@ public final class NephritisConfigScreen extends Screen {
         boolean goalFieldEnabled;
         boolean goalFieldPartialEnabled;
         boolean asyncPathfinding;
+        boolean distanceLod;
         int goalFieldSlots;
         int goalFieldMaxNodes;
 
@@ -514,6 +532,9 @@ public final class NephritisConfigScreen extends Screen {
         boolean entityQueryCache;
         boolean entityQueryCandidates;
         boolean colliderSkip;
+        boolean sensingCache;
+        boolean fluidCheckSkip;
+        boolean supportingBlockFastPath;
 
         boolean chunkForceEnabled;
         int chunkForceInflight;
@@ -535,6 +556,7 @@ public final class NephritisConfigScreen extends Screen {
             d.goalFieldEnabled = JpsPathEngine.isGoalFieldEnabled();
             d.goalFieldPartialEnabled = JpsPathEngine.isGoalFieldPartialEnabled();
             d.asyncPathfinding = JpsPathEngine.isAsyncPathfinding();
+            d.distanceLod = JpsPathEngine.isDistanceLod();
             d.goalFieldSlots = JpsPathEngine.getGoalFieldSlots();
             d.goalFieldMaxNodes = JpsPathEngine.getGoalFieldMaxNodes();
 
@@ -543,6 +565,9 @@ public final class NephritisConfigScreen extends Screen {
             d.entityQueryCache = EntityQueryIndex.isEnabled();
             d.entityQueryCandidates = EntityQueryIndex.isCandidatesEnabled();
             d.colliderSkip = ColliderSkip.isEnabled();
+            d.sensingCache = SensingCache.isEnabled();
+            d.fluidCheckSkip = FluidCheckSkip.isEnabled();
+            d.supportingBlockFastPath = SupportingBlockFastPath.isEnabled();
 
             d.chunkForceEnabled = PredictiveChunkForce.isEnabled();
             d.chunkForceInflight = PredictiveChunkForce.getInflight();
@@ -565,6 +590,7 @@ public final class NephritisConfigScreen extends Screen {
             goalFieldEnabled = p.goalFieldEnabled;
             goalFieldPartialEnabled = p.goalFieldPartialEnabled;
             asyncPathfinding = p.asyncPathfinding;
+            distanceLod = p.distanceLod;
             goalFieldSlots = p.goalFieldSlots;
             goalFieldMaxNodes = p.goalFieldMaxNodes;
             crammingEnabled = p.crammingEnabled;
@@ -572,6 +598,9 @@ public final class NephritisConfigScreen extends Screen {
             entityQueryCache = p.entityQueryCache;
             entityQueryCandidates = p.entityQueryCandidates;
             colliderSkip = p.colliderSkip;
+            sensingCache = p.sensingCache;
+            fluidCheckSkip = p.fluidCheckSkip;
+            supportingBlockFastPath = p.supportingBlockFastPath;
             chunkForceEnabled = p.chunkForceEnabled;
             chunkForceInflight = p.chunkForceInflight;
             chunkForceLead = p.chunkForceLead;
@@ -590,6 +619,7 @@ public final class NephritisConfigScreen extends Screen {
                     && goalFieldEnabled == p.goalFieldEnabled
                     && goalFieldPartialEnabled == p.goalFieldPartialEnabled
                     && asyncPathfinding == p.asyncPathfinding
+                    && distanceLod == p.distanceLod
                     && goalFieldSlots == p.goalFieldSlots
                     && goalFieldMaxNodes == p.goalFieldMaxNodes
                     && crammingEnabled == p.crammingEnabled
@@ -597,6 +627,9 @@ public final class NephritisConfigScreen extends Screen {
                     && entityQueryCache == p.entityQueryCache
                     && entityQueryCandidates == p.entityQueryCandidates
                     && colliderSkip == p.colliderSkip
+                    && sensingCache == p.sensingCache
+                    && fluidCheckSkip == p.fluidCheckSkip
+                    && supportingBlockFastPath == p.supportingBlockFastPath
                     && chunkForceEnabled == p.chunkForceEnabled
                     && chunkForceInflight == p.chunkForceInflight
                     && chunkForceLead == p.chunkForceLead
@@ -619,6 +652,7 @@ public final class NephritisConfigScreen extends Screen {
                 NephritisConfig.GOAL_FIELD_ENABLED.set(goalFieldEnabled);
                 NephritisConfig.GOAL_FIELD_PARTIAL.set(goalFieldPartialEnabled);
                 NephritisConfig.ASYNC_PATHFINDING.set(asyncPathfinding);
+                NephritisConfig.DISTANCE_LOD.set(distanceLod);
                 NephritisConfig.GOAL_FIELD_SLOTS.set(goalFieldSlots);
                 NephritisConfig.GOAL_FIELD_MAX_NODES.set(goalFieldMaxNodes);
                 NephritisConfig.CRAMMING_ENABLED.set(crammingEnabled);
@@ -626,6 +660,9 @@ public final class NephritisConfigScreen extends Screen {
                 NephritisConfig.ENTITY_QUERY_CACHE.set(entityQueryCache);
                 NephritisConfig.ENTITY_QUERY_CANDIDATES.set(entityQueryCandidates);
                 NephritisConfig.COLLIDER_SKIP.set(colliderSkip);
+                NephritisConfig.SENSING_CACHE.set(sensingCache);
+                NephritisConfig.FLUID_CHECK_SKIP.set(fluidCheckSkip);
+                NephritisConfig.SUPPORTING_BLOCK_FAST_PATH.set(supportingBlockFastPath);
                 NephritisConfig.CHUNK_FORCE_ENABLED.set(chunkForceEnabled);
                 NephritisConfig.CHUNK_FORCE_INFLIGHT.set(chunkForceInflight);
                 NephritisConfig.CHUNK_FORCE_LEAD.set(chunkForceLead);
@@ -644,6 +681,7 @@ public final class NephritisConfigScreen extends Screen {
                 JpsPathEngine.setGoalFieldEnabled(goalFieldEnabled);
                 JpsPathEngine.setGoalFieldPartialEnabled(goalFieldPartialEnabled);
                 JpsPathEngine.setAsyncPathfinding(asyncPathfinding);
+                JpsPathEngine.setDistanceLod(distanceLod);
                 JpsPathEngine.setGoalFieldSlots(goalFieldSlots);
                 JpsPathEngine.setGoalFieldMaxNodes(goalFieldMaxNodes);
                 CrammingDispatcher.setEnabled(crammingEnabled);
@@ -651,6 +689,9 @@ public final class NephritisConfigScreen extends Screen {
                 EntityQueryIndex.setEnabled(entityQueryCache);
                 EntityQueryIndex.setCandidatesEnabled(entityQueryCache && entityQueryCandidates);
                 ColliderSkip.setEnabled(colliderSkip);
+                SensingCache.setEnabled(sensingCache);
+                FluidCheckSkip.setEnabled(fluidCheckSkip);
+                SupportingBlockFastPath.setEnabled(supportingBlockFastPath);
                 PredictiveChunkForce.setEnabled(chunkForceEnabled);
                 PredictiveChunkForce.setInflight(chunkForceInflight);
                 PredictiveChunkForce.setLead(chunkForceLead);

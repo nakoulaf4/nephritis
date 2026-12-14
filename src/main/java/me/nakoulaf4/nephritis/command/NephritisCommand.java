@@ -4,6 +4,9 @@ import com.mojang.brigadier.CommandDispatcher;
 import me.nakoulaf4.nephritis.entity.ColliderSkip;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
+import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
+import me.nakoulaf4.nephritis.entity.SensingCache;
+import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
 import me.nakoulaf4.nephritis.pregen.PregenManager;
 import me.nakoulaf4.nephritis.redstone.RedstoneOptimizer;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
@@ -65,6 +68,18 @@ public final class NephritisCommand {
                     .then(Commands.literal("on").executes(ctx -> colliderSkip(ctx.getSource(), true)))
                     .then(Commands.literal("off").executes(ctx -> colliderSkip(ctx.getSource(), false)))
                     .then(Commands.literal("status").executes(ctx -> colliderStatus(ctx.getSource())))))
+            .then(Commands.literal("sensing")
+                .then(Commands.literal("on").executes(ctx -> sensingToggle(ctx.getSource(), true)))
+                .then(Commands.literal("off").executes(ctx -> sensingToggle(ctx.getSource(), false)))
+                .then(Commands.literal("status").executes(ctx -> sensingStatus(ctx.getSource()))))
+            .then(Commands.literal("fluidskip")
+                .then(Commands.literal("on").executes(ctx -> fluidSkipToggle(ctx.getSource(), true)))
+                .then(Commands.literal("off").executes(ctx -> fluidSkipToggle(ctx.getSource(), false)))
+                .then(Commands.literal("status").executes(ctx -> fluidSkipStatus(ctx.getSource()))))
+            .then(Commands.literal("supportfast")
+                .then(Commands.literal("on").executes(ctx -> supportFastToggle(ctx.getSource(), true)))
+                .then(Commands.literal("off").executes(ctx -> supportFastToggle(ctx.getSource(), false)))
+                .then(Commands.literal("status").executes(ctx -> supportFastStatus(ctx.getSource()))))
             .then(Commands.literal("redstone")
                 .then(Commands.literal("ac")
                     .then(Commands.literal("on").executes(ctx -> redstoneAc(ctx.getSource(), true)))
@@ -115,6 +130,39 @@ public final class NephritisCommand {
             source.sendSuccess(() -> Component.literal(line), false);
         }
         return 1;
+    }
+
+    private static int sensingToggle(CommandSourceStack source, boolean enabled) {
+        SensingCache.setEnabled(enabled);
+        source.sendSuccess(() -> Component.literal("Nephritis sensing LoS cache: " + SensingCache.status()), true);
+        return 1;
+    }
+
+    private static int sensingStatus(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("Nephritis sensing LoS cache: " + SensingCache.status()), false);
+        return SensingCache.isEnabled() ? 1 : 0;
+    }
+
+    private static int fluidSkipToggle(CommandSourceStack source, boolean enabled) {
+        FluidCheckSkip.setEnabled(enabled);
+        source.sendSuccess(() -> Component.literal("Nephritis fluid check skip: " + FluidCheckSkip.status()), true);
+        return 1;
+    }
+
+    private static int fluidSkipStatus(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("Nephritis fluid check skip: " + FluidCheckSkip.status()), false);
+        return FluidCheckSkip.isEnabled() ? 1 : 0;
+    }
+
+    private static int supportFastToggle(CommandSourceStack source, boolean enabled) {
+        SupportingBlockFastPath.setEnabled(enabled);
+        source.sendSuccess(() -> Component.literal("Nephritis supporting block fast-path: " + SupportingBlockFastPath.status()), true);
+        return 1;
+    }
+
+    private static int supportFastStatus(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("Nephritis supporting block fast-path: " + SupportingBlockFastPath.status()), false);
+        return SupportingBlockFastPath.isEnabled() ? 1 : 0;
     }
 
     private static int listPresets(CommandSourceStack source) {

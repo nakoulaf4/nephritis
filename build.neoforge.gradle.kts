@@ -60,6 +60,18 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 val includeRedstoneMixins = mcVersion == "1.20.1" || mcVersion == "1.21.1"
+val includeFluidMixins = !mcVersion.startsWith("26.")
+
+val extraMixinsList = buildList {
+    if (includeFluidMixins) {
+        add("LevelChunkSectionFluidMixin")
+        add("EntityFluidSkipMixin")
+    }
+    if (includeRedstoneMixins) {
+        add("RedStoneWireBlockAccessorMixin")
+        add("RedStoneWireBlockMixin")
+    }
+}
 
 tasks.named<ProcessResources>("processResources") {
     val props = mapOf(
@@ -69,7 +81,7 @@ tasks.named<ProcessResources>("processResources") {
         "loader_range" to loaderRange,
         "java_compat" to "JAVA_$javaVer",
         "refmap_line" to "",
-        "extra_mixins" to if (includeRedstoneMixins) ",\n    \"RedStoneWireBlockAccessorMixin\",\n    \"RedStoneWireBlockMixin\"" else ""
+        "extra_mixins" to extraMixinsList.joinToString("") { ",\n    \"$it\"" }
     )
     inputs.properties(props)
     exclude("fabric.mod.json", "META-INF/mods.toml")

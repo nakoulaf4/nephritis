@@ -102,11 +102,13 @@ public final class Nephritis {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
             if (!e.isCanceled() && e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onEntityJoin(level, e.getEntity());
+                CrammingDispatcher.onEntityJoin(level, e.getEntity());
             }
         });
         MinecraftForge.EVENT_BUS.addListener((EntityLeaveLevelEvent e) -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onEntityLeave(level, e.getEntity());
+                CrammingDispatcher.onEntityLeave(level, e.getEntity());
             }
         });
         MinecraftForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
@@ -139,11 +141,13 @@ public final class Nephritis {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
             if (!e.isCanceled() && e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onEntityJoin(level, e.getEntity());
+                CrammingDispatcher.onEntityJoin(level, e.getEntity());
             }
         });
         NeoForge.EVENT_BUS.addListener((EntityLeaveLevelEvent e) -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onEntityLeave(level, e.getEntity());
+                CrammingDispatcher.onEntityLeave(level, e.getEntity());
             }
         });
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
@@ -171,8 +175,14 @@ public final class Nephritis {
             PredictiveChunkForce.onServerTickEnd(server);
             PregenManager.onServerTickEnd(server);
         });
-        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> EntityQueryIndex.onEntityJoin(world, entity));
-        ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> EntityQueryIndex.onEntityLeave(world, entity));
+        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            EntityQueryIndex.onEntityJoin(world, entity);
+            CrammingDispatcher.onEntityJoin(world, entity);
+        });
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
+            EntityQueryIndex.onEntityLeave(world, entity);
+            CrammingDispatcher.onEntityLeave(world, entity);
+        });
         registerFabricWorldAndChunkEvents();
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             if (handler.getPlayer() != null) PredictiveChunkForce.onPlayerLoggedOut(handler.getPlayer().getUUID());
@@ -196,6 +206,7 @@ public final class Nephritis {
 
     private static void onServerStopping() {
         EntityQueryIndex.onServerStopping();
+        CrammingDispatcher.onServerStopping();
         MonitorManager.onServerStopping();
         PredictiveChunkForce.onServerStopping();
         PregenManager.onServerStopping();

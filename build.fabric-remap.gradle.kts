@@ -17,6 +17,7 @@ java.toolchain.languageVersion.set(JavaLanguageVersion.of(javaVer))
 repositories {
     mavenCentral()
     maven("https://maven.fabricmc.net/")
+    maven("https://maven.terraformersmc.com/releases/")
 }
 
 loom {
@@ -35,6 +36,7 @@ dependencies {
     mappings(loom.officialMojangMappings())
     modImplementation("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_api_version")}")
+    modCompileOnly("com.terraformersmc:modmenu:${property("modmenu_version")}")
     compileOnly(files(rootProject.file("libs/nalim.jar")))
 }
 
@@ -45,6 +47,15 @@ tasks.withType<JavaCompile>().configureEach {
 
 val includeRedstoneMixins = mcVersion == "1.20.1" || mcVersion == "1.21.1"
 
+val extraMixinsList = buildList {
+    add("LevelChunkSectionFluidMixin")
+    add("EntityFluidSkipMixin")
+    if (includeRedstoneMixins) {
+        add("RedStoneWireBlockAccessorMixin")
+        add("RedStoneWireBlockMixin")
+    }
+}
+
 tasks.named<ProcessResources>("processResources") {
     val props = mapOf(
         "version" to modVersion,
@@ -53,7 +64,7 @@ tasks.named<ProcessResources>("processResources") {
         "java_compat" to "JAVA_$javaVer",
         "java_version" to javaVer.toString(),
         "refmap_line" to "",
-        "extra_mixins" to if (includeRedstoneMixins) ",\n    \"RedStoneWireBlockAccessorMixin\",\n    \"RedStoneWireBlockMixin\"" else ""
+        "extra_mixins" to extraMixinsList.joinToString("") { ",\n    \"$it\"" }
     )
     inputs.properties(props)
     exclude("META-INF/mods.toml", "META-INF/neoforge.mods.toml")

@@ -2,6 +2,7 @@ package me.nakoulaf4.nephritis.entity;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import me.nakoulaf4.nephritis.Nephritis;
 import me.nakoulaf4.nephritis.nativebridge.NalimBridge;
 import net.minecraft.server.MinecraftServer;
@@ -44,6 +45,7 @@ public final class CrammingDispatcher {
 
     private static final IdentityHashMap<ServerLevel, Long> LAST_TICKS = new IdentityHashMap<>();
     private static final IdentityHashMap<ServerLevel, Long> FALLBACK_TICKS = new IdentityHashMap<>();
+    private static final IdentityHashMap<ServerLevel, WorldMobs> TRACKED_MOBS = new IdentityHashMap<>();
 
     private static long diagBatches;
     private static long diagMobs;
@@ -105,87 +107,75 @@ public final class CrammingDispatcher {
         final long profileStart = System.nanoTime();
         try {
             MOBS.clear();
-        for (Entity entity : world.getAllEntities()) {
-            if (entity instanceof Mob mob && entity.isAlive() && !entity.isRemoved()) {
-                MOBS.add(mob);
+            WorldMobs tracked = trackedMobs(world);
+            ArrayList<Mob> pool = tracked.list;
+            for (int i = pool.size() - 1; i >= 0; i--) {
+                Mob mob = pool.get(i);
+                if (mob == null || mob.isRemoved() || mob.level() != world) {
+                    tracked.removeAt(i);
+                    continue;
+                }
+                if (mob.isAlive()) {
+                    MOBS.add(mob);
+                }
             }
-        }
-        final int count = MOBS.size();
-        if (count == 0) return true;
-        if (count > MAX_ENTITIES) {
-
-            long now = System.nanoTime();
-            if (now - diagLastMaxWarnNs >= 30_000_000_000L) {
-                diagLastMaxWarnNs = now;
-                Nephritis.LOGGER.warn("[cramming-dispatch] {} mobs exceeds MAX_ENTITIES={}, falling back to vanilla",
-                    count, MAX_ENTITIES);
+            final int count = MOBS.size();
+            if (count == 0) return true;
+            if (count > MAX_ENTITIES) {
+                long now = System.nanoTime();
+                if (now - diagLastMaxWarnNs >= 30_000_000_000L) {
+                    diagLastMaxWarnNs = now;
+                    Nephritis.LOGGER.warn("[cramming-dispatch] {} mobs exceeds MAX_ENTITIES={}, falling back to vanilla",
+                        count, MAX_ENTITIES);
+                }
+                return false;
             }
-            return false;
-        }
 
-        INPUTS.clear();
-        for (int i = 0; i < count; i++) {
-            Mob mob = MOBS.get(i);
-            AABB box = mob.getBoundingBox();
-            final int rootId = mob.isPassenger() && mob.getRootVehicle() != null
-                ? mob.getRootVehicle().getId() : mob.getId();
-            INPUTS.add(new Input(
-                mob.getId(),
-                mob.isPushable(),
-                mob.isVehicle(),
-                mob.isPassenger(),
-                mob.noPhysics,
-                mob.getX(), mob.getZ(),
-                (box.maxX - box.minX) * 0.5D,
-                box.minY, box.maxY,
-                rootId
-            ));
-        }
+            java.util.Arrays.fill(ACCUM_DX, 0, count, 0.0D);
+            java.util.Arrays.fill(ACCUM_DZ, 0, count, 0.0D);
+            java.util.Arrays.fill(CROWDED, 0, count, 0);
 
-        java.util.Arrays.fill(ACCUM_DX, 0, count, 0.0D);
-        java.util.Arrays.fill(ACCUM_DZ, 0, count, 0.0D);
-        java.util.Arrays.fill(CROWDED, 0, count, 0);
-
-        boolean nativeRan = false;
-        if (preferNative && NalimBridge.isAvailable()) {
-            try {
-                buildNalimInput(count);
-                NalimBridge.compute(NALIM_REQUEST, NALIM_RESULT, count);
-                validateNativeResults(count);
-                readNalimResults(count);
-                diagNative++;
-                nativeRan = true;
-            } catch (Throwable t) {
-                NalimBridge.disable("native cramming call failed; disabling it for this process", t);
+            boolean nativeRan = false;
+            if (preferNative && NalimBridge.isAvailable()) {
+                try {
+                    buildNalimInputDirect(count);
+                    NalimBridge.compute(NALIM_REQUEST, NALIM_RESULT, count);
+                    validateNativeResults(count);
+                    readNalimResults(count);
+                    diagNative++;
+                    nativeRan = true;
+                } catch (Throwable t) {
+                    NalimBridge.disable("native cramming call failed; disabling it for this process", t);
+                }
             }
-        }
 
-        if (!nativeRan) {
-            if (count < BRUTE_FORCE_THRESHOLD) {
-                bruteForce(count);
-            } else {
-                final double cellSize = computeCellSize(count);
-                buildCells(count, cellSize);
-                for (int i = 0; i < count; i++) {
-                    Input a = INPUTS.get(i);
-                    if (a.noPhysics) continue;
-                    int cx = cellX(a.x, cellSize);
-                    int cz = cellX(a.z, cellSize);
-                    for (int dx = -1; dx <= 1; dx++) {
-                        for (int dz = -1; dz <= 1; dz++) {
-                            IntArrayList bucket = CELLS.get(cellKey(cx + dx, cz + dz));
-                            if (bucket == null) continue;
-                            for (int k = 0; k < bucket.size(); k++) {
-                                int j = bucket.getInt(k);
-                                if (j <= i) continue;
-                                processPair(i, j);
+            if (!nativeRan) {
+                buildJavaInputs(count);
+                if (count < BRUTE_FORCE_THRESHOLD) {
+                    bruteForce(count);
+                } else {
+                    final double cellSize = computeCellSize(count);
+                    buildCells(count, cellSize);
+                    for (int i = 0; i < count; i++) {
+                        Input a = INPUTS.get(i);
+                        if (a.noPhysics) continue;
+                        int cx = cellX(a.x, cellSize);
+                        int cz = cellX(a.z, cellSize);
+                        for (int dx = -1; dx <= 1; dx++) {
+                            for (int dz = -1; dz <= 1; dz++) {
+                                IntArrayList bucket = CELLS.get(cellKey(cx + dx, cz + dz));
+                                if (bucket == null) continue;
+                                for (int k = 0; k < bucket.size(); k++) {
+                                    int j = bucket.getInt(k);
+                                    if (j <= i) continue;
+                                    processPair(i, j);
+                                }
                             }
                         }
                     }
                 }
+                diagJava++;
             }
-            diagJava++;
-        }
 
         //? if >=1.21.11 {
         /*final int maxCramming = world.getGameRules().get(GameRules.MAX_ENTITY_CRAMMING);
@@ -223,23 +213,48 @@ public final class CrammingDispatcher {
         }
     }
 
-    private static void buildNalimInput(int count) {
+    private static void buildNalimInputDirect(int count) {
         for (int i = 0; i < count; i++) {
-            Input in = INPUTS.get(i);
+            Mob mob = MOBS.get(i);
+            AABB box = mob.getBoundingBox();
             int flags = 0;
-            if (in.pushable) flags |= 1;
-            if (in.vehicle) flags |= 1 << 1;
-            if (in.passenger) flags |= 1 << 2;
-            if (in.noPhysics) flags |= 1 << 3;
+            if (mob.isPushable()) flags |= 1;
+            if (mob.isVehicle()) flags |= 1 << 1;
+            boolean passenger = mob.isPassenger();
+            if (passenger) flags |= 1 << 2;
+            if (mob.noPhysics) flags |= 1 << 3;
+            int id = mob.getId();
+            int rootId = passenger && mob.getRootVehicle() != null ? mob.getRootVehicle().getId() : id;
             int b = i * IN_STRIDE;
-            NALIM_REQUEST[b] = in.id;
+            NALIM_REQUEST[b] = id;
             NALIM_REQUEST[b + 1] = flags;
-            NALIM_REQUEST[b + 2] = in.x;
-            NALIM_REQUEST[b + 3] = in.z;
-            NALIM_REQUEST[b + 4] = in.halfWidth;
-            NALIM_REQUEST[b + 5] = in.minY;
-            NALIM_REQUEST[b + 6] = in.maxY;
-            NALIM_REQUEST[b + 7] = in.rootVehicleId;
+            NALIM_REQUEST[b + 2] = mob.getX();
+            NALIM_REQUEST[b + 3] = mob.getZ();
+            NALIM_REQUEST[b + 4] = (box.maxX - box.minX) * 0.5D;
+            NALIM_REQUEST[b + 5] = box.minY;
+            NALIM_REQUEST[b + 6] = box.maxY;
+            NALIM_REQUEST[b + 7] = rootId;
+        }
+    }
+
+    private static void buildJavaInputs(int count) {
+        INPUTS.clear();
+        for (int i = 0; i < count; i++) {
+            Mob mob = MOBS.get(i);
+            AABB box = mob.getBoundingBox();
+            boolean passenger = mob.isPassenger();
+            int rootId = passenger && mob.getRootVehicle() != null ? mob.getRootVehicle().getId() : mob.getId();
+            INPUTS.add(new Input(
+                mob.getId(),
+                mob.isPushable(),
+                mob.isVehicle(),
+                passenger,
+                mob.noPhysics,
+                mob.getX(), mob.getZ(),
+                (box.maxX - box.minX) * 0.5D,
+                box.minY, box.maxY,
+                rootId
+            ));
         }
     }
 
@@ -329,10 +344,83 @@ public final class CrammingDispatcher {
         }
     }
 
+    public static void onEntityJoin(ServerLevel level, Entity entity) {
+        if (level == null || !(entity instanceof Mob mob) || !level.getServer().isSameThread()) return;
+        WorldMobs tracked = TRACKED_MOBS.get(level);
+        if (tracked != null) tracked.add(mob);
+    }
+
+    public static void onEntityLeave(ServerLevel level, Entity entity) {
+        if (level == null || !(entity instanceof Mob mob) || !level.getServer().isSameThread()) return;
+        WorldMobs tracked = TRACKED_MOBS.get(level);
+        if (tracked != null) tracked.remove(mob);
+    }
+
     public static void onLevelUnload(ServerLevel level) {
         if (level == null) return;
         LAST_TICKS.remove(level);
         FALLBACK_TICKS.remove(level);
+        TRACKED_MOBS.remove(level);
+    }
+
+    public static void onServerStopping() {
+        LAST_TICKS.clear();
+        FALLBACK_TICKS.clear();
+        TRACKED_MOBS.clear();
+        MOBS.clear();
+        INPUTS.clear();
+        CELLS.clear();
+    }
+
+    private static WorldMobs trackedMobs(ServerLevel world) {
+        WorldMobs tracked = TRACKED_MOBS.get(world);
+        if (tracked == null) {
+            tracked = new WorldMobs();
+            for (Entity entity : world.getAllEntities()) {
+                if (entity instanceof Mob mob && !mob.isRemoved()) {
+                    tracked.add(mob);
+                }
+            }
+            TRACKED_MOBS.put(world, tracked);
+        }
+        return tracked;
+    }
+
+    private static final class WorldMobs {
+        final ArrayList<Mob> list = new ArrayList<>(128);
+        private final Reference2IntOpenHashMap<Mob> index = new Reference2IntOpenHashMap<>(128);
+
+        WorldMobs() {
+            index.defaultReturnValue(-1);
+        }
+
+        void add(Mob mob) {
+            if (mob == null || mob.isRemoved() || index.containsKey(mob)) return;
+            index.put(mob, list.size());
+            list.add(mob);
+        }
+
+        void remove(Mob mob) {
+            int pos = index.removeInt(mob);
+            if (pos >= 0) {
+                removeSwap(pos);
+            }
+        }
+
+        void removeAt(int pos) {
+            Mob mob = list.get(pos);
+            index.removeInt(mob);
+            removeSwap(pos);
+        }
+
+        private void removeSwap(int pos) {
+            int lastIdx = list.size() - 1;
+            Mob last = list.remove(lastIdx);
+            if (pos < lastIdx) {
+                list.set(pos, last);
+                index.put(last, pos);
+            }
+        }
     }
 
     private static int cellX(double value, double cellSize) { return (int) Math.floor(value / cellSize); }

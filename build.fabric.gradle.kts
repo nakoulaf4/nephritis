@@ -17,6 +17,7 @@ java.toolchain.languageVersion.set(JavaLanguageVersion.of(javaVer))
 repositories {
     mavenCentral()
     maven("https://maven.fabricmc.net/")
+    maven("https://maven.terraformersmc.com/releases/")
 }
 
 loom {
@@ -34,6 +35,7 @@ dependencies {
     minecraft("com.mojang:minecraft:$mcVersion")
     implementation("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
     implementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_api_version")}")
+    compileOnly("com.terraformersmc:modmenu:${property("modmenu_version")}")
     compileOnly(files(rootProject.file("libs/nalim.jar")))
 }
 
