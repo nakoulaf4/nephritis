@@ -1,12 +1,13 @@
 modLoader="javafml"
 loaderVersion="[1,)"
 license="MIT"
-logoFile="logo.png"
 
 [[mods]]
 modId="nephritis"
 version="${version}"
 displayName="Nephritis"
+logoFile="logo.png"
+logoBlur=false
 authors="nakoulaf4"
 description='''Server and client performance mod with weighted JPS and GoalField pathfinding, native Rust entity cramming, spatial entity query acceleration, idle block entity ticker gating, hopper extract hints, and opt-in redstone network optimization.'''
 
