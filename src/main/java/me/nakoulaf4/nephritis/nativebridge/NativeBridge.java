@@ -13,17 +13,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.jar.JarFile;
 
-public final class NalimBridge {
-    private static final int MODE_NONE = 0;
-    private static final int MODE_NALIM = 1;
-    private static final int MODE_JNI = 2;
-
+public final class NativeBridge {
     private static volatile boolean initialized;
     private static volatile boolean available;
     private static volatile boolean attempted;
-    private static volatile int activeMode = MODE_NONE;
     private static volatile String nativeResource = "none";
     private static volatile String nativeSha256 = "n/a";
     private static volatile boolean aabbAvailable;
@@ -31,7 +25,7 @@ public final class NalimBridge {
 
     private static final String[] SIMD_LEVELS = {"scalar", "sse2", "avx2", "avx512"};
 
-    private NalimBridge() {}
+    private NativeBridge() {}
 
     public static boolean isAvailable() {
         ensureInitialized();
@@ -39,13 +33,11 @@ public final class NalimBridge {
     }
 
     public static String transportName() {
-        int mode = activeMode;
-        return mode == MODE_NALIM ? "nalim" : mode == MODE_JNI ? "jni" : "none";
+        return available ? "jni" : "none";
     }
 
     public static String backendName() {
-        int mode = activeMode;
-        return mode == MODE_NALIM ? "NALIM/RUST" : mode == MODE_JNI ? "JNI/RUST" : "JAVA";
+        return available ? "JNI/RUST" : "JAVA";
     }
 
     public static void initialize() {
@@ -63,28 +55,7 @@ public final class NalimBridge {
         if ("java".equals(requested) || "none".equals(requested) || "off".equals(requested)) {
             return "disabled";
         }
-        if (!"jni".equals(requested)) {
-            try {
-                Class.forName("one.nalim.Linker", false, ClassLoader.getSystemClassLoader());
-                return "configured";
-            } catch (ClassNotFoundException ignored) {
-                if ("nalim".equals(requested)) {
-                    return "not-installed";
-                }
-            }
-        }
         return "jni-ready";
-    }
-
-    public static boolean verifyRuntimeJar(Path jar) {
-        if (jar == null || !Files.isRegularFile(jar)) return false;
-        try (JarFile file = new JarFile(jar.toFile())) {
-            return file.getEntry("one/nalim/Linker.class") != null
-                && file.getEntry("one/nalim/Agent.class") != null
-                && file.getEntry("one/nalim/Link.class") != null;
-        } catch (IOException ignored) {
-            return false;
-        }
     }
 
     public static void compute(double[] request, double[] result, int count) {
@@ -100,19 +71,14 @@ public final class NalimBridge {
             throw new IllegalArgumentException("cramming buffers too small for count=" + count);
         }
         ensureInitialized();
-        int mode = activeMode;
-        if (!available || mode == MODE_NONE) {
+        if (!available) {
             throw new IllegalStateException("Nephritis native backend is unavailable");
         }
         if (count == 0) {
             return;
         }
         try {
-            if (mode == MODE_NALIM) {
-                RustCrammingNative.compute(request, result, count);
-            } else {
-                RustJniNative.computeCramming(request, result, count);
-            }
+            RustJniNative.computeCramming(request, result, count);
         } catch (Throwable t) {
             disable("native cramming kernel failed; disabling native backend", t);
             throw t;
@@ -155,48 +121,10 @@ public final class NalimBridge {
             return -1;
         }
         try {
-            int mode = activeMode;
-            if (mode == MODE_NALIM) {
-                return RustSimdNative.filter(planes, query, hits, count);
-            } else if (mode == MODE_JNI) {
-                return RustJniNative.aabbFilter(planes, query, hits, count);
-            }
-            return -1;
+            return RustJniNative.aabbFilter(planes, query, hits, count);
         } catch (Throwable t) {
             disable("native AABB filter failed; disabling native backend", t);
             return -1;
-        }
-    }
-
-    public static void computeRedstoneBfs(double[] request, double[] result, int count) {
-        Objects.requireNonNull(request, "request");
-        Objects.requireNonNull(result, "result");
-        if (request == result) {
-            throw new IllegalArgumentException("redstone BFS request and result must be distinct arrays");
-        }
-        if (count < 0) {
-            throw new IllegalArgumentException("count must be >= 0: " + count);
-        }
-        if ((long) count * 9L > request.length || (long) count > result.length) {
-            throw new IllegalArgumentException("redstone BFS buffers too small for count=" + count);
-        }
-        ensureInitialized();
-        int mode = activeMode;
-        if (!available || mode == MODE_NONE) {
-            throw new IllegalStateException("Nephritis native backend is unavailable");
-        }
-        if (count == 0) {
-            return;
-        }
-        try {
-            if (mode == MODE_NALIM) {
-                RustRedstoneBfsNative.compute(request, result, count);
-            } else {
-                RustJniNative.computeRedstoneBfs(request, result, count);
-            }
-        } catch (Throwable t) {
-            disable("native redstone BFS kernel failed; disabling native backend", t);
-            throw t;
         }
     }
 
@@ -209,48 +137,37 @@ public final class NalimBridge {
             }
         }
         available = false;
-        activeMode = MODE_NONE;
         aabbAvailable = false;
         aabbKernel = "unavailable";
     }
 
     private static void ensureInitialized() {
         if (initialized) return;
-        synchronized (NalimBridge.class) {
+        synchronized (NativeBridge.class) {
             if (initialized) return;
             attempted = true;
             String requested = System.getProperty("nephritis.native.backend", "auto").toLowerCase(Locale.ROOT);
             if ("java".equals(requested) || "none".equals(requested) || "off".equals(requested)) {
                 available = false;
-                activeMode = MODE_NONE;
                 aabbAvailable = false;
                 aabbKernel = "unavailable";
                 Nephritis.LOGGER.info("Nephritis native backend disabled via -Dnephritis.native.backend={}; using Java fallback.", requested);
                 initialized = true;
                 return;
             }
-            if (!"auto".equals(requested) && !"nalim".equals(requested) && !"jni".equals(requested)) {
-                Nephritis.LOGGER.warn("Unknown -Dnephritis.native.backend={} (use auto, nalim, jni or java); using auto.", requested);
-                requested = "auto";
+            if (!"auto".equals(requested) && !"jni".equals(requested) && !"native".equals(requested)) {
+                Nephritis.LOGGER.warn("Unknown -Dnephritis.native.backend={} (use auto, jni or java); using auto.", requested);
             }
 
             try {
                 Path nativePath = prepareNativeLibrary();
-                String absPath = nativePath.toAbsolutePath().toString();
-
-                Throwable nalimFailure = null;
-                if ("auto".equals(requested) || "nalim".equals(requested)) {
-                    nalimFailure = tryInitializeNalim(absPath);
-                }
-
-                if (!available && ("auto".equals(requested) || "jni".equals(requested))) {
-                    tryInitializeJni(absPath, nalimFailure);
-                } else if (!available && nalimFailure != null) {
-                    throw nalimFailure;
-                }
+                RustJniNative.loadLibrary(nativePath.toAbsolutePath().toString());
+                initializeSimd();
+                smokeTest();
+                available = true;
+                Nephritis.LOGGER.info("Nephritis native backend: JNI + Rust ACTIVE");
             } catch (CorruptNativeException e) {
                 available = false;
-                activeMode = MODE_NONE;
                 aabbAvailable = false;
                 aabbKernel = "unavailable";
                 Nephritis.LOGGER.warn(
@@ -258,67 +175,17 @@ public final class NalimBridge {
                     e.resource, e.getMessage());
             } catch (Throwable t) {
                 available = false;
-                activeMode = MODE_NONE;
                 aabbAvailable = false;
                 aabbKernel = "unavailable";
-                Nephritis.LOGGER.warn(
-                    "Nephritis native backend unavailable; using Java fallback. " +
-                    "Build nephritis_native (for JNI) or install Nalim to enable it.", t);
+                Nephritis.LOGGER.warn("Nephritis native backend unavailable; using Java fallback.", t);
             } finally {
                 initialized = true;
             }
         }
     }
 
-    private static Throwable tryInitializeNalim(String absPath) {
-        Class<?> linker;
+    private static void initializeSimd() {
         try {
-            linker = Class.forName("one.nalim.Linker", false, ClassLoader.getSystemClassLoader());
-        } catch (ClassNotFoundException e) {
-            return e;
-        }
-        try {
-            java.lang.reflect.Method loadLibrary = linker.getMethod("loadLibrary", String.class);
-            loadLibrary.invoke(null, absPath);
-            java.lang.reflect.Method linkClass = linker.getMethod("linkClass", Class.class);
-            linkClass.invoke(null, RustCrammingNative.class);
-            linkClass.invoke(null, RustRedstoneBfsNative.class);
-
-            initializeSimd(MODE_NALIM, linkClass);
-            smokeTest(MODE_NALIM);
-            activeMode = MODE_NALIM;
-            available = true;
-            Nephritis.LOGGER.info("Nephritis native backend: Nalim + Rust ACTIVE");
-            return null;
-        } catch (Throwable t) {
-            activeMode = MODE_NONE;
-            available = false;
-            aabbAvailable = false;
-            aabbKernel = "unavailable";
-            return t;
-        }
-    }
-
-    private static void tryInitializeJni(String absPath, Throwable nalimFailure) {
-        if (nalimFailure != null && !(nalimFailure instanceof ClassNotFoundException)) {
-            Throwable root = nalimFailure instanceof java.lang.reflect.InvocationTargetException
-                && nalimFailure.getCause() != null ? nalimFailure.getCause() : nalimFailure;
-            Nephritis.LOGGER.info("Nalim transport unavailable ({}); initializing JNI + Rust transport.", root.toString());
-        }
-        RustJniNative.loadLibrary(absPath);
-        initializeSimd(MODE_JNI, null);
-        smokeTest(MODE_JNI);
-        activeMode = MODE_JNI;
-        available = true;
-        Nephritis.LOGGER.info("Nephritis native backend: JNI + Rust ACTIVE");
-    }
-
-    private static void initializeSimd(int mode, java.lang.reflect.Method linkClass) {
-        try {
-            if (mode == MODE_NALIM) {
-                linkClass.invoke(null, RustSimdNative.class);
-            }
-
             String requested = System.getProperty("nephritis.simd.kernel", "auto").toLowerCase(Locale.ROOT);
             int level = -1;
             for (int i = 0; i < SIMD_LEVELS.length; i++) {
@@ -327,34 +194,26 @@ public final class NalimBridge {
             if (level < 0 && !requested.equals("auto")) {
                 Nephritis.LOGGER.warn("Unknown -Dnephritis.simd.kernel={} (use auto, scalar, sse2, avx2 or avx512); using auto.", requested);
             }
-            int active = mode == MODE_NALIM ? RustSimdNative.select(level) : RustJniNative.simdSelect(level);
+            int active = RustJniNative.simdSelect(level);
             if (active < 0) {
                 Nephritis.LOGGER.warn("SIMD kernel '{}' is not supported by this CPU; using the best supported one.", requested);
-                active = mode == MODE_NALIM ? RustSimdNative.select(-1) : RustJniNative.simdSelect(-1);
+                active = RustJniNative.simdSelect(-1);
             }
             if (active < 0 || active >= SIMD_LEVELS.length) {
                 throw new IllegalStateException("Rust returned an invalid SIMD level: " + active);
             }
-            simdSmokeTest(mode);
+            simdSmokeTest();
             aabbKernel = SIMD_LEVELS[active];
             aabbAvailable = true;
             Nephritis.LOGGER.info("Nephritis SIMD AABB kernel: {} (cramming pair kernel uses the same level)", aabbKernel);
         } catch (Throwable t) {
             aabbAvailable = false;
             aabbKernel = "unavailable";
-            Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null ? t.getCause() : t;
-            String message = String.valueOf(cause.getMessage());
-            if (message.contains("Symbol not found") || cause instanceof UnsatisfiedLinkError) {
-                Nephritis.LOGGER.warn("Nephritis native library has no SIMD AABB kernels ({}); it predates them. "
-                    + "Rebuild it with gradlew buildWithNative. Using the Java AABB path.", message);
-            } else {
-                Nephritis.LOGGER.warn("Nephritis SIMD AABB kernel unavailable; using the Java AABB path.", cause);
-            }
+            Nephritis.LOGGER.warn("Nephritis SIMD AABB kernel unavailable; using the Java AABB path.", t);
         }
     }
 
-    private static void simdSmokeTest(int mode) {
-
+    private static void simdSmokeTest() {
         double inf = Double.POSITIVE_INFINITY;
         double ninf = Double.NEGATIVE_INFINITY;
         int stride = 16;
@@ -377,25 +236,19 @@ public final class NalimBridge {
         }
         double[] query = {0.0, 0.0, 0.0, 1.0, 1.0, 1.0, (double) stride, (double) stride};
         int[] hits = new int[stride];
-        int found = mode == MODE_NALIM
-            ? RustSimdNative.filter(planes, query, hits, boxes.length)
-            : RustJniNative.aabbFilter(planes, query, hits, boxes.length);
+        int found = RustJniNative.aabbFilter(planes, query, hits, boxes.length);
         if (found != 4 || hits[0] != 0 || hits[1] != 3 || hits[2] != 7 || hits[3] != 8) {
             throw new IllegalStateException("Rust AABB smoke-test returned an invalid result: " + found);
         }
     }
 
-    private static void smokeTest(int mode) {
+    private static void smokeTest() {
         double[] crammingRequest = {
             1.0D, 1.0D, 0.0D, 0.0D, 0.5D, 0.0D, 1.0D, 1.0D,
             2.0D, 1.0D, 0.1D, 0.0D, 0.5D, 0.0D, 1.0D, 2.0D
         };
         double[] crammingResult = new double[8];
-        if (mode == MODE_NALIM) {
-            RustCrammingNative.compute(crammingRequest, crammingResult, 2);
-        } else {
-            RustJniNative.computeCramming(crammingRequest, crammingResult, 2);
-        }
+        RustJniNative.computeCramming(crammingRequest, crammingResult, 2);
         for (double v : crammingResult) {
             if (!Double.isFinite(v)) {
                 throw new IllegalStateException("Rust cramming smoke-test returned non-finite output");
@@ -411,20 +264,6 @@ public final class NalimBridge {
             || Math.abs(crammingResult[2]) >= 1e-12D
             || Math.abs(crammingResult[6]) >= 1e-12D) {
             throw new IllegalStateException("Rust cramming smoke-test returned an invalid result");
-        }
-
-        double[] redstoneRequest = {
-            15.0D, 1.0D, -1.0D, -1.0D, -1.0D, -1.0D, -1.0D, -1.0D, -1.0D,
-            0.0D, -1.0D, -1.0D, -1.0D, -1.0D, -1.0D, -1.0D, -1.0D, -1.0D
-        };
-        double[] redstoneResult = new double[2];
-        if (mode == MODE_NALIM) {
-            RustRedstoneBfsNative.compute(redstoneRequest, redstoneResult, 2);
-        } else {
-            RustJniNative.computeRedstoneBfs(redstoneRequest, redstoneResult, 2);
-        }
-        if (redstoneResult[0] != 15.0D || redstoneResult[1] != 14.0D) {
-            throw new IllegalStateException("Rust redstone BFS smoke-test returned an invalid result");
         }
     }
 
@@ -472,7 +311,7 @@ public final class NalimBridge {
 
         byte[] bytes;
         String hash;
-        try (InputStream in = RustCrammingNative.class.getResourceAsStream(resource)) {
+        try (InputStream in = RustJniNative.class.getResourceAsStream(resource)) {
             if (in == null) {
                 throw new IOException("Native resource not found: " + resource);
             }

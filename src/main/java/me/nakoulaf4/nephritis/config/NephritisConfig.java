@@ -1,11 +1,12 @@
 package me.nakoulaf4.nephritis.config;
 
 import me.nakoulaf4.nephritis.Nephritis;
-import me.nakoulaf4.nephritis.chunkforce.PredictiveChunkForce;
 import me.nakoulaf4.nephritis.entity.ColliderSkip;
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
+import me.nakoulaf4.nephritis.entity.DynamicAiThrottle;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
 import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
+import me.nakoulaf4.nephritis.entity.ItemMergeFastPath;
 import me.nakoulaf4.nephritis.entity.SensingCache;
 import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
@@ -51,7 +52,6 @@ public final class NephritisConfig {
     public static final Value<Boolean> PATHFINDING_SMOOTH = new Value<>(NephritisPreset.BALANCED.pathfindingSmooth);
     public static final Value<Boolean> PATHFINDING_CACHE = new Value<>(NephritisPreset.BALANCED.pathfindingCache);
     public static final Value<Integer> PATHFINDING_CACHE_TTL = new Value<>(NephritisPreset.BALANCED.pathfindingCacheTtl);
-    public static final Value<String> PATHFINDING_SESSIONS = new Value<>(NephritisPreset.BALANCED.pathfindingSessions);
     public static final Value<Boolean> GOAL_FIELD_ENABLED = new Value<>(NephritisPreset.BALANCED.goalFieldEnabled);
     public static final Value<Boolean> GOAL_FIELD_PARTIAL = new Value<>(NephritisPreset.BALANCED.goalFieldPartialEnabled);
     public static final Value<Boolean> ASYNC_PATHFINDING = new Value<>(NephritisPreset.BALANCED.asyncPathfinding);
@@ -67,10 +67,11 @@ public final class NephritisConfig {
     public static final Value<Boolean> SENSING_CACHE = new Value<>(NephritisPreset.BALANCED.sensingCache);
     public static final Value<Boolean> FLUID_CHECK_SKIP = new Value<>(NephritisPreset.BALANCED.fluidCheckSkip);
     public static final Value<Boolean> SUPPORTING_BLOCK_FAST_PATH = new Value<>(NephritisPreset.BALANCED.supportingBlockFastPath);
+    public static final Value<Boolean> ITEM_MERGE_FAST_PATH = new Value<>(NephritisPreset.BALANCED.itemMergeFastPath);
 
-    public static final Value<Boolean> CHUNK_FORCE_ENABLED = new Value<>(NephritisPreset.BALANCED.chunkForceEnabled);
-    public static final Value<Integer> CHUNK_FORCE_INFLIGHT = new Value<>(NephritisPreset.BALANCED.chunkForceInflight);
-    public static final Value<Integer> CHUNK_FORCE_LEAD = new Value<>(NephritisPreset.BALANCED.chunkForceLead);
+    public static final Value<Boolean> DAB_ENABLED = new Value<>(NephritisPreset.BALANCED.dabEnabled);
+    public static final Value<Integer> DAB_START_DISTANCE = new Value<>(NephritisPreset.BALANCED.dabStartDistance);
+    public static final Value<Integer> DAB_MAX_TICK_FREQ = new Value<>(NephritisPreset.BALANCED.dabMaxTickFreq);
 
     public static final Value<Boolean> LOG_MONITORS = new Value<>(NephritisPreset.BALANCED.logMonitors);
     public static final Value<String> LITHIUM_COMPAT = new Value<>(NephritisPreset.BALANCED.lithiumCompat);
@@ -133,7 +134,6 @@ public final class NephritisConfig {
             PATHFINDING_SMOOTH.set(parseBool(values.get("pathfinding.smooth"), NephritisPreset.BALANCED.pathfindingSmooth));
             PATHFINDING_CACHE.set(parseBool(values.get("pathfinding.sharedCache"), NephritisPreset.BALANCED.pathfindingCache));
             PATHFINDING_CACHE_TTL.set(clampInt(parseInt(values.get("pathfinding.cacheTtlTicks"), NephritisPreset.BALANCED.pathfindingCacheTtl), 60, 6000));
-            PATHFINDING_SESSIONS.set(parseOption(values.get("pathfinding.sessions"), NephritisPreset.BALANCED.pathfindingSessions, "auto", "on", "off"));
             GOAL_FIELD_ENABLED.set(parseBool(values.get("pathfinding.goalFieldEnabled"), NephritisPreset.BALANCED.goalFieldEnabled));
             GOAL_FIELD_PARTIAL.set(parseBool(values.get("pathfinding.goalFieldPartialEnabled"), NephritisPreset.BALANCED.goalFieldPartialEnabled));
             ASYNC_PATHFINDING.set(parseBool(values.get("pathfinding.asyncGoalField"), NephritisPreset.BALANCED.asyncPathfinding));
@@ -149,10 +149,10 @@ public final class NephritisConfig {
             SENSING_CACHE.set(parseBool(values.get("entities.sensingCache"), NephritisPreset.BALANCED.sensingCache));
             FLUID_CHECK_SKIP.set(parseBool(values.get("entities.fluidCheckSkip"), NephritisPreset.BALANCED.fluidCheckSkip));
             SUPPORTING_BLOCK_FAST_PATH.set(parseBool(values.get("entities.supportingBlockFastPath"), NephritisPreset.BALANCED.supportingBlockFastPath));
-
-            CHUNK_FORCE_ENABLED.set(parseBool(values.get("chunks.predictiveChunkForce"), NephritisPreset.BALANCED.chunkForceEnabled));
-            CHUNK_FORCE_INFLIGHT.set(clampInt(parseInt(values.get("chunks.chunkForceInflight"), NephritisPreset.BALANCED.chunkForceInflight), 1, 128));
-            CHUNK_FORCE_LEAD.set(clampInt(parseInt(values.get("chunks.chunkForceLead"), NephritisPreset.BALANCED.chunkForceLead), 2, 12));
+            ITEM_MERGE_FAST_PATH.set(parseBool(values.get("entities.itemMergeFastPath"), NephritisPreset.BALANCED.itemMergeFastPath));
+            DAB_ENABLED.set(parseBool(values.get("entities.dabEnabled"), NephritisPreset.BALANCED.dabEnabled));
+            DAB_START_DISTANCE.set(clampInt(parseInt(values.get("entities.dabStartDistance"), NephritisPreset.BALANCED.dabStartDistance), 12, 64));
+            DAB_MAX_TICK_FREQ.set(clampInt(parseInt(values.get("entities.dabMaxTickFreq"), NephritisPreset.BALANCED.dabMaxTickFreq), 2, 40));
 
             LOG_MONITORS.set(parseBool(values.get("compatibility.logMonitors"), NephritisPreset.BALANCED.logMonitors));
             LITHIUM_COMPAT.set(parseOption(values.get("compatibility.lithiumCompat"), NephritisPreset.BALANCED.lithiumCompat, "auto", "force", "off"));
@@ -176,9 +176,6 @@ public final class NephritisConfig {
         }
         if (!respectSystemProperties || !hasProp("nephritis.pathfinding.cacheTtl")) {
             JpsPathEngine.setCacheTtl(PATHFINDING_CACHE_TTL.get());
-        }
-        if (!respectSystemProperties || !hasProp("nephritis.pathfinding.sessions")) {
-            JpsPathEngine.setSessions(PATHFINDING_SESSIONS.get());
         }
         if (!respectSystemProperties || !hasProp("nephritis.pathfinding.goalfield")) {
             JpsPathEngine.setGoalFieldEnabled(GOAL_FIELD_ENABLED.get());
@@ -225,10 +222,19 @@ public final class NephritisConfig {
         if (!respectSystemProperties || !hasProp("nephritis.entity.supportingfastpath")) {
             SupportingBlockFastPath.setEnabled(SUPPORTING_BLOCK_FAST_PATH.get());
         }
+        if (!respectSystemProperties || !hasProp("nephritis.entity.itemmerge")) {
+            ItemMergeFastPath.setEnabled(ITEM_MERGE_FAST_PATH.get());
+        }
+        if (!respectSystemProperties || !hasProp("nephritis.entity.dab")) {
+            DynamicAiThrottle.setEnabled(DAB_ENABLED.get());
+        }
+        if (!respectSystemProperties || !hasProp("nephritis.entity.dab.startDistance")) {
+            DynamicAiThrottle.setStartDistance(DAB_START_DISTANCE.get());
+        }
+        if (!respectSystemProperties || !hasProp("nephritis.entity.dab.maxTickFreq")) {
+            DynamicAiThrottle.setMaxTickFreq(DAB_MAX_TICK_FREQ.get());
+        }
 
-        PredictiveChunkForce.setEnabled(CHUNK_FORCE_ENABLED.get());
-        PredictiveChunkForce.setInflight(CHUNK_FORCE_INFLIGHT.get());
-        PredictiveChunkForce.setLead(CHUNK_FORCE_LEAD.get());
         MonitorManager.setEnabled(LOG_MONITORS.get());
     }
 
@@ -240,7 +246,6 @@ public final class NephritisConfig {
         PATHFINDING_SMOOTH.set(preset.pathfindingSmooth);
         PATHFINDING_CACHE.set(preset.pathfindingCache);
         PATHFINDING_CACHE_TTL.set(preset.pathfindingCacheTtl);
-        PATHFINDING_SESSIONS.set(preset.pathfindingSessions);
         GOAL_FIELD_ENABLED.set(preset.goalFieldEnabled);
         GOAL_FIELD_PARTIAL.set(preset.goalFieldPartialEnabled);
         ASYNC_PATHFINDING.set(preset.asyncPathfinding);
@@ -255,9 +260,10 @@ public final class NephritisConfig {
         SENSING_CACHE.set(preset.sensingCache);
         FLUID_CHECK_SKIP.set(preset.fluidCheckSkip);
         SUPPORTING_BLOCK_FAST_PATH.set(preset.supportingBlockFastPath);
-        CHUNK_FORCE_ENABLED.set(preset.chunkForceEnabled);
-        CHUNK_FORCE_INFLIGHT.set(preset.chunkForceInflight);
-        CHUNK_FORCE_LEAD.set(preset.chunkForceLead);
+        ITEM_MERGE_FAST_PATH.set(preset.itemMergeFastPath);
+        DAB_ENABLED.set(preset.dabEnabled);
+        DAB_START_DISTANCE.set(preset.dabStartDistance);
+        DAB_MAX_TICK_FREQ.set(preset.dabMaxTickFreq);
         LOG_MONITORS.set(preset.logMonitors);
         LITHIUM_COMPAT.set(preset.lithiumCompat);
         applyFromConfig(false);
@@ -270,7 +276,6 @@ public final class NephritisConfig {
         PATHFINDING_SMOOTH.set(JpsPathEngine.isSmooth());
         PATHFINDING_CACHE.set(JpsPathEngine.isCache());
         PATHFINDING_CACHE_TTL.set((int) Math.max(60L, Math.min(6000L, JpsPathEngine.getCacheTtl())));
-        PATHFINDING_SESSIONS.set(JpsPathEngine.getSessions());
         GOAL_FIELD_ENABLED.set(JpsPathEngine.isGoalFieldEnabled());
         GOAL_FIELD_PARTIAL.set(JpsPathEngine.isGoalFieldPartialEnabled());
         ASYNC_PATHFINDING.set(JpsPathEngine.isAsyncPathfinding());
@@ -285,9 +290,10 @@ public final class NephritisConfig {
         SENSING_CACHE.set(SensingCache.isEnabled());
         FLUID_CHECK_SKIP.set(FluidCheckSkip.isEnabled());
         SUPPORTING_BLOCK_FAST_PATH.set(SupportingBlockFastPath.isEnabled());
-        CHUNK_FORCE_ENABLED.set(PredictiveChunkForce.isEnabled());
-        CHUNK_FORCE_INFLIGHT.set(PredictiveChunkForce.getInflight());
-        CHUNK_FORCE_LEAD.set(PredictiveChunkForce.getLead());
+        ITEM_MERGE_FAST_PATH.set(ItemMergeFastPath.isEnabled());
+        DAB_ENABLED.set(DynamicAiThrottle.isEnabled());
+        DAB_START_DISTANCE.set(DynamicAiThrottle.getStartDistance());
+        DAB_MAX_TICK_FREQ.set(DynamicAiThrottle.getMaxTickFreq());
         LOG_MONITORS.set(MonitorManager.isEnabled());
         PRESET.set(detectMatchingPreset());
         return save();
@@ -308,7 +314,6 @@ public final class NephritisConfig {
             sb.append("smooth = ").append(PATHFINDING_SMOOTH.get()).append('\n');
             sb.append("sharedCache = ").append(PATHFINDING_CACHE.get()).append('\n');
             sb.append("cacheTtlTicks = ").append(PATHFINDING_CACHE_TTL.get()).append('\n');
-            sb.append("sessions = \"").append(PATHFINDING_SESSIONS.get()).append("\"\n");
             sb.append("goalFieldEnabled = ").append(GOAL_FIELD_ENABLED.get()).append('\n');
             sb.append("goalFieldPartialEnabled = ").append(GOAL_FIELD_PARTIAL.get()).append('\n');
             sb.append("asyncGoalField = ").append(ASYNC_PATHFINDING.get()).append('\n');
@@ -324,12 +329,11 @@ public final class NephritisConfig {
             sb.append("colliderSkip = ").append(COLLIDER_SKIP.get()).append('\n');
             sb.append("sensingCache = ").append(SENSING_CACHE.get()).append('\n');
             sb.append("fluidCheckSkip = ").append(FLUID_CHECK_SKIP.get()).append('\n');
-            sb.append("supportingBlockFastPath = ").append(SUPPORTING_BLOCK_FAST_PATH.get()).append("\n\n");
-
-            sb.append("[chunks]\n");
-            sb.append("predictiveChunkForce = ").append(CHUNK_FORCE_ENABLED.get()).append('\n');
-            sb.append("chunkForceInflight = ").append(CHUNK_FORCE_INFLIGHT.get()).append('\n');
-            sb.append("chunkForceLead = ").append(CHUNK_FORCE_LEAD.get()).append("\n\n");
+            sb.append("supportingBlockFastPath = ").append(SUPPORTING_BLOCK_FAST_PATH.get()).append('\n');
+            sb.append("itemMergeFastPath = ").append(ITEM_MERGE_FAST_PATH.get()).append('\n');
+            sb.append("dabEnabled = ").append(DAB_ENABLED.get()).append('\n');
+            sb.append("dabStartDistance = ").append(DAB_START_DISTANCE.get()).append('\n');
+            sb.append("dabMaxTickFreq = ").append(DAB_MAX_TICK_FREQ.get()).append("\n\n");
 
             sb.append("[compatibility]\n");
             sb.append("logMonitors = ").append(LOG_MONITORS.get()).append('\n');
@@ -366,7 +370,6 @@ public final class NephritisConfig {
             && PATHFINDING_SMOOTH.get() == p.pathfindingSmooth
             && PATHFINDING_CACHE.get() == p.pathfindingCache
             && PATHFINDING_CACHE_TTL.get() == p.pathfindingCacheTtl
-            && PATHFINDING_SESSIONS.get().equalsIgnoreCase(p.pathfindingSessions)
             && GOAL_FIELD_ENABLED.get() == p.goalFieldEnabled
             && GOAL_FIELD_PARTIAL.get() == p.goalFieldPartialEnabled
             && ASYNC_PATHFINDING.get() == p.asyncPathfinding
@@ -381,9 +384,10 @@ public final class NephritisConfig {
             && SENSING_CACHE.get() == p.sensingCache
             && FLUID_CHECK_SKIP.get() == p.fluidCheckSkip
             && SUPPORTING_BLOCK_FAST_PATH.get() == p.supportingBlockFastPath
-            && CHUNK_FORCE_ENABLED.get() == p.chunkForceEnabled
-            && CHUNK_FORCE_INFLIGHT.get() == p.chunkForceInflight
-            && CHUNK_FORCE_LEAD.get() == p.chunkForceLead
+            && ITEM_MERGE_FAST_PATH.get() == p.itemMergeFastPath
+            && DAB_ENABLED.get() == p.dabEnabled
+            && DAB_START_DISTANCE.get() == p.dabStartDistance
+            && DAB_MAX_TICK_FREQ.get() == p.dabMaxTickFreq
             && LOG_MONITORS.get() == p.logMonitors
             && LITHIUM_COMPAT.get().equalsIgnoreCase(p.lithiumCompat);
     }
@@ -392,23 +396,24 @@ public final class NephritisConfig {
         List<String> lines = new ArrayList<>();
         lines.add("Nephritis config (" + FILE_NAME + "), preset=" + activePreset().displayName);
         lines.add(String.format(Locale.ROOT,
-            "  Pathfinding: %s, weight=%.2f, smooth=%s, cache=%s (ttl=%dt), sessions=%s",
+            "  Pathfinding: %s, weight=%.2f, smooth=%s, cache=%s (ttl=%dt)",
             onOff(JpsPathEngine.isEnabled()), JpsPathEngine.getWeight(), onOff(JpsPathEngine.isSmooth()),
-            onOff(JpsPathEngine.isCache()), JpsPathEngine.getCacheTtl(), JpsPathEngine.getSessions()));
+            onOff(JpsPathEngine.isCache()), JpsPathEngine.getCacheTtl()));
         lines.add(String.format(Locale.ROOT,
             "  GoalField: %s, partial=%s, async=%s, distanceLod=%s, slots=%d, maxNodes=%d",
             onOff(JpsPathEngine.isGoalFieldEnabled()), onOff(JpsPathEngine.isGoalFieldPartialEnabled()),
             onOff(JpsPathEngine.isAsyncPathfinding()), onOff(JpsPathEngine.isDistanceLod()),
             JpsPathEngine.getGoalFieldSlots(), JpsPathEngine.getGoalFieldMaxNodes()));
         lines.add(String.format(Locale.ROOT,
-            "  Entities: cramming=%s (native=%s), entityQuery=%s (candidates=%s), colliderSkip=%s, sensing=%s, fluidSkip=%s, supportFast=%s",
+            "  Entities: cramming=%s (native=%s), entityQuery=%s (candidates=%s), colliderSkip=%s, sensing=%s, fluidSkip=%s, supportFast=%s, itemMerge=%s",
             onOff(CrammingDispatcher.isEnabled()), onOff(CrammingDispatcher.isNativePreferred()),
             onOff(EntityQueryIndex.isEnabled()), onOff(EntityQueryIndex.isCandidatesEnabled()),
             onOff(ColliderSkip.isEnabled()), onOff(SensingCache.isEnabled()),
-            onOff(FluidCheckSkip.isEnabled()), onOff(SupportingBlockFastPath.isEnabled())));
+            onOff(FluidCheckSkip.isEnabled()), onOff(SupportingBlockFastPath.isEnabled()),
+            onOff(ItemMergeFastPath.isEnabled())));
         lines.add(String.format(Locale.ROOT,
-            "  Chunks & Compat: chunkForce=%s (inflight=%d, lead=%d), logMonitors=%s, lithiumCompat=%s",
-            onOff(PredictiveChunkForce.isEnabled()), PredictiveChunkForce.getInflight(), PredictiveChunkForce.getLead(),
+            "  AI & Compat: dab=%s (startDist=%d, maxFreq=%d), logMonitors=%s, lithiumCompat=%s",
+            onOff(DynamicAiThrottle.isEnabled()), DynamicAiThrottle.getStartDistance(), DynamicAiThrottle.getMaxTickFreq(),
             onOff(MonitorManager.isEnabled()), LITHIUM_COMPAT.get()));
         return lines;
     }

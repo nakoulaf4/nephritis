@@ -50,7 +50,7 @@ public abstract class EntityFluidSkipMixin {
             ci.cancel();
         }
     }
-    //? } else if neoforge && <=1.21.4 {
+    //? } else if neoforge && <=1.21.8 {
     /*@Inject(
         method = "updateFluidHeightAndDoFluidPushing()V",
         at = @At("HEAD"),
@@ -62,7 +62,7 @@ public abstract class EntityFluidSkipMixin {
             ci.cancel();
         }
     }
-    *///? } else if neoforge && >=1.21.11 && <26.1 {
+    *///? } else if neoforge && >=1.21.10 && <26.1 {
     /*@Inject(
         method = "updateFluidHeightAndDoFluidPushing(Z)V",
         at = @At("HEAD"),

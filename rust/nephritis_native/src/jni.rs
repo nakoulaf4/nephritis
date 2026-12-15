@@ -2,8 +2,8 @@ use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::{
-    nephritis_aabb_filter, nephritis_compute_cramming, nephritis_compute_redstone_bfs,
-    nephritis_simd_level, nephritis_simd_select, MAX_ENTITIES, RBFS_MAX_NODES, RBFS_STRIDE,
+    nephritis_aabb_filter, nephritis_compute_cramming,
+    nephritis_simd_level, nephritis_simd_select, MAX_ENTITIES,
     STRIDE_IN, STRIDE_OUT,
 };
 
@@ -103,33 +103,6 @@ pub unsafe extern "system" fn Java_me_nakoulaf4_nephritis_nativebridge_RustJniNa
             return;
         }
         nephritis_compute_cramming(req.ptr as *const f64, res.ptr as *mut f64, count);
-    }));
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_me_nakoulaf4_nephritis_nativebridge_RustJniNative_computeRedstoneBfs(
-    env: JniEnvPtr,
-    _cls: JClass,
-    request: JArray,
-    result: JArray,
-    count: JInt,
-) {
-    if count <= 0 || count as usize > RBFS_MAX_NODES {
-        return;
-    }
-    let n = count as usize;
-    let Some(req_len) = get_array_length(env, request) else { return; };
-    let Some(res_len) = get_array_length(env, result) else { return; };
-    if req_len < n * RBFS_STRIDE || res_len < n {
-        return;
-    }
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        let Some(req) = CriticalArray::acquire(env, request, JNI_ABORT) else { return; };
-        let Some(res) = CriticalArray::acquire(env, result, JNI_COMMIT_AND_FREE) else { return; };
-        if req.ptr == res.ptr {
-            return;
-        }
-        nephritis_compute_redstone_bfs(req.ptr as *const f64, res.ptr as *mut f64, count);
     }));
 }
 
@@ -289,20 +262,6 @@ mod tests {
         }
         assert_eq!(aliased, req);
 
-        let mut r_req = [
-            15.0, 1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0,
-            0.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0,
-        ];
-        let mut r_res = [0.0; 2];
-        let mut r_req_arr = MockArray { ptr: r_req.as_mut_ptr() as *mut c_void, len: r_req.len() as i32, fail_acquire: false };
-        let mut r_res_arr = MockArray { ptr: r_res.as_mut_ptr() as *mut c_void, len: r_res.len() as i32, fail_acquire: false };
-        unsafe {
-            Java_me_nakoulaf4_nephritis_nativebridge_RustJniNative_computeRedstoneBfs(
-                env, cls, &mut r_req_arr as *mut _ as JArray, &mut r_res_arr as *mut _ as JArray, 2,
-            );
-        }
-        assert_eq!(r_res, [15.0, 14.0]);
-
         let stride = 8usize;
         let mut planes = vec![0.0; 6 * stride];
         planes[0 * stride] = 0.0; planes[1 * stride] = 0.0; planes[2 * stride] = 0.0;
@@ -359,7 +318,7 @@ mod tests {
 
         let acq_delta = ACQUIRES.load(Ordering::SeqCst) - acq0;
         let rel_delta = RELEASES.load(Ordering::SeqCst) - rel0;
-        assert!(acq_delta >= 10);
+        assert!(acq_delta >= 8);
         assert_eq!(acq_delta, rel_delta);
 
         let lvl = Java_me_nakoulaf4_nephritis_nativebridge_RustJniNative_simdLevel(env, cls);

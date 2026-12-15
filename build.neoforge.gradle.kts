@@ -46,10 +46,6 @@ neoForge {
     }
 }
 
-dependencies {
-    compileOnly(files(rootProject.file("libs/nalim.jar")))
-}
-
 tasks.withType<JavaExec>().configureEach {
     standardInput = System.`in`
 }
@@ -59,17 +55,12 @@ tasks.withType<JavaCompile>().configureEach {
     options.release.set(javaVer)
 }
 
-val includeRedstoneMixins = mcVersion == "1.20.1" || mcVersion == "1.21.1"
 val includeFluidMixins = !mcVersion.startsWith("26.")
 
 val extraMixinsList = buildList {
     if (includeFluidMixins) {
         add("LevelChunkSectionFluidMixin")
         add("EntityFluidSkipMixin")
-    }
-    if (includeRedstoneMixins) {
-        add("RedStoneWireBlockAccessorMixin")
-        add("RedStoneWireBlockMixin")
     }
 }
 
@@ -101,5 +92,4 @@ tasks.named<Jar>("jar") {
             "Implementation-Vendor" to "nakoulaf4"
         )
     )
-    exclude("one/nalim/**")
 }

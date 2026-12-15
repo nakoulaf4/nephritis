@@ -4,7 +4,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import me.nakoulaf4.nephritis.Nephritis;
-import me.nakoulaf4.nephritis.nativebridge.NalimBridge;
+import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -40,8 +40,8 @@ public final class CrammingDispatcher {
     private static final double[] ACCUM_DX = new double[MAX_ENTITIES];
     private static final double[] ACCUM_DZ = new double[MAX_ENTITIES];
     private static final int[] CROWDED = new int[MAX_ENTITIES];
-    private static final double[] NALIM_REQUEST = new double[MAX_ENTITIES * IN_STRIDE];
-    private static final double[] NALIM_RESULT = new double[MAX_ENTITIES * OUT_STRIDE];
+    private static final double[] NATIVE_REQUEST = new double[MAX_ENTITIES * IN_STRIDE];
+    private static final double[] NATIVE_RESULT = new double[MAX_ENTITIES * OUT_STRIDE];
 
     private static final IdentityHashMap<ServerLevel, Long> LAST_TICKS = new IdentityHashMap<>();
     private static final IdentityHashMap<ServerLevel, Long> FALLBACK_TICKS = new IdentityHashMap<>();
@@ -69,11 +69,11 @@ public final class CrammingDispatcher {
 
     public static void setNativePreferred(boolean value) {
         preferNative = value;
-        Nephritis.LOGGER.info("Nephritis cramming native backend preference: {}", value ? NalimBridge.backendName() : "JAVA");
+        Nephritis.LOGGER.info("Nephritis cramming native backend preference: {}", value ? NativeBridge.backendName() : "JAVA");
     }
 
     public static String backendStatus() {
-        return preferNative && NalimBridge.isAvailable() ? NalimBridge.backendName() : "JAVA";
+        return preferNative && NativeBridge.isAvailable() ? NativeBridge.backendName() : "JAVA";
     }
 
     public static boolean handle(Mob caller) {
@@ -136,16 +136,16 @@ public final class CrammingDispatcher {
             java.util.Arrays.fill(CROWDED, 0, count, 0);
 
             boolean nativeRan = false;
-            if (preferNative && NalimBridge.isAvailable()) {
+            if (preferNative && NativeBridge.isAvailable()) {
                 try {
-                    buildNalimInputDirect(count);
-                    NalimBridge.compute(NALIM_REQUEST, NALIM_RESULT, count);
+                    buildNativeInputDirect(count);
+                    NativeBridge.compute(NATIVE_REQUEST, NATIVE_RESULT, count);
                     validateNativeResults(count);
-                    readNalimResults(count);
+                    readNativeResults(count);
                     diagNative++;
                     nativeRan = true;
                 } catch (Throwable t) {
-                    NalimBridge.disable("native cramming call failed; disabling it for this process", t);
+                    NativeBridge.disable("native cramming call failed; disabling it for this process", t);
                 }
             }
 
@@ -213,7 +213,7 @@ public final class CrammingDispatcher {
         }
     }
 
-    private static void buildNalimInputDirect(int count) {
+    private static void buildNativeInputDirect(int count) {
         for (int i = 0; i < count; i++) {
             Mob mob = MOBS.get(i);
             AABB box = mob.getBoundingBox();
@@ -226,14 +226,14 @@ public final class CrammingDispatcher {
             int id = mob.getId();
             int rootId = passenger && mob.getRootVehicle() != null ? mob.getRootVehicle().getId() : id;
             int b = i * IN_STRIDE;
-            NALIM_REQUEST[b] = id;
-            NALIM_REQUEST[b + 1] = flags;
-            NALIM_REQUEST[b + 2] = mob.getX();
-            NALIM_REQUEST[b + 3] = mob.getZ();
-            NALIM_REQUEST[b + 4] = (box.maxX - box.minX) * 0.5D;
-            NALIM_REQUEST[b + 5] = box.minY;
-            NALIM_REQUEST[b + 6] = box.maxY;
-            NALIM_REQUEST[b + 7] = rootId;
+            NATIVE_REQUEST[b] = id;
+            NATIVE_REQUEST[b + 1] = flags;
+            NATIVE_REQUEST[b + 2] = mob.getX();
+            NATIVE_REQUEST[b + 3] = mob.getZ();
+            NATIVE_REQUEST[b + 4] = (box.maxX - box.minX) * 0.5D;
+            NATIVE_REQUEST[b + 5] = box.minY;
+            NATIVE_REQUEST[b + 6] = box.maxY;
+            NATIVE_REQUEST[b + 7] = rootId;
         }
     }
 
@@ -260,27 +260,27 @@ public final class CrammingDispatcher {
 
     private static void validateNativeResults(int count) {
         for (int i = 0; i < count * OUT_STRIDE; i++) {
-            if (!Double.isFinite(NALIM_RESULT[i])) {
-                throw new IllegalStateException("Nalim cramming returned a non-finite value at index " + i);
+            if (!Double.isFinite(NATIVE_RESULT[i])) {
+                throw new IllegalStateException("Native cramming returned a non-finite value at index " + i);
             }
         }
         for (int i = 0; i < count; i++) {
-            double dx = NALIM_RESULT[i * OUT_STRIDE + 1];
-            double dz = NALIM_RESULT[i * OUT_STRIDE + 2];
-            double crowded = NALIM_RESULT[i * OUT_STRIDE + 3];
+            double dx = NATIVE_RESULT[i * OUT_STRIDE + 1];
+            double dz = NATIVE_RESULT[i * OUT_STRIDE + 2];
+            double crowded = NATIVE_RESULT[i * OUT_STRIDE + 3];
             if (Math.abs(dx) > 128.0D || Math.abs(dz) > 128.0D
                 || crowded < 0.0D || crowded > count) {
-                throw new IllegalStateException("Nalim cramming returned implausible output for entity index " + i);
+                throw new IllegalStateException("Native cramming returned implausible output for entity index " + i);
             }
         }
     }
 
-    private static void readNalimResults(int count) {
+    private static void readNativeResults(int count) {
         for (int i = 0; i < count; i++) {
             int b = i * OUT_STRIDE;
-            ACCUM_DX[i] = NALIM_RESULT[b + 1] * VANILLA_PAIR_FACTOR;
-            ACCUM_DZ[i] = NALIM_RESULT[b + 2] * VANILLA_PAIR_FACTOR;
-            CROWDED[i] = (int) NALIM_RESULT[b + 3];
+            ACCUM_DX[i] = NATIVE_RESULT[b + 1] * VANILLA_PAIR_FACTOR;
+            ACCUM_DZ[i] = NATIVE_RESULT[b + 2] * VANILLA_PAIR_FACTOR;
+            CROWDED[i] = (int) NATIVE_RESULT[b + 3];
         }
     }
 

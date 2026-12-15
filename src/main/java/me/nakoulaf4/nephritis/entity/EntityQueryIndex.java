@@ -36,11 +36,42 @@ public final class EntityQueryIndex {
     private static final AtomicLong queries = new AtomicLong();
     private static final AtomicLong candidateQueries = new AtomicLong();
     private static final AtomicLong emptyQueries = new AtomicLong();
+    private static final AtomicLong emptyTypedSkips = new AtomicLong();
     private static final AtomicLong oracleChecks = new AtomicLong();
     private static final AtomicLong oracleMismatches = new AtomicLong();
 
     private static final ThreadLocal<Boolean> BYPASS = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<CollisionProbe> COLLISION_PROBE = ThreadLocal.withInitial(CollisionProbe::new);
+    private static final ThreadLocal<TypedEmptyProbe> TYPED_EMPTY_PROBE = ThreadLocal.withInitial(TypedEmptyProbe::new);
+    private static final ThreadLocal<ClassOtherProbe> CLASS_OTHER_PROBE = ThreadLocal.withInitial(ClassOtherProbe::new);
+
+    private static final class TypedEmptyProbe implements Predicate<Entity> {
+        EntityTypeTest<Entity, ?> typeTest;
+        AABB queryBox;
+
+        @Override
+        public boolean test(Entity entity) {
+            if (entity == null || entity.isRemoved() || !isInWorld(entity)) return false;
+            if (!entity.getBoundingBox().intersects(queryBox)) return false;
+            return typeTest.tryCast(entity) != null;
+        }
+    }
+
+    private static final class ClassOtherProbe implements Predicate<Entity> {
+        Entity self;
+        Class<?> targetClass;
+        double minX, minY, minZ, maxX, maxY, maxZ;
+
+        @Override
+        public boolean test(Entity entity) {
+            if (entity == null || entity == self || entity.isRemoved() || !isInWorld(entity)) return false;
+            if (!targetClass.isInstance(entity)) return false;
+            AABB box = entity.getBoundingBox();
+            return box.minX < maxX && box.maxX > minX
+                && box.minY < maxY && box.maxY > minY
+                && box.minZ < maxZ && box.maxZ > minZ;
+        }
+    }
 
     private static final class CollisionProbe implements Predicate<Entity> {
         Entity source;
@@ -152,8 +183,28 @@ public final class EntityQueryIndex {
         Predicate<? super T> predicate
     ) {
 
-        if (!enabled || !candidatesEnabled || oracleTripped || typeTest == null || bounds == null
+        if (!enabled || oracleTripped || typeTest == null || bounds == null
             || !isServerThread(level) || hasPartEntities(level)) return null;
+        if (!candidatesEnabled) {
+            WorldIndex index = NephritisMixinPlugin.isLithiumCompatActive()
+                ? worldIfInitialized(level)
+                : world(level);
+            if (index == null) return null;
+            TypedEmptyProbe probe = TYPED_EMPTY_PROBE.get();
+            probe.typeTest = typeTest;
+            probe.queryBox = bounds;
+            try {
+                if (index.anyMatch(bounds, probe) == 0) {
+                    emptyTypedSkips.incrementAndGet();
+                    emptyQueries.incrementAndGet();
+                    return new ArrayList<>(0);
+                }
+            } finally {
+                probe.typeTest = null;
+                probe.queryBox = null;
+            }
+            return null;
+        }
         long start = System.nanoTime();
         try {
             queries.incrementAndGet();
@@ -213,6 +264,36 @@ public final class EntityQueryIndex {
         }
     }
 
+    public static boolean isProvablyAloneOfClass(
+        ServerLevel level,
+        Entity self,
+        Class<?> targetClass,
+        double minX, double minY, double minZ,
+        double maxX, double maxY, double maxZ
+    ) {
+        if (!enabled || oracleTripped || self == null || targetClass == null
+            || !isServerThread(level) || hasPartEntities(level)) return false;
+        WorldIndex index = (!candidatesEnabled && NephritisMixinPlugin.isLithiumCompatActive())
+            ? worldIfInitialized(level)
+            : world(level);
+        if (index == null) return false;
+        ClassOtherProbe probe = CLASS_OTHER_PROBE.get();
+        probe.self = self;
+        probe.targetClass = targetClass;
+        probe.minX = minX;
+        probe.minY = minY;
+        probe.minZ = minZ;
+        probe.maxX = maxX;
+        probe.maxY = maxY;
+        probe.maxZ = maxZ;
+        try {
+            return index.anyMatchCoords(minX, minY, minZ, maxX, maxY, maxZ, probe) == 0;
+        } finally {
+            probe.self = null;
+            probe.targetClass = null;
+        }
+    }
+
     public static String status() {
         return "cache=" + (enabled ? "ON" : "OFF")
             + " candidates=" + (candidatesEnabled ? "ON" : "OFF")
@@ -221,6 +302,7 @@ public final class EntityQueryIndex {
             + " queries=" + queries.get()
             + " candidate=" + candidateQueries.get()
             + " empty=" + emptyQueries.get()
+            + " emptyTyped=" + emptyTypedSkips.get()
             + " oracleChecks=" + oracleChecks.get()
             + " mismatches=" + oracleMismatches.get();
     }
@@ -389,6 +471,11 @@ public final class EntityQueryIndex {
             } finally {
                 NephritisProfiler.record(NephritisProfiler.Bucket.ENTITY_QUERY, start);
             }
+        }
+
+        private int anyMatchCoords(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                                   Predicate<Entity> matcher) {
+            return grid.anyMatch(minX, minY, minZ, maxX, maxY, maxZ, matcher);
         }
     }
 }

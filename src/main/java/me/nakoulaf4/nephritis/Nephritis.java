@@ -1,20 +1,16 @@
 package me.nakoulaf4.nephritis;
 
 import com.mojang.logging.LogUtils;
-import me.nakoulaf4.nephritis.chunkforce.PredictiveChunkForce;
 import me.nakoulaf4.nephritis.client.NephritisClient;
 import me.nakoulaf4.nephritis.command.NephritisCommand;
 import me.nakoulaf4.nephritis.config.NephritisConfig;
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
-import me.nakoulaf4.nephritis.hopper.HopperHighway;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
-import me.nakoulaf4.nephritis.nativebridge.NalimBridge;
+import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
 import me.nakoulaf4.nephritis.pathfinding.JpsPathEngine;
 import me.nakoulaf4.nephritis.pathfinding.PathingEvents;
-import me.nakoulaf4.nephritis.pregen.PregenManager;
-import me.nakoulaf4.nephritis.redstone.RedstoneOptimizer;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.Logger;
 
@@ -30,7 +26,6 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -49,7 +44,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -70,8 +64,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 /*import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 *///? }
 //? if fabric {
-/*import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.loader.api.FabricLoader;
+/*import net.fabricmc.loader.api.FabricLoader;
 *///? }
 
 //? if forge || neoforge {
@@ -95,8 +88,6 @@ public final class Nephritis {
                 MonitorManager.onServerTickStart();
             } else {
                 MonitorManager.onServerTickEnd(e.getServer());
-                PredictiveChunkForce.onServerTickEnd(e.getServer());
-                PregenManager.onServerTickEnd(e.getServer());
             }
         });
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
@@ -119,9 +110,6 @@ public final class Nephritis {
         });
         MinecraftForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> PathingEvents.onChunkChanged(e.getLevel(), e.getChunk()));
         MinecraftForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> PathingEvents.onChunkChanged(e.getLevel(), e.getChunk()));
-        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
-            if (e.getEntity() != null) PredictiveChunkForce.onPlayerLoggedOut(e.getEntity().getUUID());
-        });
         MinecraftForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> onServerStopping());
         MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> PathingEvents.onServerStopped());
     }
@@ -133,11 +121,7 @@ public final class Nephritis {
         }
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> NephritisCommand.register(e.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> MonitorManager.onServerTickStart());
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
-            MonitorManager.onServerTickEnd(e.getServer());
-            PredictiveChunkForce.onServerTickEnd(e.getServer());
-            PregenManager.onServerTickEnd(e.getServer());
-        });
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> MonitorManager.onServerTickEnd(e.getServer()));
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
             if (!e.isCanceled() && e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onEntityJoin(level, e.getEntity());
@@ -158,9 +142,6 @@ public final class Nephritis {
         });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> PathingEvents.onChunkChanged(e.getLevel(), e.getChunk()));
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> PathingEvents.onChunkChanged(e.getLevel(), e.getChunk()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
-            if (e.getEntity() != null) PredictiveChunkForce.onPlayerLoggedOut(e.getEntity().getUUID());
-        });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> onServerStopping());
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> PathingEvents.onServerStopped());
     }
@@ -170,11 +151,7 @@ public final class Nephritis {
         bootstrap(FabricLoader.getInstance().getConfigDir(), "Fabric");
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> NephritisCommand.register(dispatcher));
         ServerTickEvents.START_SERVER_TICK.register(server -> MonitorManager.onServerTickStart());
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-            MonitorManager.onServerTickEnd(server);
-            PredictiveChunkForce.onServerTickEnd(server);
-            PregenManager.onServerTickEnd(server);
-        });
+        ServerTickEvents.END_SERVER_TICK.register(MonitorManager::onServerTickEnd);
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             EntityQueryIndex.onEntityJoin(world, entity);
             CrammingDispatcher.onEntityJoin(world, entity);
@@ -184,23 +161,18 @@ public final class Nephritis {
             CrammingDispatcher.onEntityLeave(world, entity);
         });
         registerFabricWorldAndChunkEvents();
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            if (handler.getPlayer() != null) PredictiveChunkForce.onPlayerLoggedOut(handler.getPlayer().getUUID());
-        });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> onServerStopping());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> PathingEvents.onServerStopped());
     }
     *///? }
 
     private static void bootstrap(Path configDir, String loaderName) {
-        NalimBridge.initialize();
+        NativeBridge.initialize();
         NephritisConfig.init(configDir);
         LOGGER.info("Nephritis {} ({}) loaded", BuildInfo.VERSION, loaderName);
         LOGGER.info("Lithium-port compat: {}", NephritisMixinPlugin.statusSummary());
         MonitorManager.logHardware();
         LOGGER.info("Cramming optimizer: {} backend={}", CrammingDispatcher.isEnabled() ? "enabled" : "disabled", CrammingDispatcher.backendStatus());
-        LOGGER.info("Hopper highway: {}", HopperHighway.isEnabled() ? "enabled" : "disabled");
-        LOGGER.info("Redstone optimizer: {}", RedstoneOptimizer.status());
         LOGGER.info("Pathfinding: {}", JpsPathEngine.status());
     }
 
@@ -208,11 +180,9 @@ public final class Nephritis {
         EntityQueryIndex.onServerStopping();
         CrammingDispatcher.onServerStopping();
         MonitorManager.onServerStopping();
-        PredictiveChunkForce.onServerStopping();
-        PregenManager.onServerStopping();
     }
 
-    //? if neoforge && >=1.21.11 {
+    //? if neoforge && >=1.21.10 {
     /*private static boolean isNeoForgeClient() {
         return FMLEnvironment.getDist() == Dist.CLIENT;
     }

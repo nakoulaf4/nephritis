@@ -1,23 +1,20 @@
 package me.nakoulaf4.nephritis.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import me.nakoulaf4.nephritis.entity.ColliderSkip;
-import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
-import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
-import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
-import me.nakoulaf4.nephritis.entity.SensingCache;
-import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
-import me.nakoulaf4.nephritis.pregen.PregenManager;
-import me.nakoulaf4.nephritis.redstone.RedstoneOptimizer;
-import me.nakoulaf4.nephritis.monitor.MonitorManager;
-import me.nakoulaf4.nephritis.monitor.StatusReport;
-import me.nakoulaf4.nephritis.chunkforce.PredictiveChunkForce;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import me.nakoulaf4.nephritis.config.NephritisConfig;
 import me.nakoulaf4.nephritis.config.NephritisPreset;
-import net.minecraft.server.MinecraftServer;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import me.nakoulaf4.nephritis.hopper.HopperHighway;
-import me.nakoulaf4.nephritis.nativebridge.NalimBridge;
+import me.nakoulaf4.nephritis.entity.ColliderSkip;
+import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
+import me.nakoulaf4.nephritis.entity.DynamicAiThrottle;
+import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
+import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
+import me.nakoulaf4.nephritis.entity.ItemMergeFastPath;
+import me.nakoulaf4.nephritis.entity.SensingCache;
+import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
+import me.nakoulaf4.nephritis.monitor.MonitorManager;
+import me.nakoulaf4.nephritis.monitor.StatusReport;
+import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -49,15 +46,9 @@ public final class NephritisCommand {
                 .then(Commands.literal("off").executes(ctx -> set(ctx.getSource(), false)))
                 .then(Commands.literal("status").executes(ctx -> status(ctx.getSource())))
                 .then(Commands.literal("backend")
-                    .then(Commands.literal("nalim").executes(ctx -> backend(ctx.getSource(), true)))
                     .then(Commands.literal("native").executes(ctx -> backend(ctx.getSource(), true)))
                     .then(Commands.literal("java").executes(ctx -> backend(ctx.getSource(), false)))
                     .then(Commands.literal("status").executes(ctx -> backendStatus(ctx.getSource())))))
-            .then(Commands.literal("hopper")
-                .then(Commands.literal("highway")
-                    .then(Commands.literal("on").executes(ctx -> hopperHighway(ctx.getSource(), true)))
-                    .then(Commands.literal("off").executes(ctx -> hopperHighway(ctx.getSource(), false)))
-                    .then(Commands.literal("status").executes(ctx -> hopperHighwayStatus(ctx.getSource())))))
             .then(Commands.literal("entityquery")
                 .then(Commands.literal("cache")
                     .then(Commands.literal("on").executes(ctx -> entityCache(ctx.getSource(), true)))
@@ -80,42 +71,20 @@ public final class NephritisCommand {
                 .then(Commands.literal("on").executes(ctx -> supportFastToggle(ctx.getSource(), true)))
                 .then(Commands.literal("off").executes(ctx -> supportFastToggle(ctx.getSource(), false)))
                 .then(Commands.literal("status").executes(ctx -> supportFastStatus(ctx.getSource()))))
-            .then(Commands.literal("redstone")
-                .then(Commands.literal("ac")
-                    .then(Commands.literal("on").executes(ctx -> redstoneAc(ctx.getSource(), true)))
-                    .then(Commands.literal("off").executes(ctx -> redstoneAc(ctx.getSource(), false)))
-                    .then(Commands.literal("status").executes(ctx -> redstoneStatus(ctx.getSource()))))
-                .then(Commands.literal("bfs")
-                    .then(Commands.literal("on").executes(ctx -> redstoneBfs(ctx.getSource(), true)))
-                    .then(Commands.literal("off").executes(ctx -> redstoneBfs(ctx.getSource(), false)))
-                    .then(Commands.literal("status").executes(ctx -> redstoneStatus(ctx.getSource()))))
-                .then(Commands.literal("bfs-min")
-                    .then(Commands.argument("value", IntegerArgumentType.integer(1, 32768))
-                        .executes(ctx -> setRedstoneBfsMin(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "value")))))
-                .then(Commands.literal("oracle")
-                    .then(Commands.literal("reset").executes(ctx -> resetRedstoneOracle(ctx.getSource())))
-                    .then(Commands.literal("status").executes(ctx -> redstoneStatus(ctx.getSource()))))
-            )
-            .then(Commands.literal("pregen")
-                .then(Commands.argument("radius", IntegerArgumentType.integer(1, 50))
-                    .executes(ctx -> startPregen(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius"))))
-                .then(Commands.literal("status").executes(ctx -> pregenStatus(ctx.getSource())))
-                .then(Commands.literal("cancel").executes(ctx -> cancelPregen(ctx.getSource())))
-                .then(Commands.literal("inflight")
-                    .then(Commands.argument("count", IntegerArgumentType.integer(1, 200))
-                        .executes(ctx -> setPregenInflight(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count")))))
-            )
-            .then(Commands.literal("chunkforce")
-                .then(Commands.literal("on").executes(ctx -> chunkForce(ctx.getSource(), true)))
-                .then(Commands.literal("off").executes(ctx -> chunkForce(ctx.getSource(), false)))
-                .then(Commands.literal("status").executes(ctx -> chunkForceStatus(ctx.getSource())))
-                .then(Commands.literal("inflight")
-                    .then(Commands.argument("count", IntegerArgumentType.integer(1, 128))
-                        .executes(ctx -> setChunkForceInflight(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count")))))
-                .then(Commands.literal("lead")
-                    .then(Commands.argument("chunks", IntegerArgumentType.integer(2, 12))
-                        .executes(ctx -> setChunkForceLead(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "chunks")))))
-            )
+            .then(Commands.literal("itemmerge")
+                .then(Commands.literal("on").executes(ctx -> itemMergeToggle(ctx.getSource(), true)))
+                .then(Commands.literal("off").executes(ctx -> itemMergeToggle(ctx.getSource(), false)))
+                .then(Commands.literal("status").executes(ctx -> itemMergeStatus(ctx.getSource()))))
+            .then(Commands.literal("dab")
+                .then(Commands.literal("on").executes(ctx -> dabToggle(ctx.getSource(), true)))
+                .then(Commands.literal("off").executes(ctx -> dabToggle(ctx.getSource(), false)))
+                .then(Commands.literal("status").executes(ctx -> dabStatus(ctx.getSource())))
+                .then(Commands.literal("startdist")
+                    .then(Commands.argument("blocks", IntegerArgumentType.integer(12, 64))
+                        .executes(ctx -> dabStartDist(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "blocks")))))
+                .then(Commands.literal("maxfreq")
+                    .then(Commands.argument("ticks", IntegerArgumentType.integer(2, 40))
+                        .executes(ctx -> dabMaxFreq(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "ticks"))))))
             .then(PathingCommand.node())
             .then(Commands.literal("log")
                 .then(Commands.literal("monitors")
@@ -132,8 +101,8 @@ public final class NephritisCommand {
         return 1;
     }
 
-    private static int sensingToggle(CommandSourceStack source, boolean enabled) {
-        SensingCache.setEnabled(enabled);
+    private static int sensingToggle(CommandSourceStack source, boolean value) {
+        SensingCache.setEnabled(value);
         source.sendSuccess(() -> Component.literal("Nephritis sensing LoS cache: " + SensingCache.status()), true);
         return 1;
     }
@@ -143,8 +112,8 @@ public final class NephritisCommand {
         return SensingCache.isEnabled() ? 1 : 0;
     }
 
-    private static int fluidSkipToggle(CommandSourceStack source, boolean enabled) {
-        FluidCheckSkip.setEnabled(enabled);
+    private static int fluidSkipToggle(CommandSourceStack source, boolean value) {
+        FluidCheckSkip.setEnabled(value);
         source.sendSuccess(() -> Component.literal("Nephritis fluid check skip: " + FluidCheckSkip.status()), true);
         return 1;
     }
@@ -154,8 +123,8 @@ public final class NephritisCommand {
         return FluidCheckSkip.isEnabled() ? 1 : 0;
     }
 
-    private static int supportFastToggle(CommandSourceStack source, boolean enabled) {
-        SupportingBlockFastPath.setEnabled(enabled);
+    private static int supportFastToggle(CommandSourceStack source, boolean value) {
+        SupportingBlockFastPath.setEnabled(value);
         source.sendSuccess(() -> Component.literal("Nephritis supporting block fast-path: " + SupportingBlockFastPath.status()), true);
         return 1;
     }
@@ -165,12 +134,46 @@ public final class NephritisCommand {
         return SupportingBlockFastPath.isEnabled() ? 1 : 0;
     }
 
+    private static int itemMergeToggle(CommandSourceStack source, boolean value) {
+        ItemMergeFastPath.setEnabled(value);
+        source.sendSuccess(() -> Component.literal("Nephritis item merge fast-skip: " + ItemMergeFastPath.status()), true);
+        return 1;
+    }
+
+    private static int itemMergeStatus(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("Nephritis item merge fast-skip: " + ItemMergeFastPath.status()), false);
+        return ItemMergeFastPath.isEnabled() ? 1 : 0;
+    }
+
+    private static int dabToggle(CommandSourceStack source, boolean value) {
+        DynamicAiThrottle.setEnabled(value);
+        source.sendSuccess(() -> Component.literal("Nephritis DAB: " + DynamicAiThrottle.status()), true);
+        return 1;
+    }
+
+    private static int dabStartDist(CommandSourceStack source, int blocks) {
+        DynamicAiThrottle.setStartDistance(blocks);
+        source.sendSuccess(() -> Component.literal("Nephritis DAB: " + DynamicAiThrottle.status()), true);
+        return 1;
+    }
+
+    private static int dabMaxFreq(CommandSourceStack source, int ticks) {
+        DynamicAiThrottle.setMaxTickFreq(ticks);
+        source.sendSuccess(() -> Component.literal("Nephritis DAB: " + DynamicAiThrottle.status()), true);
+        return 1;
+    }
+
+    private static int dabStatus(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("Nephritis DAB: " + DynamicAiThrottle.status()), false);
+        return DynamicAiThrottle.isEnabled() ? 1 : 0;
+    }
+
     private static int listPresets(CommandSourceStack source) {
         NephritisPreset active = NephritisConfig.activePreset();
-        source.sendSuccess(() -> Component.literal("Nephritis presets (active: " + active.displayName + "):"), false);
+        source.sendSuccess(() -> Component.literal("Active Nephritis preset: " + active.displayName + " (" + active.id + ")"), false);
         for (NephritisPreset p : NephritisPreset.selectable()) {
-            String marker = p == active ? " [ACTIVE]" : "";
-            source.sendSuccess(() -> Component.literal("  " + p.id + marker + " - " + p.description), false);
+            String marker = (p == active) ? "* " : "  ";
+            source.sendSuccess(() -> Component.literal(marker + p.id + " [" + p.displayName + "] - " + p.description), false);
         }
         return 1;
     }
@@ -189,203 +192,89 @@ public final class NephritisCommand {
     }
 
     private static int saveConfig(CommandSourceStack source) {
-        boolean saved = NephritisConfig.captureRuntimeAndSave();
-        if (!saved) {
-            source.sendFailure(Component.literal("Nephritis config could not be saved (config spec not loaded yet)."));
-            return 0;
+        boolean ok = NephritisConfig.captureRuntimeAndSave();
+        if (ok) {
+            source.sendSuccess(() -> Component.literal("Nephritis config saved to config/" + NephritisConfig.FILE_NAME
+                + " (preset=" + NephritisConfig.activePreset().displayName + ")"), true);
+            return 1;
         }
-        source.sendSuccess(() -> Component.literal("Nephritis config saved to config/" + NephritisConfig.FILE_NAME
-            + " (preset=" + NephritisConfig.activePreset().displayName + ")"), true);
-        return 1;
+        source.sendFailure(Component.literal("Failed to save Nephritis config."));
+        return 0;
     }
 
     private static int reloadConfig(CommandSourceStack source) {
-        if (!NephritisConfig.isLoaded()) {
-            source.sendFailure(Component.literal("Nephritis config is not loaded yet."));
-            return 0;
+        boolean ok = NephritisConfig.reload();
+        if (ok) {
+            source.sendSuccess(() -> Component.literal("Nephritis config reloaded from config/" + NephritisConfig.FILE_NAME
+                + " (preset=" + NephritisConfig.activePreset().displayName + ")"), true);
+            return 1;
         }
-        NephritisConfig.reload();
-        source.sendSuccess(() -> Component.literal("Nephritis config re-applied from config/" + NephritisConfig.FILE_NAME
-            + " (preset=" + NephritisConfig.activePreset().displayName + ")"), true);
-        return 1;
+        source.sendFailure(Component.literal("Failed to reload Nephritis config."));
+        return 0;
     }
 
-    private static int set(CommandSourceStack source, boolean enabled) {
-        CrammingDispatcher.setEnabled(enabled);
-        source.sendSuccess(() -> Component.literal("Nephritis cramming: " + (enabled ? "ON" : "OFF")), true);
+    private static int set(CommandSourceStack source, boolean value) {
+        CrammingDispatcher.setEnabled(value);
+        source.sendSuccess(() -> Component.literal("Nephritis cramming: " + (value ? "ON" : "OFF")), true);
         return 1;
     }
 
     private static int status(CommandSourceStack source) {
-        boolean enabled = CrammingDispatcher.isEnabled();
-        source.sendSuccess(() -> Component.literal("Nephritis cramming: " + (enabled ? "ON" : "OFF")), false);
-        return enabled ? 1 : 0;
+        boolean state = CrammingDispatcher.isEnabled();
+        source.sendSuccess(() -> Component.literal("Nephritis cramming is " + (state ? "ON" : "OFF")), false);
+        return state ? 1 : 0;
     }
 
-    private static int backend(CommandSourceStack source, boolean nativeBackend) {
-        CrammingDispatcher.setNativePreferred(nativeBackend);
-        String label = nativeBackend ? (NalimBridge.isAvailable() ? NalimBridge.backendName() : "NATIVE/RUST") : "JAVA";
-        source.sendSuccess(() -> Component.literal("Nephritis cramming backend preference: " + label), true);
+    private static int backend(CommandSourceStack source, boolean useNative) {
+        CrammingDispatcher.setNativePreferred(useNative);
+        String active = CrammingDispatcher.backendStatus();
+        source.sendSuccess(() -> Component.literal("Nephritis cramming backend: " + active), true);
         return 1;
     }
 
-    private static int hopperHighway(CommandSourceStack source, boolean enabled) {
-        HopperHighway.setEnabled(enabled);
-        boolean actual = HopperHighway.isEnabled();
-        if (enabled && !actual) {
-            source.sendFailure(Component.literal("Nephritis hopper highway is locked on Forge 1.20.1 until the exact vanilla + Forge sided-transfer path is ported."));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal("Nephritis hopper highway: " + (actual ? "ON" : "OFF")), true);
-        return 1;
-    }
-
-    private static int hopperHighwayStatus(CommandSourceStack source) {
-        boolean enabled = HopperHighway.isEnabled();
-        source.sendSuccess(() -> Component.literal("Nephritis hopper highway: " + (enabled ? "ON" : "OFF")), false);
-        return enabled ? 1 : 0;
-    }
-
-    private static int entityCache(CommandSourceStack source, boolean enabled) {
-        EntityQueryIndex.setEnabled(enabled);
-        if (enabled) {
-
+    private static int entityCache(CommandSourceStack source, boolean value) {
+        if (value) {
+            EntityQueryIndex.setEnabled(true);
             EntityQueryIndex.setCandidatesEnabled(true);
+            if (!EntityQueryIndex.isCandidatesEnabled()) {
+                source.sendFailure(Component.literal("Nephritis entity query cache remains OFF: " + EntityQueryIndex.status()));
+                return 0;
+            }
+            source.sendSuccess(() -> Component.literal("Nephritis entity query cache: ON (" + EntityQueryIndex.status() + ")"), true);
+            return 1;
         }
-        boolean actual = EntityQueryIndex.isEnabled() && EntityQueryIndex.isCandidatesEnabled();
-        if (enabled && !actual) {
-            source.sendFailure(Component.literal("Nephritis entity query cache could not enable the candidate index. "
-                + "Reason: oracle tripped or oracle disabled ("
-                + EntityQueryIndex.status() + "). Fix the cause or run /nephritis entityquery cache reset first."));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal("Nephritis entity query cache: "
-            + (actual ? "ON (candidates enabled)" : "OFF")), true);
-        return actual ? 1 : 0;
+        EntityQueryIndex.setCandidatesEnabled(false);
+        source.sendSuccess(() -> Component.literal("Nephritis entity query cache: OFF (" + EntityQueryIndex.status() + ")"), true);
+        return 1;
     }
 
     private static int entityCacheStatus(CommandSourceStack source) {
-        boolean enabled = EntityQueryIndex.isEnabled();
         source.sendSuccess(() -> Component.literal("Nephritis entity query: " + EntityQueryIndex.status()), false);
-        return enabled ? 1 : 0;
+        return EntityQueryIndex.isCandidatesEnabled() ? 1 : 0;
     }
 
     private static int resetEntityOracle(CommandSourceStack source) {
         EntityQueryIndex.resetOracle();
-        source.sendSuccess(() -> Component.literal("Nephritis entity-query index/oracle reset"), true);
+        source.sendSuccess(() -> Component.literal("Nephritis entity query oracle reset (" + EntityQueryIndex.status() + ")"), true);
         return 1;
     }
 
-    private static int colliderSkip(CommandSourceStack source, boolean enabled) {
-        ColliderSkip.setEnabled(enabled);
-        source.sendSuccess(() -> Component.literal("Nephritis entity collider skip: "
-            + (enabled ? "ON (active in ServerLevel#getEntityCollisions)" : "OFF")), true);
+    private static int colliderSkip(CommandSourceStack source, boolean value) {
+        ColliderSkip.setEnabled(value);
+        source.sendSuccess(() -> Component.literal("Nephritis collider skip: "
+            + (ColliderSkip.isEnabled() ? "ON" : "OFF")), true);
         return 1;
     }
 
     private static int colliderStatus(CommandSourceStack source) {
-        boolean enabled = ColliderSkip.isEnabled();
-        source.sendSuccess(() -> Component.literal("Nephritis entity collider skip: " + (enabled ? "ON" : "OFF")), false);
-        return enabled ? 1 : 0;
+        source.sendSuccess(() -> Component.literal("Nephritis collider skip: "
+            + (ColliderSkip.isEnabled() ? "ON" : "OFF")), false);
+        return ColliderSkip.isEnabled() ? 1 : 0;
     }
 
-    private static int redstoneAc(CommandSourceStack source, boolean enabled) {
-        RedstoneOptimizer.setEnabled(enabled);
-        boolean actual = RedstoneOptimizer.isEnabled();
-        if (enabled && !actual) {
-            source.sendFailure(Component.literal("Nephritis redstone AC remains locked on Forge 1.20.1. Start with -Dnephritis.redstone.experimental=true and -Dnephritis.redstone.oracle=true after verifying the shadow-oracle path."));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal("Nephritis redstone AC: " + (actual ? "ON" : "OFF")), true);
-        return 1;
-    }
-
-    private static int resetRedstoneOracle(CommandSourceStack source) {
-        RedstoneOptimizer.resetOracle();
-        source.sendSuccess(() -> Component.literal("Nephritis redstone oracle reset"), true);
-        return 1;
-    }
-
-    private static int redstoneBfs(CommandSourceStack source, boolean enabled) {
-        RedstoneOptimizer.setBfsEnabled(enabled);
-        if (enabled && !RedstoneOptimizer.isEnabled()) {
-            source.sendSuccess(() -> Component.literal("Nephritis redstone native BFS: enabled, but INERT until the redstone AC is enabled "
-                + "(BFS is only used inside the AC pipeline)."), false);
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal("Nephritis redstone native BFS: " + (enabled ? "enabled" : "disabled")), true);
-        return enabled ? 1 : 0;
-    }
-
-    private static int redstoneStatus(CommandSourceStack source) {
-        String status = RedstoneOptimizer.status();
-        source.sendSuccess(() -> Component.literal("Nephritis redstone: " + status), false);
-        return RedstoneOptimizer.isEnabled() ? 1 : 0;
-    }
-
-    private static int setRedstoneBfsMin(CommandSourceStack source, int value) {
-        RedstoneOptimizer.setBfsMin(value);
-        source.sendSuccess(() -> Component.literal("Nephritis redstone BFS minimum network: "
-            + RedstoneOptimizer.getBfsMin()), true);
-        return 1;
-    }
-
-    private static int startPregen(CommandSourceStack source, int radius) {
-        MinecraftServer server = source.getServer();
-        if (!PregenManager.start(server, radius)) {
-            source.sendFailure(Component.literal("Nephritis pregen is already running, or radius is invalid."));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal("Nephritis pregen started: radius=" + radius
-            + " around the Overworld spawn."), true);
-        return 1;
-    }
-
-    private static int pregenStatus(CommandSourceStack source) {
-        String status = PregenManager.status();
-        source.sendSuccess(() -> Component.literal("Nephritis pregen: " + status), false);
-        return PregenManager.isRunning() ? 1 : 0;
-    }
-
-    private static int cancelPregen(CommandSourceStack source) {
-        boolean wasRunning = PregenManager.isRunning();
-        PregenManager.cancel();
-        source.sendSuccess(() -> Component.literal(wasRunning ? "Nephritis pregen cancelled." : "Nephritis pregen is not running."), true);
-        return wasRunning ? 1 : 0;
-    }
-
-    private static int setPregenInflight(CommandSourceStack source, int count) {
-        PregenManager.setInflight(count);
-        source.sendSuccess(() -> Component.literal("Nephritis pregen inflight: " + PregenManager.getInflight()), true);
-        return 1;
-    }
-
-    private static int chunkForce(CommandSourceStack source, boolean enabled) {
-        PredictiveChunkForce.setEnabled(enabled);
-        source.sendSuccess(() -> Component.literal("Nephritis predictive chunkforce: " + (enabled ? "ON" : "OFF")), true);
-        return 1;
-    }
-
-    private static int chunkForceStatus(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("Nephritis chunkforce: " + PredictiveChunkForce.status()), false);
-        return PredictiveChunkForce.isEnabled() ? 1 : 0;
-    }
-
-    private static int setChunkForceInflight(CommandSourceStack source, int value) {
-        PredictiveChunkForce.setInflight(value);
-        source.sendSuccess(() -> Component.literal("Nephritis chunkforce inflight: " + PredictiveChunkForce.getInflight()), true);
-        return 1;
-    }
-
-    private static int setChunkForceLead(CommandSourceStack source, int value) {
-        PredictiveChunkForce.setLead(value);
-        source.sendSuccess(() -> Component.literal("Nephritis chunkforce lead: " + PredictiveChunkForce.getLead() + " chunks"), true);
-        return 1;
-    }
-
-    private static int monitorToggle(CommandSourceStack source, boolean enabled) {
-        MonitorManager.setEnabled(enabled);
-        source.sendSuccess(() -> Component.literal("Nephritis log monitors: " + (enabled ? "ON" : "OFF")), true);
+    private static int monitorToggle(CommandSourceStack source, boolean value) {
+        MonitorManager.setEnabled(value);
+        source.sendSuccess(() -> Component.literal("Nephritis log monitors: " + (value ? "ON" : "OFF")), true);
         return 1;
     }
 
@@ -395,8 +284,10 @@ public final class NephritisCommand {
     }
 
     private static int backendStatus(CommandSourceStack source) {
-        String status = CrammingDispatcher.backendStatus();
-        source.sendSuccess(() -> Component.literal("Nephritis cramming backend: " + status), false);
-        return status.endsWith("/RUST") ? 1 : 0;
+        boolean ready = NativeBridge.isAvailable();
+        String msg = "Nephritis cramming backend: " + CrammingDispatcher.backendStatus()
+            + " (transport=" + NativeBridge.transportName() + ", nativeAvailable=" + ready + ")";
+        source.sendSuccess(() -> Component.literal(msg), false);
+        return ready ? 1 : 0;
     }
 }

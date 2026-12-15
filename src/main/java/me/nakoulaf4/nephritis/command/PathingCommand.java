@@ -34,11 +34,6 @@ final class PathingCommand {
                 .then(Commands.literal("off").executes(ctx -> cache(ctx.getSource(), false)))
                 .then(Commands.literal("clear").executes(ctx -> clearCache(ctx.getSource())))
                 .then(Commands.literal("status").executes(ctx -> status(ctx.getSource()))))
-            .then(Commands.literal("sessions")
-                .then(Commands.literal("auto").executes(ctx -> sessions(ctx.getSource(), "auto")))
-                .then(Commands.literal("on").executes(ctx -> sessions(ctx.getSource(), "on")))
-                .then(Commands.literal("off").executes(ctx -> sessions(ctx.getSource(), "off")))
-                .then(Commands.literal("status").executes(ctx -> status(ctx.getSource()))))
             .then(Commands.literal("weight")
                 .then(Commands.argument("value", DoubleArgumentType.doubleArg(1.0, 3.0))
                     .executes(ctx -> weight(ctx.getSource(), DoubleArgumentType.getDouble(ctx, "value")))))
@@ -81,7 +76,7 @@ final class PathingCommand {
 
     private static int reset(CommandSourceStack source) {
         JpsPathEngine.reset();
-        source.sendSuccess(() -> Component.literal("Nephritis pathfinding reset: sessions dropped, counters cleared, engine "
+        source.sendSuccess(() -> Component.literal("Nephritis pathfinding reset: caches dropped, counters cleared, engine "
             + (JpsPathEngine.isEnabled() ? "ON" : "OFF")), true);
         return 1;
     }
@@ -116,14 +111,6 @@ final class PathingCommand {
     private static int clearCache(CommandSourceStack source) {
         JpsPathEngine.clearCache();
         source.sendSuccess(() -> Component.literal("Nephritis pathfinding shared cell cache cleared"), true);
-        return 1;
-    }
-
-    private static int sessions(CommandSourceStack source, String mode) {
-        JpsPathEngine.setSessions(mode);
-        source.sendSuccess(() -> Component.literal("Nephritis pathfinding retained sessions: " + JpsPathEngine.getSessions()
-            + (JpsPathEngine.sessionsActive() ? " (in use: a navigation that asks again soon repairs its search tree)"
-                                              : " (not in use: with the shared cell cache every request is a single search)")), true);
         return 1;
     }
 

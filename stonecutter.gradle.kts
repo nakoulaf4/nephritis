@@ -1,4 +1,5 @@
 import java.io.File
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -51,40 +52,41 @@ val mcBranches = listOf(
     Triple("1.20.1", "forge", ">=1.20 <=1.20.1"),
     Triple("1.21.1", "neoforge", ">=1.21 <=1.21.1"),
     Triple("1.21.4", "neoforge", ">=1.21.4 <=1.21.4"),
+    Triple("1.21.5", "neoforge", ">=1.21.5 <=1.21.5"),
+    Triple("1.21.8", "neoforge", ">=1.21.8 <=1.21.8"),
+    Triple("1.21.10", "neoforge", ">=1.21.10 <=1.21.10"),
     Triple("1.21.11", "neoforge", ">=1.21.11 <1.22"),
     Triple("26.1.2", "neoforge", ">=26.1 <26.2")
 )
 
 tasks.register("buildAllReleases") {
     group = "build"
-    description = "Builds standalone and merged universal JARs for all supported Minecraft versions and loaders."
+    description = "Builds merged universal JARs (Forge/NeoForge + Fabric) for all supported Minecraft versions."
     dependsOn(subprojects.map { "${it.path}:build" })
     doLast {
-        val standaloneDir = layout.buildDirectory.dir("releases/standalone").get().asFile
-        val universalDir = layout.buildDirectory.dir("releases/universal").get().asFile
-        standaloneDir.mkdirs()
-        universalDir.mkdirs()
+        val releasesDir = layout.buildDirectory.dir("releases").get().asFile
+        if (releasesDir.exists()) releasesDir.deleteRecursively()
+        releasesDir.mkdirs()
 
         val jarsByTarget = mutableMapOf<String, File>()
         for (sub in subprojects) {
             val libsDir = sub.layout.buildDirectory.dir("libs").get().asFile
-            val candidates = libsDir.listFiles()
-                ?.filter { it.extension == "jar" && !it.name.endsWith("-sources.jar") && !it.name.endsWith("-dev.jar") }
-                .orEmpty()
-            val jarFile = candidates.singleOrNull()
-                ?: throw GradleException("Expected exactly 1 production JAR in $libsDir, found: ${candidates.map { it.name }}")
-            val destName = "nephritis-$modVersion+mc${sub.name}.jar"
-            val dest = File(standaloneDir, destName)
-            jarFile.copyTo(dest, overwrite = true)
-            jarsByTarget[sub.name] = dest
+            val expectedName = "nephritis-$modVersion+mc${sub.name}.jar"
+            val jarFile = File(libsDir, expectedName)
+            if (!jarFile.isFile) {
+                throw GradleException("Expected production JAR $expectedName in $libsDir")
+            }
+            jarsByTarget[sub.name] = jarFile
         }
 
+        val shaLines = mutableListOf<String>()
+        val logoFile = file("src/main/resources/logo.png")
         for ((mcVer, forgeLoader, fabricMcRange) in mcBranches) {
             val fabricJar = jarsByTarget["$mcVer-fabric"] ?: continue
             val forgeJar = jarsByTarget["$mcVer-$forgeLoader"] ?: continue
-            val outJar = File(universalDir, "nephritis-$modVersion+mc$mcVer-universal.jar")
-            val fabricEntry = "META-INF/jars/${fabricJar.name}"
-            val forgeEntry = "META-INF/jarjar/${forgeJar.name}"
+            val outJar = File(releasesDir, "nephritis-$modVersion+mc$mcVer-universal.jar")
+            val fabricEntry = "META-INF/jars/nephritis-$modVersion+mc$mcVer-fabric.jar"
+            val forgeEntry = "META-INF/jarjar/nephritis-$modVersion+mc$mcVer-$forgeLoader.jar"
 
             ZipOutputStream(outJar.outputStream().buffered()).use { zip ->
                 fun putText(name: String, content: String) {
@@ -112,9 +114,10 @@ tasks.register("buildAllReleases") {
                       "id": "nephritis_universal",
                       "version": "$modVersion",
                       "name": "Nephritis",
-                      "description": "Server and client performance mod for Minecraft.",
+                      "description": "Entity-focused server and client performance mod for Minecraft.",
                       "authors": ["nakoulaf4"],
-                      "license": "MIT",
+                      "license": "GPL-3.0-only",
+                      "icon": "logo.png",
                       "environment": "*",
                       "depends": {
                         "fabricloader": ">=0.16.0",
@@ -152,9 +155,14 @@ tasks.register("buildAllReleases") {
                     }
                     """.trimIndent() + "\n"
                 )
+                if (logoFile.isFile) putFile("logo.png", logoFile)
                 putFile(fabricEntry, fabricJar)
                 putFile(forgeEntry, forgeJar)
             }
+            val digest = MessageDigest.getInstance("SHA-256").digest(outJar.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            shaLines.add("$digest  ${outJar.name}")
         }
+        File(releasesDir, "SHA256SUMS.txt").writeText(shaLines.joinToString("\n") + "\n", Charsets.UTF_8)
     }
 }

@@ -54,7 +54,6 @@ mixin {
 
 dependencies {
     annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
-    compileOnly(files(rootProject.file("libs/nalim.jar")))
 }
 
 tasks.withType<JavaExec>().configureEach {
@@ -74,7 +73,7 @@ tasks.named<ProcessResources>("processResources") {
         "loader_range" to loaderRange,
         "java_compat" to "JAVA_$javaVer",
         "refmap_line" to "\"refmap\": \"nephritis.refmap.json\",",
-        "extra_mixins" to ",\n    \"LevelChunkSectionFluidMixin\",\n    \"EntityFluidSkipMixin\",\n    \"RedStoneWireBlockAccessorMixin\",\n    \"RedStoneWireBlockMixin\",\n    \"ForgeHopperExtractHintMixin\""
+        "extra_mixins" to ",\n    \"LevelChunkSectionFluidMixin\",\n    \"EntityFluidSkipMixin\",\n    \"ForgeHopperExtractHintMixin\""
     )
     inputs.properties(props)
     exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
@@ -95,5 +94,4 @@ tasks.named<Jar>("jar") {
             "MixinConfigs" to "nephritis.mixins.json"
         )
     )
-    exclude("one/nalim/**")
 }

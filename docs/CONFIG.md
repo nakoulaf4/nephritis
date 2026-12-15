@@ -13,7 +13,6 @@ Presets can be picked from the in-game config screen (`Mods -> Nephritis -> Conf
 | `pathfinding.smooth` | `true` | `true` | `true` | `false` |
 | `pathfinding.sharedCache` | `true` | `true` | `true` | `true` |
 | `pathfinding.cacheTtlTicks` | `600` | `1200` | `400` | `300` |
-| `pathfinding.sessions` | `"auto"` | `"auto"` | `"auto"` | `"off"` |
 | `pathfinding.goalFieldEnabled` | `true` | `true` | `true` | `false` |
 | `pathfinding.goalFieldPartialEnabled` | `true` | `true` | `false` | `false` |
 | `pathfinding.asyncGoalField` | `true` | `true` | `false` | `false` |
@@ -28,7 +27,10 @@ Presets can be picked from the in-game config screen (`Mods -> Nephritis -> Conf
 | `entities.sensingCache` | `true` | `true` | `false` | `false` |
 | `entities.fluidCheckSkip` | `true` | `true` | `true` | `false` |
 | `entities.supportingBlockFastPath` | `true` | `true` | `true` | `false` |
-| `chunks.predictiveChunkForce` | `false` | `true` | `false` | `false` |
+| `entities.itemMergeFastPath` | `true` | `true` | `true` | `false` |
+| `entities.dabEnabled` | `false` | `true` | `false` | `false` |
+| `entities.dabStartDistance` | `24` | `24` | `24` | `24` |
+| `entities.dabMaxTickFreq` | `20` | `20` | `20` | `20` |
 | `compatibility.lithiumCompat` | `"auto"` | `"auto"` | `"auto"` | `"auto"` |
 
 ## Config Reference (`config/nephritis-common.toml`)
@@ -43,7 +45,6 @@ weight = 1.50
 smooth = true
 sharedCache = true
 cacheTtlTicks = 600
-sessions = "auto"
 goalFieldEnabled = true
 goalFieldPartialEnabled = true
 asyncGoalField = true
@@ -60,11 +61,10 @@ colliderSkip = true
 sensingCache = true
 fluidCheckSkip = true
 supportingBlockFastPath = true
-
-[chunks]
-predictiveChunkForce = false
-chunkForceInflight = 16
-chunkForceLead = 4
+itemMergeFastPath = true
+dabEnabled = false
+dabStartDistance = 24
+dabMaxTickFreq = 20
 
 [compatibility]
 logMonitors = false
@@ -92,23 +92,21 @@ All commands require OP level 2 (`LEVEL_GAMEMASTERS` on `1.21.11+`).
 - `/nephritis pathfinding weight <1.0..3.0>` — set heuristic weight (`1.0` = strictly optimal, `1.5` = vanilla-like default).
 - `/nephritis pathfinding smooth on|off` — straighten flat staircase segments.
 - `/nephritis pathfinding cache on|off|clear|status` — manage the shared cell cache.
-- `/nephritis pathfinding cache ttl <60..6000>` — max ticks before a shared cache restarts.
-- `/nephritis pathfinding goalfield on|off|partial on|off|slots <1..32>|nodes <256..8192>|status` — tune shared reverse shortest-path trees.
+- `/nephritis pathfinding goalfield on|off|partial on|off|slots <1..32>|maxnodes <256..8192>|status` — tune shared reverse shortest-path trees.
 - `/nephritis pathfinding async on|off|status` — toggle off-thread `GoalField` building (with automatic sync fallback).
 - `/nephritis pathfinding lod on|off|status` — toggle distance-based pathfinding node-budget LOD for distant mobs.
-- `/nephritis pathfinding sessions auto|on|off` — control retained per-mob search trees.
 - `/nephritis pathfinding verify on|off` — diagnostic oracle that checks every returned path against vanilla `getNeighbors`.
 - `/nephritis pathfinding compare on|off` — diagnostic A/B runner comparing JPS against vanilla A*.
 
-### Entities, Chunks & Diagnostics
+### Entities & Diagnostics
 
 - `/nephritis cramming on|off|status` — toggle batched entity cramming.
-- `/nephritis cramming backend native|java|status` — switch between Rust JNI/Nalim and Java fallback.
+- `/nephritis cramming backend native|java|status` — switch between Rust JNI and Java fallback.
 - `/nephritis entityquery cache on|off|status|reset` — manage spatial `AabbGrid` candidate queries and oracle state.
 - `/nephritis entityquery colliderskip on|off|status` — toggle empty entity collision short-circuiting.
 - `/nephritis sensing on|off|status` — toggle `Sensing` line-of-sight cache and fast DDA raycaster.
 - `/nephritis fluidskip on|off|status` — toggle per-section empty fluid check skipping (`1.20.1`–`1.21.11`; native on `26.1+`).
 - `/nephritis supportfast on|off|status` — toggle O(1) full-cube `findSupportingBlock` fast-path.
-- `/nephritis pregen <1..50>|status|cancel|inflight <1..200>` — resumable center-out world pregenerator.
-- `/nephritis chunkforce on|off|status|inflight <1..128>|lead <2..12>` — predictive chunk loading ahead of moving players.
+- `/nephritis itemmerge on|off|status` — toggle zero-alloc isolated `ItemEntity` merge fast-skip.
+- `/nephritis dab on|off|status|startdist <12..64>|maxfreq <2..40>` — configure Dynamic AI Activation for distant mobs.
 - `/nephritis log monitors on|off|status` — periodic 100-tick MSPT and profiler bucket logs.

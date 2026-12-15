@@ -36,7 +36,6 @@ dependencies {
     implementation("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
     implementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_api_version")}")
     compileOnly("com.terraformersmc:modmenu:${property("modmenu_version")}")
-    compileOnly(files(rootProject.file("libs/nalim.jar")))
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -59,8 +58,4 @@ tasks.named<ProcessResources>("processResources") {
     filesMatching(listOf("fabric.mod.json", "nephritis-build.properties", "nephritis.mixins.json")) {
         expand(props)
     }
-}
-
-tasks.named<Jar>("jar") {
-    exclude("one/nalim/**")
 }

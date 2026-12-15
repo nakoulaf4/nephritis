@@ -21,7 +21,6 @@ import java.util.Set;
 public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     private static final Logger LOGGER = LoggerFactory.getLogger("NephritisMixinPlugin");
     private static final String COMPAT_PROPERTY = "nephritis.compat.lithium";
-    private static final String REDSTONE_EXPERIMENTAL_PROPERTY = "nephritis.redstone.experimental";
 
     private static final Set<String> KNOWN_LITHIUM_MOD_IDS = Set.of(
         "harium",
@@ -78,11 +77,6 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "LootableContainerExtractHintMixin"
     );
 
-    private static final Set<String> LITHIUM_YIELD_WHEN_REDSTONE_OFF = Set.of(
-        "RedStoneWireBlockMixin",
-        "RedStoneWireBlockAccessorMixin"
-    );
-
     private static volatile boolean initialized;
     private static volatile boolean lithiumCompatActive;
     private static volatile String detectedPort = "none";
@@ -114,11 +108,6 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             return false;
         }
         *///? }
-        //? if >=1.21.4 {
-        /*if ("RedStoneWireBlockMixin".equals(simpleName) || "RedStoneWireBlockAccessorMixin".equals(simpleName)) {
-            return false;
-        }
-        *///? }
         //? if >=26.1 {
         /*if ("LevelChunkSectionFluidMixin".equals(simpleName) || "EntityFluidSkipMixin".equals(simpleName)) {
             return false;
@@ -131,12 +120,6 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         if (LITHIUM_YIELD_ALWAYS.contains(simpleName)) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.info("Lithium compat ({}): yielding mixin {}", detectedPort, simpleName);
-            return false;
-        }
-        if (LITHIUM_YIELD_WHEN_REDSTONE_OFF.contains(simpleName)
-            && !Boolean.getBoolean(REDSTONE_EXPERIMENTAL_PROPERTY)) {
-            SKIPPED_MIXINS.add(simpleName);
-            LOGGER.info("Lithium compat ({}): yielding mixin {} (redstone experimental is off)", detectedPort, simpleName);
             return false;
         }
         return true;

@@ -1,18 +1,19 @@
 package me.nakoulaf4.nephritis.client;
 
 import me.nakoulaf4.nephritis.Nephritis;
-import me.nakoulaf4.nephritis.chunkforce.PredictiveChunkForce;
 import me.nakoulaf4.nephritis.config.NephritisConfig;
 import me.nakoulaf4.nephritis.config.NephritisPreset;
 import me.nakoulaf4.nephritis.entity.ColliderSkip;
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
+import me.nakoulaf4.nephritis.entity.DynamicAiThrottle;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
 import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
+import me.nakoulaf4.nephritis.entity.ItemMergeFastPath;
 import me.nakoulaf4.nephritis.entity.SensingCache;
 import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
-import me.nakoulaf4.nephritis.nativebridge.NalimBridge;
+import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
 import me.nakoulaf4.nephritis.pathfinding.JpsPathEngine;
 import net.minecraft.ChatFormatting;
 //? if >=26.1 {
@@ -35,7 +36,6 @@ public final class NephritisConfigScreen extends Screen {
     private static final int TAB_ENTITIES = 1;
     private static final int TAB_COMPAT = 2;
 
-    private static final String[] SESSION_MODES = { "auto", "on", "off" };
     private static final String[] LITHIUM_MODES = { "auto", "force", "off" };
 
     private final Screen parent;
@@ -85,7 +85,7 @@ public final class NephritisConfigScreen extends Screen {
         int tabY = 66;
         int tabGap = 4;
         int tabW = (panelW - tabGap * 2) / 3;
-        String[] tabNames = { "Pathfinding", "Entities & Chunks", "Compat & Diagnostics" };
+        String[] tabNames = { "Pathfinding", "Entities & AI", "Compat & Tuning" };
         for (int t = 0; t < tabNames.length; t++) {
             final int tabIdx = t;
             boolean sel = (activeTab == t);
@@ -112,9 +112,9 @@ public final class NephritisConfigScreen extends Screen {
             addToggle(col1, row0 + rowStep, colW, "Shared Cell Cache", draft.pathfindingCache,
                 "Share classified block cells across mobs of the same kind.",
                 v -> { draft.pathfindingCache = v; init(); });
-            addCycle(col2, row0 + rowStep, colW, "Retained Sessions", draft.pathfindingSessions, SESSION_MODES,
-                "Per-mob incremental search trees (auto = OFF when shared cache is ON).",
-                v -> { draft.pathfindingSessions = v; init(); });
+            addToggle(col2, row0 + rowStep, colW, "Async GoalField", draft.asyncPathfinding,
+                "Build GoalFields off-thread on immutable snapshots with guaranteed sync fallback.",
+                v -> { draft.asyncPathfinding = v; init(); });
 
             addToggle(col1, row0 + rowStep * 2, colW, "GoalField (Crowd)", draft.goalFieldEnabled,
                 "Build one shared reverse shortest-path tree when crowds chase the same target.",
@@ -164,11 +164,11 @@ public final class NephritisConfigScreen extends Screen {
                         .withStyle(draft.crammingNative ? ChatFormatting.GREEN : ChatFormatting.YELLOW)),
                 btn -> { draft.crammingNative = !draft.crammingNative; init(); }
             ).bounds(col2, row0, colW, 20)
-             .tooltip(Tooltip.create(Component.literal("Prefer native Rust JNI/Nalim cramming solver over Java fallback.")))
+             .tooltip(Tooltip.create(Component.literal("Prefer native Rust JNI cramming solver over Java fallback.")))
              .build());
 
             addToggle(col1, row0 + rowStep, colW, "EntityQuery Cache", draft.entityQueryCache,
-                "Outer gate for the spatial AabbGrid entity index.",
+                "Outer gate for the spatial AabbGrid entity index and empty typed-query fast-skip.",
                 v -> {
                     draft.entityQueryCache = v;
                     if (!v) draft.entityQueryCandidates = false;
@@ -183,46 +183,46 @@ public final class NephritisConfigScreen extends Screen {
                 });
 
             addToggle(col1, row0 + rowStep * 2, colW, "ColliderSkip", draft.colliderSkip,
-                "Fast-skip empty entity collision checks (automatically idle under Harium/Lithium when candidates=OFF).",
+                "Fast-skip empty entity collision checks without @Redirect.",
                 v -> { draft.colliderSkip = v; init(); });
-            addToggle(col2, row0 + rowStep * 2, colW, "Predictive ChunkForce", draft.chunkForceEnabled,
-                "Preload chunks ahead of fast-moving players.",
-                v -> { draft.chunkForceEnabled = v; init(); });
-
-            addRenderableWidget(new IntStepSlider(
-                col1, row0 + rowStep * 3, colW, 20, 1, 128, draft.chunkForceInflight,
-                s -> "ChunkForce Inflight: " + s,
-                s -> draft.chunkForceInflight = s,
-                "Max concurrent predictive chunk loads."
-            ));
-            addRenderableWidget(new IntStepSlider(
-                col2, row0 + rowStep * 3, colW, 20, 2, 12, draft.chunkForceLead,
-                s -> "ChunkForce Lead: " + s + " ch",
-                s -> draft.chunkForceLead = s,
-                "Lead distance in chunks ahead of player velocity."
-            ));
-
-            addToggle(col1, row0 + rowStep * 4, colW, "Sensing LoS Cache", draft.sensingCache,
-                "Reuse mob line-of-sight results across ticks when eye positions and intervening blocks are unchanged.",
+            addToggle(col2, row0 + rowStep * 2, colW, "Sensing & Fast LoS", draft.sensingCache,
+                "Zero-alloc DDA line-of-sight raycaster + per-mob Sensing cache.",
                 v -> { draft.sensingCache = v; init(); });
-            addToggle(col2, row0 + rowStep * 4, colW, "Fluid Section Skip", draft.fluidCheckSkip,
+
+            addToggle(col1, row0 + rowStep * 3, colW, "Fluid Section Skip", draft.fluidCheckSkip,
                 "Skip entity fluid checks when overlapping chunk sections contain zero fluid blocks.",
                 v -> { draft.fluidCheckSkip = v; init(); });
+            addToggle(col2, row0 + rowStep * 3, colW, "Support Block FastPath", draft.supportingBlockFastPath,
+                "Fast O(1) full-cube check for CollisionGetter#findSupportingBlock.",
+                v -> { draft.supportingBlockFastPath = v; init(); });
+
+            addToggle(col1, row0 + rowStep * 4, colW, "Item Merge Fast-Skip", draft.itemMergeFastPath,
+                "Skip ItemEntity#mergeWithNeighbours when no other ItemEntity is within 0.5 blocks.",
+                v -> { draft.itemMergeFastPath = v; init(); });
+            addToggle(col2, row0 + rowStep * 4, colW, "Distance AI (DAB)", draft.dabEnabled,
+                "Throttle mob AI (GoalSelector & Brain) far from players on a quadratic distance curve.",
+                v -> { draft.dabEnabled = v; init(); });
 
         } else {
             addCycle(col1, row0, colW, "Lithium Compat*", draft.lithiumCompat, LITHIUM_MODES,
                 "Auto-yield overlapping mixins to Harium/Radium/Canary/Lithium. *Requires restart to change Mixins.",
                 v -> { draft.lithiumCompat = v; init(); });
-            addToggle(col2, row0, colW, "Async GoalField", draft.asyncPathfinding,
-                "Build GoalFields off-thread on immutable snapshots with guaranteed sync fallback.",
-                v -> { draft.asyncPathfinding = v; init(); });
-
-            addToggle(col1, row0 + rowStep, colW, "Support Block FastPath", draft.supportingBlockFastPath,
-                "Fast O(1) full-cube check for CollisionGetter#findSupportingBlock.",
-                v -> { draft.supportingBlockFastPath = v; init(); });
-            addToggle(col2, row0 + rowStep, colW, "Path Distance LOD", draft.distanceLod,
+            addToggle(col2, row0, colW, "Path Distance LOD", draft.distanceLod,
                 "Scale down pathfinding node budget for mobs far from any player (>32 / >64 blocks).",
                 v -> { draft.distanceLod = v; init(); });
+
+            addRenderableWidget(new IntStepSlider(
+                col1, row0 + rowStep, colW, 20, 12, 64, draft.dabStartDistance,
+                s -> "DAB Start Dist: " + s + " bl",
+                s -> draft.dabStartDistance = s,
+                "Distance in blocks from nearest player before DAB begins throttling mob AI."
+            ));
+            addRenderableWidget(new IntStepSlider(
+                col2, row0 + rowStep, colW, 20, 2, 40, draft.dabMaxTickFreq,
+                s -> "DAB Max Freq: 1/" + s + "t",
+                s -> draft.dabMaxTickFreq = s,
+                "Maximum ticks between AI updates for very distant mobs when DAB is ON."
+            ));
 
             addToggle(col1, row0 + rowStep * 2, colW, "Monitor Logs", draft.logMonitors,
                 "Write periodic 100-tick MSPT & subsystem summaries to latest.log.",
@@ -340,8 +340,8 @@ public final class NephritisConfigScreen extends Screen {
             this.width / 2, 8, 0xFFFFFFFF);
 
         NephritisPreset active = draft.detectPreset();
-        String statusLine = "Native: " + NalimBridge.backendName()
-            + " (" + NalimBridge.aabbKernel() + ")  |  Lithium: "
+        String statusLine = "Native: " + NativeBridge.backendName()
+            + " (" + NativeBridge.aabbKernel() + ")  |  Lithium: "
             + (NephritisMixinPlugin.isLithiumCompatActive() ? NephritisMixinPlugin.detectedLithiumPort() : "none")
             + "  |  Preset: " + active.displayName;
         gui.centeredText(this.font, statusLine, this.width / 2, 20, 0xFFA0E8FF);
@@ -355,8 +355,8 @@ public final class NephritisConfigScreen extends Screen {
         if (activeTab == TAB_COMPAT) {
             int infoY = 184;
             if (infoY + 34 < panelBottom) {
-                gui.text(this.font, "Native backend: " + NalimBridge.backendName()
-                    + " (transport=" + NalimBridge.transportName() + ", SIMD=" + NalimBridge.aabbKernel() + ")",
+                gui.text(this.font, "Native backend: " + NativeBridge.backendName()
+                    + " (transport=" + NativeBridge.transportName() + ", SIMD=" + NativeBridge.aabbKernel() + ")",
                     left + 2, infoY, 0xFFE0E0E0, false);
                 gui.text(this.font, "Lithium-port compat: " + trimToWidth(NephritisMixinPlugin.statusSummary(), panelW - 115),
                     left + 2, infoY + 12, 0xFFB8E6FF, false);
@@ -391,8 +391,8 @@ public final class NephritisConfigScreen extends Screen {
             this.width / 2, 8, 0xFFFFFFFF);
 
         NephritisPreset active = draft.detectPreset();
-        String statusLine = "Native: " + NalimBridge.backendName()
-            + " (" + NalimBridge.aabbKernel() + ")  |  Lithium: "
+        String statusLine = "Native: " + NativeBridge.backendName()
+            + " (" + NativeBridge.aabbKernel() + ")  |  Lithium: "
             + (NephritisMixinPlugin.isLithiumCompatActive() ? NephritisMixinPlugin.detectedLithiumPort() : "none")
             + "  |  Preset: " + active.displayName;
         gui.drawCenteredString(this.font, statusLine, this.width / 2, 20, 0xFFA0E8FF);
@@ -406,8 +406,8 @@ public final class NephritisConfigScreen extends Screen {
         if (activeTab == TAB_COMPAT) {
             int infoY = 184;
             if (infoY + 34 < panelBottom) {
-                gui.drawString(this.font, "Native backend: " + NalimBridge.backendName()
-                    + " (transport=" + NalimBridge.transportName() + ", SIMD=" + NalimBridge.aabbKernel() + ")",
+                gui.drawString(this.font, "Native backend: " + NativeBridge.backendName()
+                    + " (transport=" + NativeBridge.transportName() + ", SIMD=" + NativeBridge.aabbKernel() + ")",
                     left + 2, infoY, 0xFFE0E0E0, false);
                 gui.drawString(this.font, "Lithium-port compat: " + trimToWidth(NephritisMixinPlugin.statusSummary(), panelW - 115),
                     left + 2, infoY + 12, 0xFFB8E6FF, false);
@@ -435,8 +435,8 @@ public final class NephritisConfigScreen extends Screen {
             this.width / 2, 8, 0xFFFFFFFF);
 
         NephritisPreset active = draft.detectPreset();
-        String statusLine = "Native: " + NalimBridge.backendName()
-            + " (" + NalimBridge.aabbKernel() + ")  |  Lithium: "
+        String statusLine = "Native: " + NativeBridge.backendName()
+            + " (" + NativeBridge.aabbKernel() + ")  |  Lithium: "
             + (NephritisMixinPlugin.isLithiumCompatActive() ? NephritisMixinPlugin.detectedLithiumPort() : "none")
             + "  |  Preset: " + active.displayName;
         gui.drawCenteredString(this.font, statusLine, this.width / 2, 20, 0xFFA0E8FF);
@@ -450,8 +450,8 @@ public final class NephritisConfigScreen extends Screen {
         if (activeTab == TAB_COMPAT) {
             int infoY = 184;
             if (infoY + 34 < panelBottom) {
-                gui.drawString(this.font, "Native backend: " + NalimBridge.backendName()
-                    + " (transport=" + NalimBridge.transportName() + ", SIMD=" + NalimBridge.aabbKernel() + ")",
+                gui.drawString(this.font, "Native backend: " + NativeBridge.backendName()
+                    + " (transport=" + NativeBridge.transportName() + ", SIMD=" + NativeBridge.aabbKernel() + ")",
                     left + 2, infoY, 0xFFE0E0E0, false);
                 gui.drawString(this.font, "Lithium-port compat: " + trimToWidth(NephritisMixinPlugin.statusSummary(), panelW - 115),
                     left + 2, infoY + 12, 0xFFB8E6FF, false);
@@ -519,7 +519,6 @@ public final class NephritisConfigScreen extends Screen {
         boolean pathfindingSmooth;
         boolean pathfindingCache;
         int pathfindingCacheTtl;
-        String pathfindingSessions;
         boolean goalFieldEnabled;
         boolean goalFieldPartialEnabled;
         boolean asyncPathfinding;
@@ -535,10 +534,11 @@ public final class NephritisConfigScreen extends Screen {
         boolean sensingCache;
         boolean fluidCheckSkip;
         boolean supportingBlockFastPath;
+        boolean itemMergeFastPath;
 
-        boolean chunkForceEnabled;
-        int chunkForceInflight;
-        int chunkForceLead;
+        boolean dabEnabled;
+        int dabStartDistance;
+        int dabMaxTickFreq;
 
         boolean logMonitors;
         String lithiumCompat;
@@ -552,7 +552,6 @@ public final class NephritisConfigScreen extends Screen {
             d.pathfindingSmooth = JpsPathEngine.isSmooth();
             d.pathfindingCache = JpsPathEngine.isCache();
             d.pathfindingCacheTtl = (int) Math.max(60L, Math.min(6000L, JpsPathEngine.getCacheTtl()));
-            d.pathfindingSessions = JpsPathEngine.getSessions();
             d.goalFieldEnabled = JpsPathEngine.isGoalFieldEnabled();
             d.goalFieldPartialEnabled = JpsPathEngine.isGoalFieldPartialEnabled();
             d.asyncPathfinding = JpsPathEngine.isAsyncPathfinding();
@@ -568,10 +567,11 @@ public final class NephritisConfigScreen extends Screen {
             d.sensingCache = SensingCache.isEnabled();
             d.fluidCheckSkip = FluidCheckSkip.isEnabled();
             d.supportingBlockFastPath = SupportingBlockFastPath.isEnabled();
+            d.itemMergeFastPath = ItemMergeFastPath.isEnabled();
 
-            d.chunkForceEnabled = PredictiveChunkForce.isEnabled();
-            d.chunkForceInflight = PredictiveChunkForce.getInflight();
-            d.chunkForceLead = PredictiveChunkForce.getLead();
+            d.dabEnabled = DynamicAiThrottle.isEnabled();
+            d.dabStartDistance = DynamicAiThrottle.getStartDistance();
+            d.dabMaxTickFreq = DynamicAiThrottle.getMaxTickFreq();
 
             d.logMonitors = MonitorManager.isEnabled();
             d.lithiumCompat = NephritisConfig.isLoaded() ? NephritisConfig.LITHIUM_COMPAT.get() : "auto";
@@ -586,7 +586,6 @@ public final class NephritisConfigScreen extends Screen {
             pathfindingSmooth = p.pathfindingSmooth;
             pathfindingCache = p.pathfindingCache;
             pathfindingCacheTtl = p.pathfindingCacheTtl;
-            pathfindingSessions = p.pathfindingSessions;
             goalFieldEnabled = p.goalFieldEnabled;
             goalFieldPartialEnabled = p.goalFieldPartialEnabled;
             asyncPathfinding = p.asyncPathfinding;
@@ -601,9 +600,10 @@ public final class NephritisConfigScreen extends Screen {
             sensingCache = p.sensingCache;
             fluidCheckSkip = p.fluidCheckSkip;
             supportingBlockFastPath = p.supportingBlockFastPath;
-            chunkForceEnabled = p.chunkForceEnabled;
-            chunkForceInflight = p.chunkForceInflight;
-            chunkForceLead = p.chunkForceLead;
+            itemMergeFastPath = p.itemMergeFastPath;
+            dabEnabled = p.dabEnabled;
+            dabStartDistance = p.dabStartDistance;
+            dabMaxTickFreq = p.dabMaxTickFreq;
             logMonitors = p.logMonitors;
             lithiumCompat = p.lithiumCompat;
         }
@@ -615,7 +615,6 @@ public final class NephritisConfigScreen extends Screen {
                     && pathfindingSmooth == p.pathfindingSmooth
                     && pathfindingCache == p.pathfindingCache
                     && pathfindingCacheTtl == p.pathfindingCacheTtl
-                    && pathfindingSessions.equalsIgnoreCase(p.pathfindingSessions)
                     && goalFieldEnabled == p.goalFieldEnabled
                     && goalFieldPartialEnabled == p.goalFieldPartialEnabled
                     && asyncPathfinding == p.asyncPathfinding
@@ -630,9 +629,10 @@ public final class NephritisConfigScreen extends Screen {
                     && sensingCache == p.sensingCache
                     && fluidCheckSkip == p.fluidCheckSkip
                     && supportingBlockFastPath == p.supportingBlockFastPath
-                    && chunkForceEnabled == p.chunkForceEnabled
-                    && chunkForceInflight == p.chunkForceInflight
-                    && chunkForceLead == p.chunkForceLead
+                    && itemMergeFastPath == p.itemMergeFastPath
+                    && dabEnabled == p.dabEnabled
+                    && dabStartDistance == p.dabStartDistance
+                    && dabMaxTickFreq == p.dabMaxTickFreq
                     && logMonitors == p.logMonitors
                     && lithiumCompat.equalsIgnoreCase(p.lithiumCompat)) {
                     return p;
@@ -648,7 +648,6 @@ public final class NephritisConfigScreen extends Screen {
                 NephritisConfig.PATHFINDING_SMOOTH.set(pathfindingSmooth);
                 NephritisConfig.PATHFINDING_CACHE.set(pathfindingCache);
                 NephritisConfig.PATHFINDING_CACHE_TTL.set(pathfindingCacheTtl);
-                NephritisConfig.PATHFINDING_SESSIONS.set(pathfindingSessions);
                 NephritisConfig.GOAL_FIELD_ENABLED.set(goalFieldEnabled);
                 NephritisConfig.GOAL_FIELD_PARTIAL.set(goalFieldPartialEnabled);
                 NephritisConfig.ASYNC_PATHFINDING.set(asyncPathfinding);
@@ -663,9 +662,10 @@ public final class NephritisConfigScreen extends Screen {
                 NephritisConfig.SENSING_CACHE.set(sensingCache);
                 NephritisConfig.FLUID_CHECK_SKIP.set(fluidCheckSkip);
                 NephritisConfig.SUPPORTING_BLOCK_FAST_PATH.set(supportingBlockFastPath);
-                NephritisConfig.CHUNK_FORCE_ENABLED.set(chunkForceEnabled);
-                NephritisConfig.CHUNK_FORCE_INFLIGHT.set(chunkForceInflight);
-                NephritisConfig.CHUNK_FORCE_LEAD.set(chunkForceLead);
+                NephritisConfig.ITEM_MERGE_FAST_PATH.set(itemMergeFastPath);
+                NephritisConfig.DAB_ENABLED.set(dabEnabled);
+                NephritisConfig.DAB_START_DISTANCE.set(dabStartDistance);
+                NephritisConfig.DAB_MAX_TICK_FREQ.set(dabMaxTickFreq);
                 NephritisConfig.LOG_MONITORS.set(logMonitors);
                 NephritisConfig.LITHIUM_COMPAT.set(lithiumCompat);
                 NephritisConfig.PRESET.set(detectPreset());
@@ -677,7 +677,6 @@ public final class NephritisConfigScreen extends Screen {
                 JpsPathEngine.setSmooth(pathfindingSmooth);
                 JpsPathEngine.setCache(pathfindingCache);
                 JpsPathEngine.setCacheTtl(pathfindingCacheTtl);
-                JpsPathEngine.setSessions(pathfindingSessions);
                 JpsPathEngine.setGoalFieldEnabled(goalFieldEnabled);
                 JpsPathEngine.setGoalFieldPartialEnabled(goalFieldPartialEnabled);
                 JpsPathEngine.setAsyncPathfinding(asyncPathfinding);
@@ -692,9 +691,10 @@ public final class NephritisConfigScreen extends Screen {
                 SensingCache.setEnabled(sensingCache);
                 FluidCheckSkip.setEnabled(fluidCheckSkip);
                 SupportingBlockFastPath.setEnabled(supportingBlockFastPath);
-                PredictiveChunkForce.setEnabled(chunkForceEnabled);
-                PredictiveChunkForce.setInflight(chunkForceInflight);
-                PredictiveChunkForce.setLead(chunkForceLead);
+                ItemMergeFastPath.setEnabled(itemMergeFastPath);
+                DynamicAiThrottle.setEnabled(dabEnabled);
+                DynamicAiThrottle.setStartDistance(dabStartDistance);
+                DynamicAiThrottle.setMaxTickFreq(dabMaxTickFreq);
                 MonitorManager.setEnabled(logMonitors);
             }
             JpsPathEngine.setVerify(pathVerify);

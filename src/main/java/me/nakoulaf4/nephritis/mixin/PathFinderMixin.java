@@ -1,7 +1,6 @@
 package me.nakoulaf4.nephritis.mixin;
 
 import me.nakoulaf4.nephritis.pathfinding.JpsPathEngine;
-import me.nakoulaf4.nephritis.pathfinding.jps.Handle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.PathNavigationRegion;
@@ -23,8 +22,6 @@ public abstract class PathFinderMixin {
     @Shadow @Final private NodeEvaluator nodeEvaluator;
     @Shadow @Final private int maxVisitedNodes;
 
-    @Unique private Handle nephritis$handle;
-
     @Inject(
         method = "findPath(Lnet/minecraft/world/level/PathNavigationRegion;Lnet/minecraft/world/entity/Mob;Ljava/util/Set;FIF)Lnet/minecraft/world/level/pathfinder/Path;",
         at = @At("HEAD"),
@@ -35,9 +32,7 @@ public abstract class PathFinderMixin {
         CallbackInfoReturnable<Path> cir
     ) {
         if (JpsPathEngine.isShadow()) return;
-        Handle handle = nephritis$handle;
-        if (handle == null) nephritis$handle = handle = new Handle();
-        Path path = JpsPathEngine.find(handle, nodeEvaluator, maxVisitedNodes, region, mob, targets, maxRange, reach, multiplier);
+        Path path = JpsPathEngine.find(nodeEvaluator, maxVisitedNodes, region, mob, targets, maxRange, reach, multiplier);
         if (path == JpsPathEngine.DECLINED) return;
         if (JpsPathEngine.isComparing()) nephritis$compare(path, region, mob, targets, maxRange, reach, multiplier);
         cir.setReturnValue(path);

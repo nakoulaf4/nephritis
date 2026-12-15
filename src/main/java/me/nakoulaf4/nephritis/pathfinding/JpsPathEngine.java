@@ -7,8 +7,6 @@ import me.nakoulaf4.nephritis.pathfinding.jps.CellCache;
 import me.nakoulaf4.nephritis.pathfinding.jps.ChangeLogHolder;
 import me.nakoulaf4.nephritis.pathfinding.jps.Config;
 import me.nakoulaf4.nephritis.pathfinding.jps.GoalField;
-import me.nakoulaf4.nephritis.pathfinding.jps.Handle;
-import me.nakoulaf4.nephritis.pathfinding.jps.MtSession;
 import me.nakoulaf4.nephritis.pathfinding.jps.Pos;
 import me.nakoulaf4.nephritis.pathfinding.jps.SharedSearch;
 import me.nakoulaf4.nephritis.pathfinding.jps.WJps;
@@ -67,12 +65,9 @@ public final class JpsPathEngine {
     private static final int GOAL_FIELD_PARTIAL_MIN_EXPANDED = 32;
     private static final double GOAL_FIELD_PARTIAL_MAX_H = 24.0;
     private static final long DEFAULT_TTL = 600L;
-    private static final int SESSIONS_AUTO = 0, SESSIONS_ON = 1, SESSIONS_OFF = 2;
-    private static final String[] SESSION_MODES = {"auto", "on", "off"};
 
     public static final Path DECLINED = new Path(List.of(new Node(0, 0, 0)), BlockPos.ZERO, false);
 
-    private static final Handle.Policy POLICY = new Handle.Policy();
     private static final Set<String> EXCLUDED = readExcluded();
 
     private static volatile boolean enabled = readBoolean(PROPERTY, true);
@@ -87,15 +82,12 @@ public final class JpsPathEngine {
     private static volatile boolean distanceLodEnabled = readBoolean(PROPERTY + ".distanceLod", false);
     private static volatile int goalFieldSlots = clampInt(Integer.getInteger(PROPERTY + ".goalfield.slots", DEFAULT_GOAL_FIELD_SLOTS), MIN_GOAL_FIELD_SLOTS, MAX_GOAL_FIELD_SLOTS);
     private static volatile int goalFieldMaxNodes = clampInt(Integer.getInteger(PROPERTY + ".goalfield.maxNodes", DEFAULT_GOAL_FIELD_MAX_NODES), MIN_GOAL_FIELD_MAX_NODES, MAX_GOAL_FIELD_MAX_NODES);
-    private static volatile int sessionMode = readSessionMode();
     private static volatile double weight = readWeight();
 
     private static final ThreadLocal<Boolean> SHADOW = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private static long calls;
     private static long declined;
-    private static long sessionCalls;
-    private static long incrementalCalls;
     private static long sharedCalls;
     private static long memoHits;
     private static long goalFieldBuilds;
@@ -546,10 +538,10 @@ public final class JpsPathEngine {
 
     private JpsPathEngine() {}
 
-    public static Path find(Handle handle, NodeEvaluator evaluator, int maxVisitedNodes, PathNavigationRegion region,
+    public static Path find(NodeEvaluator evaluator, int maxVisitedNodes, PathNavigationRegion region,
                             Mob mob, Set<BlockPos> targets, float maxRange, int reach, float multiplier) {
         calls++;
-        if (!enabled || handle == null || evaluator == null || region == null || mob == null || targets == null
+        if (!enabled || evaluator == null || region == null || mob == null || targets == null
             || targets.size() != 1 || evaluator.getClass() != WalkNodeEvaluator.class) return decline();
 
         MinecraftServer server = mob.level().getServer();
@@ -558,14 +550,12 @@ public final class JpsPathEngine {
 
         long t0 = NephritisProfiler.start();
         try {
-            return search(handle, (WalkNodeEvaluator) evaluator, maxVisitedNodes, region, mob,
+            return search((WalkNodeEvaluator) evaluator, maxVisitedNodes, region, mob,
                 targets.iterator().next(), maxRange, reach, multiplier);
         } catch (JpsTerrain.Overflow e) {
-            handle.drop();
             overflows++;
             return decline();
         } catch (RuntimeException e) {
-            handle.drop();
             onError(e);
             return decline();
         } finally {
@@ -587,13 +577,13 @@ public final class JpsPathEngine {
         }
         if (errors >= MAX_ERRORS && enabled) {
             enabled = false;
-            Handle.dropAll();
+            dropShared();
             Nephritis.LOGGER.error("Nephritis pathfinding disabled after {} errors; vanilla pathfinder is used. "
                 + "Fix the cause, then run /nephritis pathfinding reset", errors);
         }
     }
 
-    private static Path search(Handle handle, WalkNodeEvaluator walk, int maxVisitedNodes, PathNavigationRegion region,
+    private static Path search(WalkNodeEvaluator walk, int maxVisitedNodes, PathNavigationRegion region,
                                Mob mob, BlockPos target, float range, int reach, float multiplier) {
         float stepHeight = mob.maxUpStep();
 
@@ -601,14 +591,7 @@ public final class JpsPathEngine {
         Level level = mob.level();
         Pool pool = POOL.get();
         int footprint = Math.max((int) Math.floor(mob.getBbWidth() + 1.0F), (int) Math.floor(mob.getBbHeight() + 1.0F));
-        boolean session = sessionsActive() && handle.wantSession(level.getGameTime(), POLICY) && footprint <= MtSession.INVAL;
         PathNavigationRegion view = region;
-        if (session) {
-
-            int half = (int) Math.ceil(range * 2.0) + 12;
-            BlockPos c = mob.blockPosition();
-            view = new PathNavigationRegion(level, c.offset(-half, -half, -half), c.offset(half, half, half));
-        }
 
         walk.prepare(view, mob);
         JpsTerrain terrain = null;
@@ -637,8 +620,6 @@ public final class JpsPathEngine {
                 partials++;
                 return decline();
             }
-            long fingerprint = kind * 31 + Double.doubleToLongBits(w);
-            fingerprint = fingerprint * 31 + Float.floatToIntBits(range);
 
             //? if >=1.21.4 {
             /*final int minY = level.getMinY();
@@ -647,24 +628,11 @@ public final class JpsPathEngine {
             final int minY = level.getMinBuildHeight();
             final int maxY = level.getMaxBuildHeight() - 1;
             //? }
-            MtSession retained = null;
-            if (session) {
-                retained = handle.open(minY, maxY, () -> new JpsTerrain(minY, maxY),
-                    ((ChangeLogHolder) level).nephritis$pathChangeLog(), fingerprint, POLICY);
-            }
             WJps jps = null;
             WJps.Result result = null;
             SharedSearch shared = null;
             boolean fromMemo = false;
-            if (retained != null) {
-                terrain = (JpsTerrain) handle.terrain();
-                terrain.bind(walk, view, mob, pool.table);
-                result = retained.replan(start.x, start.y, start.z, target.getX(), target.getY(), target.getZ(), config);
-                jps = retained;
-                sessionCalls++;
-                if (retained.lastIncremental) incrementalCalls++;
-            } else {
-                if (cache && footprint <= MtSession.INVAL) {
+            if (cache && footprint <= SharedSearch.INVAL_RADIUS) {
 
                     long now = level.getGameTime();
                     Slot slot = slot(level, mob.getType(), kind, minY, maxY, now);
@@ -810,7 +778,6 @@ public final class JpsPathEngine {
                     result = engine.jps.search(start.x, start.y, start.z, target.getX(), target.getY(), target.getZ(), config);
                     jps = engine.jps;
                 }
-            }
             if (!fromMemo && result != null) {
                 expandedTotal += result.expanded;
                 cellsTotal += result.terrainCalls;
@@ -1010,7 +977,6 @@ public final class JpsPathEngine {
     public static void setEnabled(boolean value) {
         enabled = value;
         if (!value) {
-            Handle.dropAll();
             dropShared();
         }
         Nephritis.LOGGER.info("Nephritis pathfinding {}", value ? "enabled" : "disabled");
@@ -1023,27 +989,6 @@ public final class JpsPathEngine {
     public static void setCache(boolean value) {
         cache = value;
         if (!value) dropShared();
-        if (!sessionsActive()) Handle.dropAll();
-    }
-
-    public static boolean sessionsActive() {
-        int mode = sessionMode;
-        return mode == SESSIONS_ON || (mode == SESSIONS_AUTO && !cache);
-    }
-
-    public static String getSessions() {
-        return SESSION_MODES[sessionMode];
-    }
-
-    public static boolean setSessions(String mode) {
-        for (int i = 0; i < SESSION_MODES.length; i++) {
-            if (SESSION_MODES[i].equalsIgnoreCase(mode)) {
-                sessionMode = i;
-                if (!sessionsActive()) Handle.dropAll();
-                return true;
-            }
-        }
-        return false;
     }
 
     public static void clearCache() {
@@ -1176,18 +1121,16 @@ public final class JpsPathEngine {
 
     public static void release() {
         POOL.remove();
-        Handle.dropAll();
         dropShared();
         AsyncGoalFieldWorker.shutdown();
     }
 
     public static void reset() {
         AsyncGoalFieldWorker.shutdown();
-        Handle.dropAll();
         POOL.remove();
         SLOTS.clear();
         sharedRetired = sharedRetiredInvalidations = 0L;
-        calls = declined = sessionCalls = incrementalCalls = sharedCalls = memoHits = goalFieldBuilds = goalFieldPartialBuilds = goalFieldAsyncBuilds = goalFieldAsyncFallbacks = goalFieldAsyncErrors = goalFieldHits = sharedOverflows = expandedTotal = cellsTotal = nanosTotal = lastNanos = 0L;
+        calls = declined = sharedCalls = memoHits = goalFieldBuilds = goalFieldPartialBuilds = goalFieldAsyncBuilds = goalFieldAsyncFallbacks = goalFieldAsyncErrors = goalFieldHits = sharedOverflows = expandedTotal = cellsTotal = nanosTotal = lastNanos = 0L;
         errors = verified = mismatches = overflows = partials = 0L;
         compareRuns = compareMineNanos = compareVanillaNanos = compareBothReached = 0L;
         compareMineOnly = compareVanillaOnly = compareWorse = 0L;
@@ -1199,10 +1142,10 @@ public final class JpsPathEngine {
         long handled = calls - declined;
         return String.format(Locale.ROOT,
             "%s, weight=%.2f, smooth=%s, verify=%s, compare=%s; requests=%d, handled=%d, declined=%d (vanilla), "
-                + "sessions=%d (incremental %d, live %d), shared=%d, expanded/request=%.1f, cells classified/request=%.1f, "
+                + "shared=%d, expanded/request=%.1f, cells classified/request=%.1f, "
                 + "avg=%.3f ms, errors=%d",
             enabled ? "ON" : "OFF", weight, onOff(smooth), onOff(verify), onOff(compare),
-            calls, handled, declined, sessionCalls, incrementalCalls, Handle.liveSessions(), sharedCalls,
+            calls, handled, declined, sharedCalls,
             handled > 0 ? (double) expandedTotal / handled : 0.0, handled > 0 ? (double) cellsTotal / handled : 0.0,
             handled > 0 ? nanosTotal / 1.0E6 / handled : 0.0, errors);
     }
@@ -1210,9 +1153,6 @@ public final class JpsPathEngine {
     public static List<String> detailLines() {
         List<String> lines = new ArrayList<>();
         lines.add(cacheLine());
-        lines.add(String.format(Locale.ROOT, "retained sessions: %s%s, %d live, %d requests served (%d incremental)", getSessions(),
-            sessionMode == SESSIONS_AUTO ? (sessionsActive() ? " (on: the shared cell cache is off)" : " (off: the shared cell cache is on)") : "",
-            Handle.liveSessions(), sessionCalls, incrementalCalls));
         if (verified > 0 || mismatches > 0) {
             lines.add(String.format(Locale.ROOT, "verify: %d paths walked through vanilla getNeighbors, %d mismatches%s",
                 verified, mismatches, mismatches > 0 ? " (first ones are in the log)" : ""));
@@ -1259,12 +1199,6 @@ public final class JpsPathEngine {
     private static boolean readBoolean(String property, boolean fallback) {
         String value = System.getProperty(property);
         return value == null ? fallback : Boolean.parseBoolean(value);
-    }
-
-    private static int readSessionMode() {
-        String value = System.getProperty(PROPERTY + ".sessions", "auto");
-        for (int i = 0; i < SESSION_MODES.length; i++) if (SESSION_MODES[i].equalsIgnoreCase(value)) return i;
-        return SESSIONS_AUTO;
     }
 
     private static double readWeight() {

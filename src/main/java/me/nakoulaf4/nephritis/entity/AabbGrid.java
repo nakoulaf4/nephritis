@@ -1,7 +1,7 @@
 package me.nakoulaf4.nephritis.entity;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import me.nakoulaf4.nephritis.nativebridge.NalimBridge;
+import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -132,14 +132,14 @@ final class AabbGrid<E> {
             if (n == 0) return 0;
             int[] hits = scratch.hits(n);
 
-            if (n >= NATIVE_MIN_BOXES && NalimBridge.isAabbAvailable()) {
+            if (n >= NATIVE_MIN_BOXES && NativeBridge.isAabbAvailable()) {
                 query[6] = stride;
                 query[7] = hits.length;
                 try {
-                    int found = NalimBridge.aabbFilter(p, query, hits, n);
+                    int found = NativeBridge.aabbFilter(p, query, hits, n);
                     if (found >= 0 && found <= n) return found;
                 } catch (Throwable t) {
-                    NalimBridge.disable("native AABB filter threw; disabling native backend", t);
+                    NativeBridge.disable("native AABB filter threw; disabling native backend", t);
                 }
             }
 

@@ -9,8 +9,6 @@ public final class RustJniNative {
 
     public static native void computeCramming(double[] request, double[] result, int count);
 
-    public static native void computeRedstoneBfs(double[] request, double[] result, int count);
-
     public static native int aabbFilter(double[] planes, double[] query, int[] hits, int count);
 
     public static native int simdLevel();

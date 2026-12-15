@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[1,)"
-license="MIT"
+license="GPL-3.0-only"
 
 [[mods]]
 modId="nephritis"
@@ -9,7 +9,7 @@ displayName="Nephritis"
 logoFile="logo.png"
 logoBlur=false
 authors="nakoulaf4"
-description='''Server and client performance mod with weighted JPS and GoalField pathfinding, native Rust entity cramming, spatial entity query acceleration, idle block entity ticker gating, hopper extract hints, and opt-in redstone network optimization.'''
+description='''Entity-focused server and client performance mod with weighted JPS + async GoalField pathfinding, native Rust SIMD entity cramming, fast line-of-sight DDA & sensing cache, fluid section skip, supporting-block fast-path, spatial entity query acceleration, and optional Dynamic AI Activation (DAB).'''
 
 [[mixins]]
 config="nephritis.mixins.json"

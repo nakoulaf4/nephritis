@@ -5,7 +5,7 @@ Nephritis uses **Stonecutter `0.10.1`** on **Gradle `9.9.4`** with **ModDevGradl
 ## Requirements
 
 - **Java 25** to run Gradle and build `26.1.2`
-- **Java 21** toolchain for `1.21.1`, `1.21.4`, `1.21.11`
+- **Java 21** toolchain for `1.21.1`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11`
 - **Java 17** toolchain for `1.20.1`
 - **Rust (`cargo`)** only if rebuilding the native library (`rust/nephritis_native`)
 
@@ -13,7 +13,7 @@ Gradle's Foojay toolchain resolver is enabled in `settings.gradle.kts`, or you c
 
 ## Build Commands
 
-Build every supported version and loader (10 standalone JARs + 5 merged universal JARs):
+Build all 16 loader targets and package the 8 merged universal JARs + `SHA256SUMS.txt`:
 
 ```bash
 ./gradlew buildAllReleases
@@ -21,8 +21,8 @@ Build every supported version and loader (10 standalone JARs + 5 merged universa
 
 Outputs:
 
-- `build/releases/standalone/nephritis-<version>+mc<mc>-<loader>.jar`
-- `build/releases/universal/nephritis-<version>+mc<mc>-universal.jar`
+- `build/releases/nephritis-<version>+mc<mc>-universal.jar`
+- `build/releases/SHA256SUMS.txt`
 
 Build a single target:
 
@@ -33,6 +33,12 @@ Build a single target:
 ./gradlew :1.21.1-fabric:build
 ./gradlew :1.21.4-neoforge:build
 ./gradlew :1.21.4-fabric:build
+./gradlew :1.21.5-neoforge:build
+./gradlew :1.21.5-fabric:build
+./gradlew :1.21.8-neoforge:build
+./gradlew :1.21.8-fabric:build
+./gradlew :1.21.10-neoforge:build
+./gradlew :1.21.10-fabric:build
 ./gradlew :1.21.11-neoforge:build
 ./gradlew :1.21.11-fabric:build
 ./gradlew :26.1.2-neoforge:build
@@ -42,7 +48,7 @@ Build a single target:
 Run a local dev server or client for any target:
 
 ```bash
-./gradlew :1.21.1-neoforge:runServer
+./gradlew :1.21.8-neoforge:runServer
 ./gradlew :26.1.2-fabric:runServer
 ```
 

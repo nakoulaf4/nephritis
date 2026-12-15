@@ -220,61 +220,6 @@ pub(crate) fn cramming_scalar(input: &[f64], output: &mut [f64], n: usize) {
     }
 }
 
-pub(crate) const RBFS_MAX_NODES: usize = 32768;
-pub(crate) const RBFS_STRIDE: usize = 9;
-
-#[no_mangle]
-pub unsafe extern "C" fn nephritis_compute_redstone_bfs(
-    request: *const f64,
-    result: *mut f64,
-    count: i32,
-) {
-    if request.is_null() || result.is_null() || count <= 0 || count as usize > RBFS_MAX_NODES {
-        return;
-    }
-
-    let n = count as usize;
-    let input = std::slice::from_raw_parts(request, n * RBFS_STRIDE);
-    let output = std::slice::from_raw_parts_mut(result, n);
-
-    for i in 0..n {
-        let p = input[i * RBFS_STRIDE];
-        output[i] = if p.is_finite() { p.clamp(0.0, 15.0) } else { 0.0 };
-    }
-
-    let mut queue = Vec::with_capacity(n);
-    let mut head = 0usize;
-    for i in 0..n {
-        if output[i] > 0.0 {
-            queue.push(i as i32);
-        }
-    }
-
-    while head < queue.len() {
-        let source = queue[head] as usize;
-        head += 1;
-        let next_power = output[source] as i32 - 1;
-        if next_power <= 0 {
-            continue;
-        }
-
-        let base = source * RBFS_STRIDE;
-        for edge in 0..8 {
-            let raw_target = input[base + 1 + edge];
-            if !raw_target.is_finite() { continue; }
-            let target = raw_target as i32;
-            if target < 0 || target as usize >= n {
-                continue;
-            }
-            let target_index = target as usize;
-            if (next_power as f64) > output[target_index] {
-                output[target_index] = next_power as f64;
-                queue.push(target);
-            }
-        }
-    }
-}
-
 #[no_mangle]
 pub extern "C" fn nephritis_simd_level() -> i32 {
     simd::active()
@@ -479,23 +424,6 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn redstone_bfs_sanitizes_nan_and_inf() {
-
-        let request = [
-            f64::NAN, 1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0,
-            0.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0,
-            15.0, 0.0, 3.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0,
-            f64::NEG_INFINITY, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0,
-            f64::NAN, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0,
-        ];
-        let mut output = [-1.0f64; 5];
-        unsafe {
-            nephritis_compute_redstone_bfs(request.as_ptr(), output.as_mut_ptr(), 5);
-        }
-        assert_eq!(output, [14.0, 13.0, 15.0, 14.0, 0.0]);
     }
 
     #[test]
