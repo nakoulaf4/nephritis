@@ -3,6 +3,9 @@
 </p>
 
 <h1 align="center">Nephritis</h1>
+<p align="center">
+  <em><strong>N</strong>ative <strong>E</strong>ntity <strong>P</strong>erformance &amp; <strong>H</strong>ybrid <strong>R</strong>ust <strong>I</strong>ndexing for <strong>T</strong>ick-<strong>I</strong>ntensive <strong>S</strong>ervers</em>
+</p>
 
 Nephritis is an entity-focused server- and client-side performance mod for Minecraft (`1.20.1` through `26.1.2`) targeting Forge, NeoForge, and Fabric from a single Stonecutter codebase.
 
