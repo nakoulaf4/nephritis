@@ -25,7 +25,7 @@ public abstract class LevelChunkSectionFluidMixin implements FluidSectionAccess 
     @Shadow @Final private PalettedContainer<BlockState> states;
 
     @Unique
-    private short nephritis$fluidCount = -1;
+    private volatile short nephritis$fluidCount = -1;
 
     @Override
     public boolean nephritis$hasAnyFluid() {

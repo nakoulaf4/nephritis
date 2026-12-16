@@ -23,11 +23,13 @@ public final class EntityQueryIndex {
     private static final int ORACLE_MASK = 0xFF;
 
     private static final double COLLISION_EPSILON = 1.0E-6D;
+    private static final Class<?> ADASTRA_MULTIPART = findOptionalClass("earth.terrarium.adastra.common.entities.multipart.MultipartEntity");
 
     private static volatile boolean enabled = readBoolean(CACHE_PROPERTY, true);
     private static volatile boolean candidatesEnabled = readBoolean(CANDIDATE_PROPERTY, false);
     private static final boolean oracleEnabled = readBoolean(ORACLE_PROPERTY, true);
     private static volatile boolean oracleTripped;
+    private static volatile boolean disabledByOffThread;
 
     private static final Map<ServerLevel, WorldIndex> WORLDS = new IdentityHashMap<>();
 
@@ -53,6 +55,7 @@ public final class EntityQueryIndex {
         public boolean test(Entity entity) {
             if (entity == null || entity.isRemoved() || !isInWorld(entity)) return false;
             if (!entity.getBoundingBox().intersects(queryBox)) return false;
+            if (ADASTRA_MULTIPART != null && ADASTRA_MULTIPART.isInstance(entity)) return true;
             return typeTest.tryCast(entity) != null;
         }
     }
@@ -95,7 +98,7 @@ public final class EntityQueryIndex {
     private EntityQueryIndex() {}
 
     public static boolean isEnabled() {
-        return enabled;
+        return enabled && !disabledByOffThread && !NephritisMixinPlugin.shouldYieldEntityQuery();
     }
 
     public static void setEnabled(boolean value) {
@@ -144,7 +147,7 @@ public final class EntityQueryIndex {
     public static List<Entity> query(ServerLevel level, Entity except, AABB bounds,
                                      Predicate<? super Entity> predicate) {
 
-        if (!enabled || !candidatesEnabled || oracleTripped || bounds == null
+        if (!isEnabled() || !candidatesEnabled || oracleTripped || bounds == null
             || !isServerThread(level) || hasPartEntities(level)) return null;
         long start = System.nanoTime();
         try {
@@ -157,6 +160,7 @@ public final class EntityQueryIndex {
             for (Entity entity : candidates) {
                 if (entity == except || entity.isRemoved() || !isInWorld(entity)) continue;
                 if (!entity.getBoundingBox().intersects(bounds)) continue;
+                if (ADASTRA_MULTIPART != null && ADASTRA_MULTIPART.isInstance(entity)) return null;
                 if (predicate == null || predicate.test(entity)) result.add(entity);
             }
             candidateQueries.incrementAndGet();
@@ -183,7 +187,7 @@ public final class EntityQueryIndex {
         Predicate<? super T> predicate
     ) {
 
-        if (!enabled || oracleTripped || typeTest == null || bounds == null
+        if (!isEnabled() || oracleTripped || typeTest == null || bounds == null
             || !isServerThread(level) || hasPartEntities(level)) return null;
         if (!candidatesEnabled) {
             WorldIndex index = NephritisMixinPlugin.isLithiumCompatActive()
@@ -216,6 +220,7 @@ public final class EntityQueryIndex {
             for (Entity entity : candidates) {
                 if (entity.isRemoved() || !isInWorld(entity)) continue;
                 if (!entity.getBoundingBox().intersects(bounds)) continue;
+                if (ADASTRA_MULTIPART != null && ADASTRA_MULTIPART.isInstance(entity)) return null;
                 T cast = typeTest.tryCast(entity);
                 if (cast == null) continue;
                 if (predicate == null || predicate.test(cast)) result.add(cast);
@@ -238,7 +243,7 @@ public final class EntityQueryIndex {
     }
 
     public static boolean isProvablyEmptyForCollision(ServerLevel level, Entity source, AABB bounds) {
-        if (!enabled || source == null || bounds == null
+        if (!isEnabled() || source == null || bounds == null
             || !isServerThread(level) || hasPartEntities(level)) return false;
 
         WorldIndex index = (!candidatesEnabled && NephritisMixinPlugin.isLithiumCompatActive())
@@ -271,7 +276,7 @@ public final class EntityQueryIndex {
         double minX, double minY, double minZ,
         double maxX, double maxY, double maxZ
     ) {
-        if (!enabled || oracleTripped || self == null || targetClass == null
+        if (!isEnabled() || oracleTripped || self == null || targetClass == null
             || !isServerThread(level) || hasPartEntities(level)) return false;
         WorldIndex index = (!candidatesEnabled && NephritisMixinPlugin.isLithiumCompatActive())
             ? worldIfInitialized(level)
@@ -295,6 +300,12 @@ public final class EntityQueryIndex {
     }
 
     public static String status() {
+        if (NephritisMixinPlugin.shouldYieldEntityQuery()) {
+            return "YIELDED (" + NephritisMixinPlugin.detectedAsyncEntityMod() + ")";
+        }
+        if (disabledByOffThread) {
+            return "OFF (off-thread entity mutation detected)";
+        }
         return "cache=" + (enabled ? "ON" : "OFF")
             + " candidates=" + (candidatesEnabled ? "ON" : "OFF")
             + " oracle=" + (oracleEnabled ? "ON" : "OFF")
@@ -308,18 +319,36 @@ public final class EntityQueryIndex {
     }
 
     public static void onEntityJoin(ServerLevel level, Entity entity) {
-        if (level == null || entity == null || !isServerThread(level)) return;
+        if (level == null || entity == null) return;
+        if (!isServerThread(level)) {
+            tripOffThread();
+            return;
+        }
         WorldIndex index = worldIfInitialized(level);
         if (index != null) index.add(entity);
     }
 
     public static void onEntityLeave(ServerLevel level, Entity entity) {
-        if (level == null || entity == null || !isServerThread(level)) return;
+        if (level == null || entity == null) return;
+        if (!isServerThread(level)) {
+            tripOffThread();
+            return;
+        }
         WorldIndex index = worldIfInitialized(level);
         if (index != null) index.remove(entity);
     }
 
     public static void onServerStopping() {
+        disabledByOffThread = false;
+        synchronized (WORLDS) {
+            WORLDS.clear();
+            anyIndex = false;
+        }
+    }
+
+    private static void tripOffThread() {
+        if (!anyIndex) return;
+        disabledByOffThread = true;
         synchronized (WORLDS) {
             WORLDS.clear();
             anyIndex = false;
@@ -337,7 +366,11 @@ public final class EntityQueryIndex {
 
     public static void onEntityMoved(Entity entity) {
         if (!enabled || !anyIndex || entity == null || !isInWorld(entity) || entity.isRemoved()) return;
-        if (entity.level().isClientSide() || !(entity.level() instanceof ServerLevel level) || !isServerThread(level)) return;
+        if (entity.level().isClientSide() || !(entity.level() instanceof ServerLevel level)) return;
+        if (!isServerThread(level)) {
+            tripOffThread();
+            return;
+        }
         WorldIndex index = worldIfInitialized(level);
         if (index != null) index.update(entity);
     }
@@ -348,6 +381,14 @@ public final class EntityQueryIndex {
         //? } else {
         /*return !entity.isRemoved();
         *///? }
+    }
+
+    private static Class<?> findOptionalClass(String name) {
+        try {
+            return Class.forName(name, false, EntityQueryIndex.class.getClassLoader());
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static boolean hasPartEntities(ServerLevel level) {

@@ -86,6 +86,9 @@ public final class Nephritis {
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent e) -> {
             if (e.phase == TickEvent.Phase.START) {
                 MonitorManager.onServerTickStart();
+                if (NephritisMixinPlugin.isAsyncEntityModActive()) {
+                    CrammingDispatcher.preTickServer(e.getServer());
+                }
             } else {
                 MonitorManager.onServerTickEnd(e.getServer());
             }
@@ -120,7 +123,12 @@ public final class Nephritis {
             NephritisClient.register(container);
         }
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> NephritisCommand.register(e.getDispatcher()));
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> MonitorManager.onServerTickStart());
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> {
+            MonitorManager.onServerTickStart();
+            if (NephritisMixinPlugin.isAsyncEntityModActive()) {
+                CrammingDispatcher.preTickServer(e.getServer());
+            }
+        });
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> MonitorManager.onServerTickEnd(e.getServer()));
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
             if (!e.isCanceled() && e.getLevel() instanceof ServerLevel level) {
@@ -150,7 +158,12 @@ public final class Nephritis {
     public void onInitialize() {
         bootstrap(FabricLoader.getInstance().getConfigDir(), "Fabric");
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> NephritisCommand.register(dispatcher));
-        ServerTickEvents.START_SERVER_TICK.register(server -> MonitorManager.onServerTickStart());
+        ServerTickEvents.START_SERVER_TICK.register(server -> {
+            MonitorManager.onServerTickStart();
+            if (NephritisMixinPlugin.isAsyncEntityModActive()) {
+                CrammingDispatcher.preTickServer(server);
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(MonitorManager::onServerTickEnd);
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             EntityQueryIndex.onEntityJoin(world, entity);
@@ -169,8 +182,13 @@ public final class Nephritis {
     private static void bootstrap(Path configDir, String loaderName) {
         NativeBridge.initialize();
         NephritisConfig.init(configDir);
+        String crammingMod = NephritisMixinPlugin.detectedCrammingMod();
+        if (crammingMod != null) {
+            CrammingDispatcher.deferTo(crammingMod);
+        }
         LOGGER.info("Nephritis {} ({}) loaded", BuildInfo.VERSION, loaderName);
         LOGGER.info("Lithium-port compat: {}", NephritisMixinPlugin.statusSummary());
+        LOGGER.info("Mod compat: {}", NephritisMixinPlugin.compatSummary());
         MonitorManager.logHardware();
         LOGGER.info("Cramming optimizer: {} backend={}", CrammingDispatcher.isEnabled() ? "enabled" : "disabled", CrammingDispatcher.backendStatus());
         LOGGER.info("Pathfinding: {}", JpsPathEngine.status());

@@ -19,10 +19,12 @@ import net.minecraft.world.phys.AABB;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class CrammingDispatcher {
     private static volatile boolean enabled = true;
     private static volatile boolean preferNative = true;
+    private static volatile String deferredTo;
 
     private static final int MAX_ENTITIES = 2048;
     private static final int BRUTE_FORCE_THRESHOLD = 16;
@@ -43,8 +45,7 @@ public final class CrammingDispatcher {
     private static final double[] NATIVE_REQUEST = new double[MAX_ENTITIES * IN_STRIDE];
     private static final double[] NATIVE_RESULT = new double[MAX_ENTITIES * OUT_STRIDE];
 
-    private static final IdentityHashMap<ServerLevel, Long> LAST_TICKS = new IdentityHashMap<>();
-    private static final IdentityHashMap<ServerLevel, Long> FALLBACK_TICKS = new IdentityHashMap<>();
+    private static final ConcurrentHashMap<ServerLevel, TickState> TICK_STATES = new ConcurrentHashMap<>();
     private static final IdentityHashMap<ServerLevel, WorldMobs> TRACKED_MOBS = new IdentityHashMap<>();
 
     private static long diagBatches;
@@ -61,8 +62,17 @@ public final class CrammingDispatcher {
     public static boolean isEnabled() { return enabled; }
 
     public static void setEnabled(boolean value) {
+        if (value) {
+            deferredTo = null;
+        }
         enabled = value;
         Nephritis.LOGGER.info("Nephritis cramming {}", value ? "enabled" : "disabled");
+    }
+
+    public static void deferTo(String modId) {
+        deferredTo = modId;
+        enabled = false;
+        Nephritis.LOGGER.info("Nephritis detected cramming mod ({}): deferring entity cramming to avoid duplicate work.", modId);
     }
 
     public static boolean isNativePreferred() { return preferNative; }
@@ -73,7 +83,29 @@ public final class CrammingDispatcher {
     }
 
     public static String backendStatus() {
-        return preferNative && NativeBridge.isAvailable() ? NativeBridge.backendName() : "JAVA";
+        String base = preferNative && NativeBridge.isAvailable() ? NativeBridge.backendName() : "JAVA";
+        String def = deferredTo;
+        return (!enabled && def != null) ? base + " (deferred to " + def + ")" : base;
+    }
+
+    public static void preTickServer(MinecraftServer server) {
+        if (!enabled || server == null || !server.isSameThread()) {
+            return;
+        }
+        final int tick = server.getTickCount();
+        for (ServerLevel world : server.getAllLevels()) {
+            if (world == null) continue;
+            //? if >=1.21.1 {
+            /*if (!world.tickRateManager().runsNormally()) continue;
+            *///? }
+            TickState state = tickState(world);
+            if (tick == state.lastTick || tick == state.fallbackTick) continue;
+            state.lastTick = tick;
+            if (!runBatch(world)) {
+                state.fallbackTick = tick;
+            }
+        }
+        logDiagnosticsIfDue();
     }
 
     public static boolean handle(Mob caller) {
@@ -81,22 +113,23 @@ public final class CrammingDispatcher {
             return false;
         }
         MinecraftServer server = world.getServer();
-        if (server == null || !server.isSameThread()) {
+        if (server == null) {
             return false;
         }
-
-        final long tick = world.getGameTime();
-        if (tick == FALLBACK_TICKS.getOrDefault(world, Long.MIN_VALUE)) {
-
+        final int tick = server.getTickCount();
+        TickState state = tickState(world);
+        if (tick == state.fallbackTick) {
             return false;
         }
-        if (tick == LAST_TICKS.getOrDefault(world, Long.MIN_VALUE)) {
+        if (tick == state.lastTick) {
             return true;
         }
-        LAST_TICKS.put(world, tick);
-
+        if (!server.isSameThread()) {
+            return false;
+        }
+        state.lastTick = tick;
         if (!runBatch(world)) {
-            FALLBACK_TICKS.put(world, tick);
+            state.fallbackTick = tick;
             return false;
         }
         logDiagnosticsIfDue();
@@ -107,16 +140,18 @@ public final class CrammingDispatcher {
         final long profileStart = System.nanoTime();
         try {
             MOBS.clear();
-            WorldMobs tracked = trackedMobs(world);
-            ArrayList<Mob> pool = tracked.list;
-            for (int i = pool.size() - 1; i >= 0; i--) {
-                Mob mob = pool.get(i);
-                if (mob == null || mob.isRemoved() || mob.level() != world) {
-                    tracked.removeAt(i);
-                    continue;
-                }
-                if (mob.isAlive()) {
-                    MOBS.add(mob);
+            synchronized (TRACKED_MOBS) {
+                WorldMobs tracked = trackedMobs(world);
+                ArrayList<Mob> pool = tracked.list;
+                for (int i = pool.size() - 1; i >= 0; i--) {
+                    Mob mob = pool.get(i);
+                    if (mob == null || mob.isRemoved() || mob.level() != world) {
+                        tracked.removeAt(i);
+                        continue;
+                    }
+                    if (mob.isAlive()) {
+                        MOBS.add(mob);
+                    }
                 }
             }
             final int count = MOBS.size();
@@ -345,31 +380,50 @@ public final class CrammingDispatcher {
     }
 
     public static void onEntityJoin(ServerLevel level, Entity entity) {
-        if (level == null || !(entity instanceof Mob mob) || !level.getServer().isSameThread()) return;
-        WorldMobs tracked = TRACKED_MOBS.get(level);
-        if (tracked != null) tracked.add(mob);
+        if (level == null || !(entity instanceof Mob mob)) return;
+        synchronized (TRACKED_MOBS) {
+            WorldMobs tracked = TRACKED_MOBS.get(level);
+            if (tracked != null) tracked.add(mob);
+        }
     }
 
     public static void onEntityLeave(ServerLevel level, Entity entity) {
-        if (level == null || !(entity instanceof Mob mob) || !level.getServer().isSameThread()) return;
-        WorldMobs tracked = TRACKED_MOBS.get(level);
-        if (tracked != null) tracked.remove(mob);
+        if (level == null || !(entity instanceof Mob mob)) return;
+        synchronized (TRACKED_MOBS) {
+            WorldMobs tracked = TRACKED_MOBS.get(level);
+            if (tracked != null) tracked.remove(mob);
+        }
     }
 
     public static void onLevelUnload(ServerLevel level) {
         if (level == null) return;
-        LAST_TICKS.remove(level);
-        FALLBACK_TICKS.remove(level);
-        TRACKED_MOBS.remove(level);
+        TICK_STATES.remove(level);
+        synchronized (TRACKED_MOBS) {
+            TRACKED_MOBS.remove(level);
+        }
     }
 
     public static void onServerStopping() {
-        LAST_TICKS.clear();
-        FALLBACK_TICKS.clear();
-        TRACKED_MOBS.clear();
+        TICK_STATES.clear();
+        synchronized (TRACKED_MOBS) {
+            TRACKED_MOBS.clear();
+        }
         MOBS.clear();
         INPUTS.clear();
         CELLS.clear();
+    }
+
+    private static TickState tickState(ServerLevel world) {
+        TickState state = TICK_STATES.get(world);
+        if (state == null) {
+            state = TICK_STATES.computeIfAbsent(world, k -> new TickState());
+        }
+        return state;
+    }
+
+    private static final class TickState {
+        volatile int lastTick = Integer.MIN_VALUE;
+        volatile int fallbackTick = Integer.MIN_VALUE;
     }
 
     private static WorldMobs trackedMobs(ServerLevel world) {

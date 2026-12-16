@@ -1,5 +1,6 @@
 package me.nakoulaf4.nephritis.entity;
 
+import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
@@ -41,6 +42,12 @@ public final class ItemMergeFastPath {
     }
 
     public static String status() {
+        if (NephritisMixinPlugin.isItemMergeCompatActive()) {
+            return "YIELDED (" + NephritisMixinPlugin.detectedItemMergeMod() + ")";
+        }
+        if (NephritisMixinPlugin.shouldYieldEntityQuery()) {
+            return "YIELDED (" + NephritisMixinPlugin.detectedAsyncEntityMod() + ")";
+        }
         long s = skipped.get();
         long c = scanned.get();
         long total = s + c;

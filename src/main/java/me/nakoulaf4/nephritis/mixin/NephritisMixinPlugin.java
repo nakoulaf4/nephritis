@@ -77,9 +77,47 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "LootableContainerExtractHintMixin"
     );
 
+    private static final Set<String> SUBLEVEL_PHYSICS_MOD_IDS = Set.of(
+        "sable",
+        "valkyrienskies",
+        "aeronautics"
+    );
+
+    private static final Set<String> ITEM_MERGE_MOD_IDS = Set.of(
+        "getittogetherdrops"
+    );
+
+    private static final Set<String> GA2_MOD_IDS = Set.of(
+        "generatoraccelerator2"
+    );
+
+    private static final Set<String> CRAMMING_MOD_IDS = Set.of(
+        "acceleratedrecoiling"
+    );
+
+    private static final Set<String> ASYNC_ENTITY_MOD_IDS = Set.of(
+        "async",
+        "skein"
+    );
+
+    private static final Set<String> EAGER_YIELD_ENTITY_QUERY_MOD_IDS = Set.of(
+        "async"
+    );
+
+    private static final Set<String> MOONRISE_MOD_IDS = Set.of(
+        "moonrise"
+    );
+
     private static volatile boolean initialized;
     private static volatile boolean lithiumCompatActive;
     private static volatile String detectedPort = "none";
+    private static volatile String detectedSublevelPhysics;
+    private static volatile String detectedItemMerge;
+    private static volatile String detectedGa2;
+    private static volatile String detectedCramming;
+    private static volatile String detectedAsyncEntity;
+    private static volatile String detectedEagerYieldEntityQuery;
+    private static volatile String detectedMoonrise;
     private static final Set<String> SKIPPED_MIXINS = Collections.synchronizedSet(new LinkedHashSet<>());
 
     @Override
@@ -88,10 +126,29 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         if (lithiumCompatActive) {
             LOGGER.info(
                 "Nephritis detected Lithium-family optimization mod ({}). Enabling universal compatibility mode: "
-                    + "yielding overlapping hopper/sleeping-BE/redstone mixins while keeping Cramming, JPS Pathfinding, "
+                    + "yielding overlapping hopper/sleeping-BE mixins while keeping Cramming, JPS Pathfinding, "
                     + "EntityQuery, and ColliderSkip active.",
                 detectedPort
             );
+        }
+        if (detectedSublevelPhysics != null) {
+            LOGGER.info("Nephritis detected sub-level physics mod ({}): yielding fluid skip mixins.", detectedSublevelPhysics);
+        }
+        if (detectedGa2 != null) {
+            LOGGER.info("Nephritis detected Generator Accelerator 2 ({}): yielding LevelChunkSectionFluidMixin (FluidCheckSkip will use maybeHas).", detectedGa2);
+        }
+        if (detectedItemMerge != null) {
+            LOGGER.info("Nephritis detected item-merge mod ({}): yielding ItemEntityMergeMixin.", detectedItemMerge);
+        }
+        if (detectedMoonrise != null) {
+            LOGGER.info("Nephritis detected Moonrise ({}): yielding LevelEntityQueryMixin.", detectedMoonrise);
+        }
+        if (detectedAsyncEntity != null) {
+            if (detectedEagerYieldEntityQuery != null) {
+                LOGGER.info("Nephritis detected multithreaded entity-tick mod ({}): enabling pre-tick cramming, thread-safe JPS, and yielding AABB entity index.", detectedAsyncEntity);
+            } else {
+                LOGGER.info("Nephritis detected multithreaded entity-tick mod ({}): enabling pre-tick cramming, thread-safe JPS, and off-thread AABB index guard.", detectedAsyncEntity);
+            }
         }
     }
 
@@ -114,10 +171,34 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         }
         *///? }
         ensureDetected();
-        if (!lithiumCompatActive) {
-            return true;
+        if (detectedSublevelPhysics != null
+            && ("EntityFluidSkipMixin".equals(simpleName) || "LevelChunkSectionFluidMixin".equals(simpleName))) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.info("Sub-level physics compat ({}): yielding mixin {}", detectedSublevelPhysics, simpleName);
+            return false;
         }
-        if (LITHIUM_YIELD_ALWAYS.contains(simpleName)) {
+        if (detectedGa2 != null && "LevelChunkSectionFluidMixin".equals(simpleName)) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.info("GA2 compat ({}): yielding mixin {} (FluidCheckSkip falls back to maybeHas)", detectedGa2, simpleName);
+            return false;
+        }
+        if (detectedItemMerge != null && "ItemEntityMergeMixin".equals(simpleName)) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.info("Item-merge compat ({}): yielding mixin {}", detectedItemMerge, simpleName);
+            return false;
+        }
+        if (detectedMoonrise != null && "LevelEntityQueryMixin".equals(simpleName)) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.info("Moonrise compat ({}): yielding mixin {}", detectedMoonrise, simpleName);
+            return false;
+        }
+        if (detectedEagerYieldEntityQuery != null
+            && ("LevelEntityQueryMixin".equals(simpleName) || "EntitySpatialIndexMovementMixin".equals(simpleName))) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.info("Async-entity compat ({}): yielding mixin {}", detectedEagerYieldEntityQuery, simpleName);
+            return false;
+        }
+        if (lithiumCompatActive && LITHIUM_YIELD_ALWAYS.contains(simpleName)) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.info("Lithium compat ({}): yielding mixin {}", detectedPort, simpleName);
             return false;
@@ -147,6 +228,80 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     public static String detectedLithiumPort() {
         ensureDetected();
         return detectedPort;
+    }
+
+    public static String detectedSublevelPhysicsMod() {
+        ensureDetected();
+        return detectedSublevelPhysics;
+    }
+
+    public static boolean isSublevelPhysicsActive() {
+        ensureDetected();
+        return detectedSublevelPhysics != null;
+    }
+
+    public static String detectedItemMergeMod() {
+        ensureDetected();
+        return detectedItemMerge;
+    }
+
+    public static boolean isItemMergeCompatActive() {
+        ensureDetected();
+        return detectedItemMerge != null;
+    }
+
+    public static String detectedGa2Mod() {
+        ensureDetected();
+        return detectedGa2;
+    }
+
+    public static boolean isGa2CompatActive() {
+        ensureDetected();
+        return detectedGa2 != null;
+    }
+
+    public static String detectedCrammingMod() {
+        ensureDetected();
+        return detectedCramming;
+    }
+
+    public static String detectedAsyncEntityMod() {
+        ensureDetected();
+        return detectedAsyncEntity;
+    }
+
+    public static boolean isAsyncEntityModActive() {
+        ensureDetected();
+        return detectedAsyncEntity != null;
+    }
+
+    public static boolean shouldYieldEntityQuery() {
+        ensureDetected();
+        return detectedEagerYieldEntityQuery != null;
+    }
+
+    public static String detectedMoonriseMod() {
+        ensureDetected();
+        return detectedMoonrise;
+    }
+
+    public static boolean isMoonriseCompatActive() {
+        ensureDetected();
+        return detectedMoonrise != null;
+    }
+
+    public static String compatSummary() {
+        ensureDetected();
+        List<String> notes = new ArrayList<>();
+        if (lithiumCompatActive) notes.add("lithium=" + detectedPort);
+        if (detectedAsyncEntity != null) notes.add("async-entity=" + detectedAsyncEntity);
+        if (detectedGa2 != null) notes.add("ga2=" + detectedGa2);
+        if (detectedCramming != null) notes.add("cramming-defer=" + detectedCramming);
+        if (detectedItemMerge != null) notes.add("item-merge=" + detectedItemMerge);
+        if (detectedSublevelPhysics != null) notes.add("sublevel-physics=" + detectedSublevelPhysics);
+        if (detectedMoonrise != null) notes.add("moonrise=" + detectedMoonrise);
+        if (notes.isEmpty()) return "none";
+        return String.join(", ", notes);
     }
 
     public static List<String> skippedMixins() {
@@ -232,6 +387,15 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                     detectedPort = "none";
                 }
             }
+            detectedSublevelPhysics = detectAnyMod(SUBLEVEL_PHYSICS_MOD_IDS);
+            detectedItemMerge = detectAnyMod(ITEM_MERGE_MOD_IDS);
+            detectedGa2 = detectAnyMod(GA2_MOD_IDS);
+            detectedCramming = detectAnyMod(CRAMMING_MOD_IDS);
+            detectedEagerYieldEntityQuery = detectAnyMod(EAGER_YIELD_ENTITY_QUERY_MOD_IDS);
+            detectedAsyncEntity = detectedEagerYieldEntityQuery != null
+                ? detectedEagerYieldEntityQuery
+                : detectAnyMod(ASYNC_ENTITY_MOD_IDS);
+            detectedMoonrise = detectAnyMod(MOONRISE_MOD_IDS);
             initialized = true;
         }
     }
@@ -314,8 +478,49 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         }
         return "unknown";
     }
+    private static String detectAnyMod(Set<String> ids) {
+        try {
+            net.minecraftforge.fml.loading.LoadingModList modList = net.minecraftforge.fml.loading.LoadingModList.get();
+            if (modList == null) return null;
+            for (String id : ids) {
+                if (modList.getModFileById(id) != null) return id;
+            }
+            List<net.minecraftforge.fml.loading.moddiscovery.ModFileInfo> modFiles = modList.getModFiles();
+            if (modFiles == null) return null;
+            for (net.minecraftforge.fml.loading.moddiscovery.ModFileInfo fileInfo : modFiles) {
+                if (fileInfo == null) continue;
+                for (net.minecraftforge.forgespi.language.IModInfo modInfo : fileInfo.getMods()) {
+                    if (modInfo == null || modInfo.getModId() == null) continue;
+                    String idLower = modInfo.getModId().toLowerCase(Locale.ROOT);
+                    if (ids.contains(idLower)) return idLower;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
     //? } else if neoforge {
-    /*private static String detectViaLoaderModList() {
+    /*private static String detectAnyMod(Set<String> ids) {
+        try {
+            net.neoforged.fml.loading.LoadingModList modList = net.neoforged.fml.loading.LoadingModList.get();
+            if (modList == null) return null;
+            for (String id : ids) {
+                if (modList.getModFileById(id) != null) return id;
+            }
+            for (var fileInfo : modList.getModFiles()) {
+                if (fileInfo == null) continue;
+                for (var modInfo : fileInfo.getMods()) {
+                    if (modInfo == null || modInfo.getModId() == null) continue;
+                    String idLower = modInfo.getModId().toLowerCase(Locale.ROOT);
+                    if (ids.contains(idLower)) return idLower;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static String detectViaLoaderModList() {
         try {
             net.neoforged.fml.loading.LoadingModList modList = net.neoforged.fml.loading.LoadingModList.get();
             if (modList == null) return null;
@@ -341,7 +546,19 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         return null;
     }
     *///? } else {
-    /*private static String detectViaLoaderModList() {
+    /*private static String detectAnyMod(Set<String> ids) {
+        try {
+            net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+            if (loader == null) return null;
+            for (String id : ids) {
+                if (loader.isModLoaded(id)) return id;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static String detectViaLoaderModList() {
         try {
             net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
             if (loader == null) return null;

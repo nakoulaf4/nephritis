@@ -36,6 +36,7 @@ public final class StatusReport {
         lines.add("Native library: " + NativeBridge.nativeDescription());
         lines.add("Host: " + System.getProperty("os.name", "unknown") + " " + System.getProperty("os.arch", "unknown"));
         lines.add("Lithium-port compat: " + NephritisMixinPlugin.statusSummary());
+        lines.add("Mod compat: " + NephritisMixinPlugin.compatSummary());
         lines.add("Cramming: " + (CrammingDispatcher.isEnabled() ? "ON" : "OFF")
             + ", backend=" + CrammingDispatcher.backendStatus());
         lines.add("AABB SIMD kernel: " + NativeBridge.aabbKernel());

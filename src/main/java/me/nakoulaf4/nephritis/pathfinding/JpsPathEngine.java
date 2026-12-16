@@ -28,12 +28,15 @@ import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
 
 public final class JpsPathEngine {
     private static final String PROPERTY = "nephritis.pathfinding";
@@ -85,29 +88,29 @@ public final class JpsPathEngine {
     private static volatile double weight = readWeight();
 
     private static final ThreadLocal<Boolean> SHADOW = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    private static final ThreadLocal<Long> LAST_NANOS = ThreadLocal.withInitial(() -> 0L);
 
-    private static long calls;
-    private static long declined;
-    private static long sharedCalls;
-    private static long memoHits;
-    private static long goalFieldBuilds;
-    private static long goalFieldPartialBuilds;
-    private static long goalFieldAsyncBuilds;
-    private static long goalFieldAsyncFallbacks;
-    private static long goalFieldAsyncErrors;
-    private static long goalFieldHits;
-    private static long sharedOverflows;
-    private static long sharedRetired;
-    private static long sharedRetiredInvalidations;
-    private static long expandedTotal;
-    private static long cellsTotal;
-    private static long nanosTotal;
-    private static long lastNanos;
-    private static long errors;
-    private static long overflows;
-    private static long partials;
-    private static long verified;
-    private static long mismatches;
+    private static final LongAdder calls = new LongAdder();
+    private static final LongAdder declined = new LongAdder();
+    private static final LongAdder sharedCalls = new LongAdder();
+    private static final LongAdder memoHits = new LongAdder();
+    private static final LongAdder goalFieldBuilds = new LongAdder();
+    private static final LongAdder goalFieldPartialBuilds = new LongAdder();
+    private static final LongAdder goalFieldAsyncBuilds = new LongAdder();
+    private static final LongAdder goalFieldAsyncFallbacks = new LongAdder();
+    private static final LongAdder goalFieldAsyncErrors = new LongAdder();
+    private static final LongAdder goalFieldHits = new LongAdder();
+    private static final LongAdder sharedOverflows = new LongAdder();
+    private static final AtomicLong sharedRetired = new AtomicLong();
+    private static final AtomicLong sharedRetiredInvalidations = new AtomicLong();
+    private static final LongAdder expandedTotal = new LongAdder();
+    private static final LongAdder cellsTotal = new LongAdder();
+    private static final LongAdder nanosTotal = new LongAdder();
+    private static final LongAdder errors = new LongAdder();
+    private static final LongAdder overflows = new LongAdder();
+    private static final LongAdder partials = new LongAdder();
+    private static final LongAdder verified = new LongAdder();
+    private static final LongAdder mismatches = new LongAdder();
     private static long compareRuns;
     private static long compareMineNanos;
     private static long compareVanillaNanos;
@@ -117,8 +120,6 @@ public final class JpsPathEngine {
     private static long compareWorse;
     private static double compareRatioSum;
     private static double compareRatioMax;
-
-    private static final Node[] VERIFY_BUFFER = new Node[32];
 
     private static final class Engine {
         final JpsTerrain terrain;
@@ -133,6 +134,7 @@ public final class JpsPathEngine {
     private static final class Pool {
         final Config config = new Config();
         final double[] table = new double[JpsTerrain.TYPES.length];
+        final Node[] verifyBuffer = new Node[32];
         final HashMap<Long, Engine> engines = new HashMap<>();
 
         Engine engine(int minY, int maxY) {
@@ -227,23 +229,24 @@ public final class JpsPathEngine {
             while ((out = asyncCompleted.poll()) != null) {
                 clearInFlight(out.targetKey, out.rulesKey);
                 if (out.error != null) {
-                    goalFieldAsyncErrors++;
-                    if (goalFieldAsyncErrors >= MAX_ERRORS && asyncGoalFieldEnabled) {
+                    goalFieldAsyncErrors.increment();
+                    long asyncErrs = goalFieldAsyncErrors.sum();
+                    if (asyncErrs >= MAX_ERRORS && asyncGoalFieldEnabled) {
                         asyncGoalFieldEnabled = false;
                         Nephritis.LOGGER.error("Nephritis async GoalField disabled after {} worker errors; synchronous fallback active",
-                            goalFieldAsyncErrors, out.error);
+                            asyncErrs, out.error);
                     }
                 }
                 if (out.epoch != currentEpoch) continue;
                 if (out.fallbackNeeded || out.field == null) {
-                    goalFieldAsyncFallbacks++;
+                    goalFieldAsyncFallbacks.increment();
                     markSyncFallback(out.targetKey, out.rulesKey);
                 } else {
                     installGoalField(out.field);
-                    goalFieldBuilds++;
-                    goalFieldAsyncBuilds++;
-                    if (out.partial) goalFieldPartialBuilds++;
-                    expandedTotal += out.field.expanded;
+                    goalFieldBuilds.increment();
+                    goalFieldAsyncBuilds.increment();
+                    if (out.partial) goalFieldPartialBuilds.increment();
+                    expandedTotal.add(out.field.expanded);
                 }
             }
         }
@@ -489,27 +492,29 @@ public final class JpsPathEngine {
     private static final ArrayList<Slot> SLOTS = new ArrayList<>();
 
     private static Slot slot(Level level, EntityType<?> type, long fingerprint, int minY, int maxY, long now) {
-        Slot found = null;
-        Slot oldest = null;
-        for (int i = SLOTS.size() - 1; i >= 0; i--) {
-            Slot s = SLOTS.get(i);
-            Level l = s.level.get();
-            if (l == null) {
-                retire(SLOTS.remove(i));
-                continue;
+        synchronized (SLOTS) {
+            Slot found = null;
+            Slot oldest = null;
+            for (int i = SLOTS.size() - 1; i >= 0; i--) {
+                Slot s = SLOTS.get(i);
+                Level l = s.level.get();
+                if (l == null) {
+                    retire(SLOTS.remove(i));
+                    continue;
+                }
+                if (l == level && s.type == type && s.fingerprint == fingerprint && s.minY == minY && s.maxY == maxY) found = s;
+                if (oldest == null || s.search.lastUse < oldest.search.lastUse) oldest = s;
             }
-            if (l == level && s.type == type && s.fingerprint == fingerprint && s.minY == minY && s.maxY == maxY) found = s;
-            if (oldest == null || s.search.lastUse < oldest.search.lastUse) oldest = s;
+            if (found != null) return found;
+            if (SLOTS.size() >= MAX_SHARED && oldest != null) {
+                SLOTS.remove(oldest);
+                retire(oldest);
+            }
+            trimShared();
+            Slot created = new Slot(level, type, fingerprint, minY, maxY);
+            SLOTS.add(created);
+            return created;
         }
-        if (found != null) return found;
-        if (SLOTS.size() >= MAX_SHARED && oldest != null) {
-            SLOTS.remove(oldest);
-            retire(oldest);
-        }
-        trimShared();
-        Slot created = new Slot(level, type, fingerprint, minY, maxY);
-        SLOTS.add(created);
-        return created;
     }
 
     private static void trimShared() {
@@ -527,25 +532,28 @@ public final class JpsPathEngine {
     }
 
     private static void retire(Slot s) {
-        sharedRetired += s.search.resets;
-        sharedRetiredInvalidations += s.search.invalidations;
+        sharedRetired.addAndGet(s.search.resets);
+        sharedRetiredInvalidations.addAndGet(s.search.invalidations);
     }
 
     private static void dropShared() {
-        for (Slot s : SLOTS) retire(s);
-        SLOTS.clear();
+        synchronized (SLOTS) {
+            for (Slot s : SLOTS) retire(s);
+            SLOTS.clear();
+        }
     }
 
     private JpsPathEngine() {}
 
     public static Path find(NodeEvaluator evaluator, int maxVisitedNodes, PathNavigationRegion region,
                             Mob mob, Set<BlockPos> targets, float maxRange, int reach, float multiplier) {
-        calls++;
+        calls.increment();
         if (!enabled || evaluator == null || region == null || mob == null || targets == null
             || targets.size() != 1 || evaluator.getClass() != WalkNodeEvaluator.class) return decline();
 
-        MinecraftServer server = mob.level().getServer();
-        if (server == null || !server.isSameThread()) return decline();
+        Level level = mob.level();
+        MinecraftServer server = level.getServer();
+        if (server == null || level.isClientSide()) return decline();
         if (!EXCLUDED.isEmpty() && EXCLUDED.contains(EntityType.getKey(mob.getType()).toString())) return decline();
 
         long t0 = NephritisProfiler.start();
@@ -553,33 +561,35 @@ public final class JpsPathEngine {
             return search((WalkNodeEvaluator) evaluator, maxVisitedNodes, region, mob,
                 targets.iterator().next(), maxRange, reach, multiplier);
         } catch (JpsTerrain.Overflow e) {
-            overflows++;
+            overflows.increment();
             return decline();
         } catch (RuntimeException e) {
             onError(e);
             return decline();
         } finally {
-            lastNanos = Math.max(0L, System.nanoTime() - t0);
-            nanosTotal += lastNanos;
+            long elapsed = Math.max(0L, System.nanoTime() - t0);
+            LAST_NANOS.set(elapsed);
+            nanosTotal.add(elapsed);
             NephritisProfiler.record(NephritisProfiler.Bucket.PATHFINDING, t0);
         }
     }
 
     private static Path decline() {
-        declined++;
+        declined.increment();
         return DECLINED;
     }
 
-    private static void onError(RuntimeException e) {
-        errors++;
-        if (errors <= MAX_ERRORS) {
+    private static synchronized void onError(RuntimeException e) {
+        errors.increment();
+        long errCount = errors.sum();
+        if (errCount <= MAX_ERRORS) {
             Nephritis.LOGGER.error("Nephritis pathfinding failed, vanilla pathfinder used for this request", e);
         }
-        if (errors >= MAX_ERRORS && enabled) {
+        if (errCount >= MAX_ERRORS && enabled) {
             enabled = false;
             dropShared();
             Nephritis.LOGGER.error("Nephritis pathfinding disabled after {} errors; vanilla pathfinder is used. "
-                + "Fix the cause, then run /nephritis pathfinding reset", errors);
+                + "Fix the cause, then run /nephritis pathfinding reset", errCount);
         }
     }
 
@@ -600,7 +610,7 @@ public final class JpsPathEngine {
             if (start == null) return null;
 
             if (JpsTerrain.partialCollision(start.type)) {
-                partials++;
+                partials.increment();
                 return decline();
             }
 
@@ -617,7 +627,7 @@ public final class JpsPathEngine {
             config.reach = reach;
             long kind = JpsTerrain.scan(walk, view, mob, pool.table);
             if (JpsTerrain.walksPartialCollision(pool.table)) {
-                partials++;
+                partials.increment();
                 return decline();
             }
 
@@ -633,9 +643,9 @@ public final class JpsPathEngine {
             SharedSearch shared = null;
             boolean fromMemo = false;
             if (cache && footprint <= SharedSearch.INVAL_RADIUS) {
-
-                    long now = level.getGameTime();
-                    Slot slot = slot(level, mob.getType(), kind, minY, maxY, now);
+                long now = level.getGameTime();
+                Slot slot = slot(level, mob.getType(), kind, minY, maxY, now);
+                synchronized (slot) {
                     if (slot.pausedUntil - now > cacheTtl) slot.pausedUntil = 0L;
                     if (now >= slot.pausedUntil) {
                         me.nakoulaf4.nephritis.pathfinding.jps.ChangeLog log = ((ChangeLogHolder) level).nephritis$pathChangeLog();
@@ -657,7 +667,7 @@ public final class JpsPathEngine {
                             if (remembered != null) {
                                 result = remembered;
                                 fromMemo = true;
-                                memoHits++;
+                                memoHits.increment();
                             } else {
                                 if (fieldEligible) {
                                     GoalField field = slot.findGoalField(epoch, targetKey, rulesKey);
@@ -687,7 +697,7 @@ public final class JpsPathEngine {
                                                         slot.markAsyncInFlight(epoch, targetKey, rulesKey);
                                                         submittedAsync = true;
                                                     } else {
-                                                        goalFieldAsyncFallbacks++;
+                                                        goalFieldAsyncFallbacks.increment();
                                                     }
                                                 }
                                             }
@@ -707,7 +717,7 @@ public final class JpsPathEngine {
                                                         slot.search.buildPartialGoalField(field, target.getX(), target.getY(), target.getZ(),
                                                             Pos.x(promoteBestEnd), Pos.y(promoteBestEnd), Pos.z(promoteBestEnd),
                                                             config, fieldRadius, goalFieldMaxNodes);
-                                                        goalFieldPartialBuilds++;
+                                                        goalFieldPartialBuilds.increment();
                                                     }
                                                     field.epoch = slot.search.epoch();
                                                 } finally {
@@ -715,9 +725,9 @@ public final class JpsPathEngine {
                                                     walk.prepare(view, mob);
                                                     terrain.bind(walk, view, mob, pool.table);
                                                 }
-                                                goalFieldBuilds++;
-                                                expandedTotal += field.expanded;
-                                                cellsTotal += field.terrainCalls;
+                                                goalFieldBuilds.increment();
+                                                expandedTotal.add(field.expanded);
+                                                cellsTotal.add(field.terrainCalls);
                                             }
                                         }
                                     }
@@ -726,7 +736,7 @@ public final class JpsPathEngine {
                                         if (extracted != null) {
                                             result = extracted;
                                             fromMemo = true;
-                                            goalFieldHits++;
+                                            goalFieldHits.increment();
                                             if (memoable) slot.remember(slot.search.epoch(), startKey, targetKey, limA, limB, weightBits, result);
                                         }
                                     }
@@ -754,37 +764,47 @@ public final class JpsPathEngine {
                             }
                             jps = slot.search.searcher();
                             shared = slot.search;
-                            sharedCalls++;
+                            sharedCalls.increment();
+                            if (!fromMemo && result != null) {
+                                expandedTotal.add(result.expanded);
+                                cellsTotal.add(result.terrainCalls);
+                            }
+                            if (result != null) {
+                                if (result.path.length == 0) return decline();
+                                if (verify && !verifyPath(walk, start, jps, result, target, reach, mob, pool.verifyBuffer)) {
+                                    shared.distrust();
+                                    return decline();
+                                }
+                                return convert(start, jps, terrain, result, target);
+                            }
                         } catch (JpsTerrain.Overflow e) {
-
                             slot.rebuild();
                             slot.pausedUntil = now + cacheTtl;
-                            sharedOverflows++;
-                            terrain.unbind();
-                            terrain = null;
+                            sharedOverflows.increment();
                             result = null;
                         } catch (RuntimeException e) {
                             slot.search.distrust();
                             slot.clearMemo();
                             throw e;
+                        } finally {
+                            if (terrain != null) {
+                                terrain.unbind();
+                                terrain = null;
+                            }
                         }
                     }
                 }
-                if (result == null) {
-                    Engine engine = pool.engine(minY, maxY);
-                    terrain = engine.terrain;
-                    terrain.resetClasses();
-                    terrain.bind(walk, view, mob, pool.table);
-                    result = engine.jps.search(start.x, start.y, start.z, target.getX(), target.getY(), target.getZ(), config);
-                    jps = engine.jps;
-                }
-            if (!fromMemo && result != null) {
-                expandedTotal += result.expanded;
-                cellsTotal += result.terrainCalls;
             }
+            Engine engine = pool.engine(minY, maxY);
+            terrain = engine.terrain;
+            terrain.resetClasses();
+            terrain.bind(walk, view, mob, pool.table);
+            result = engine.jps.search(start.x, start.y, start.z, target.getX(), target.getY(), target.getZ(), config);
+            jps = engine.jps;
+            expandedTotal.add(result.expanded);
+            cellsTotal.add(result.terrainCalls);
             if (result.path.length == 0) return decline();
-            if (verify && !verifyPath(walk, start, jps, result, target, reach, mob)) {
-                if (shared != null) shared.distrust();
+            if (verify && !verifyPath(walk, start, jps, result, target, reach, mob, pool.verifyBuffer)) {
                 return decline();
             }
             return convert(start, jps, terrain, result, target);
@@ -866,21 +886,21 @@ public final class JpsPathEngine {
     }
 
     private static boolean verifyPath(WalkNodeEvaluator walk, Node start, WJps jps, WJps.Result result, BlockPos target,
-                                      int reach, Mob mob) {
-        verified++;
+                                      int reach, Mob mob, Node[] verifyBuffer) {
+        verified.increment();
         long[] cells = result.path;
         if (Pos.x(cells[0]) != start.x || Pos.y(cells[0]) != start.y || Pos.z(cells[0]) != start.z) {
             return mismatch(mob, 0, cells, "the path does not begin at the vanilla start node");
         }
         Node previous = start;
         for (int i = 1; i < cells.length; i++) {
-            int count = walk.getNeighbors(VERIFY_BUFFER, previous);
+            int count = walk.getNeighbors(verifyBuffer, previous);
             int x = Pos.x(cells[i]);
             int y = Pos.y(cells[i]);
             int z = Pos.z(cells[i]);
             Node next = null;
             for (int k = 0; k < count; k++) {
-                Node candidate = VERIFY_BUFFER[k];
+                Node candidate = verifyBuffer[k];
                 if (candidate.x == x && candidate.y == y && candidate.z == z) {
                     next = candidate;
                     break;
@@ -907,8 +927,8 @@ public final class JpsPathEngine {
     }
 
     private static boolean mismatch(Mob mob, int step, long[] cells, String reason) {
-        mismatches++;
-        if (mismatches <= MAX_LOGGED_MISMATCHES) {
+        mismatches.increment();
+        if (mismatches.sum() <= MAX_LOGGED_MISMATCHES) {
             long from = cells[Math.max(0, step - 1)];
             long to = cells[step];
             Nephritis.LOGGER.warn("Nephritis pathfinding verify: {} at step {}/{}, {} {},{},{} -> {},{},{}; vanilla answers this request",
@@ -935,10 +955,10 @@ public final class JpsPathEngine {
     }
 
     public static long lastNanos() {
-        return lastNanos;
+        return LAST_NANOS.get();
     }
 
-    public static void recordComparison(Path mine, Path vanilla, long mineNanos, long vanillaNanos) {
+    public static synchronized void recordComparison(Path mine, Path vanilla, long mineNanos, long vanillaNanos) {
         compareRuns++;
         compareMineNanos += mineNanos;
         compareVanillaNanos += vanillaNanos;
@@ -1042,7 +1062,13 @@ public final class JpsPathEngine {
     public static void setGoalFieldEnabled(boolean value) {
         goalFieldEnabled = value;
         if (!value) {
-            for (Slot s : SLOTS) s.clearMemo();
+            synchronized (SLOTS) {
+                for (Slot s : SLOTS) {
+                    synchronized (s) {
+                        s.clearMemo();
+                    }
+                }
+            }
         }
     }
 
@@ -1054,7 +1080,13 @@ public final class JpsPathEngine {
         if (goalFieldPartialEnabled != value) {
             goalFieldPartialEnabled = value;
             if (!value) {
-                for (Slot s : SLOTS) s.clearMemo();
+                synchronized (SLOTS) {
+                    for (Slot s : SLOTS) {
+                        synchronized (s) {
+                            s.clearMemo();
+                        }
+                    }
+                }
             }
         }
     }
@@ -1080,30 +1112,36 @@ public final class JpsPathEngine {
     }
 
     private static int applyDistanceLod(Level level, Mob mob, int budget) {
-        var players = level.players();
-        if (players.isEmpty()) return budget;
-        double mx = mob.getX();
-        double my = mob.getY();
-        double mz = mob.getZ();
-        double nearestSq = Double.MAX_VALUE;
-        for (int i = 0; i < players.size(); i++) {
-            var p = players.get(i);
-            double dx = p.getX() - mx;
-            double dy = p.getY() - my;
-            double dz = p.getZ() - mz;
-            double d = dx * dx + dy * dy + dz * dz;
-            if (d < nearestSq) nearestSq = d;
+        try {
+            var players = level.players();
+            if (players.isEmpty()) return budget;
+            double mx = mob.getX();
+            double my = mob.getY();
+            double mz = mob.getZ();
+            double nearestSq = Double.MAX_VALUE;
+            for (int i = 0; i < players.size(); i++) {
+                var p = players.get(i);
+                double dx = p.getX() - mx;
+                double dy = p.getY() - my;
+                double dz = p.getZ() - mz;
+                double d = dx * dx + dy * dy + dz * dz;
+                if (d < nearestSq) nearestSq = d;
+            }
+            if (nearestSq > 4096.0D) return Math.max(24, budget >>> 2);
+            if (nearestSq > 1024.0D) return Math.max(32, budget >>> 1);
+            return budget;
+        } catch (IndexOutOfBoundsException | ConcurrentModificationException ignored) {
+            return budget;
         }
-        if (nearestSq > 4096.0D) return Math.max(24, budget >>> 2);
-        if (nearestSq > 1024.0D) return Math.max(32, budget >>> 1);
-        return budget;
     }
 
     public static void setAsyncPathfinding(boolean value) {
         asyncGoalFieldEnabled = value;
         if (!value) {
             AsyncGoalFieldWorker.shutdown();
-            for (Slot s : SLOTS) s.asyncCompleted.clear();
+            synchronized (SLOTS) {
+                for (Slot s : SLOTS) s.asyncCompleted.clear();
+            }
         }
     }
 
@@ -1121,17 +1159,39 @@ public final class JpsPathEngine {
 
     public static void release() {
         POOL.remove();
+        LAST_NANOS.remove();
         dropShared();
         AsyncGoalFieldWorker.shutdown();
     }
 
-    public static void reset() {
+    public static synchronized void reset() {
         AsyncGoalFieldWorker.shutdown();
         POOL.remove();
-        SLOTS.clear();
-        sharedRetired = sharedRetiredInvalidations = 0L;
-        calls = declined = sharedCalls = memoHits = goalFieldBuilds = goalFieldPartialBuilds = goalFieldAsyncBuilds = goalFieldAsyncFallbacks = goalFieldAsyncErrors = goalFieldHits = sharedOverflows = expandedTotal = cellsTotal = nanosTotal = lastNanos = 0L;
-        errors = verified = mismatches = overflows = partials = 0L;
+        LAST_NANOS.remove();
+        synchronized (SLOTS) {
+            SLOTS.clear();
+        }
+        sharedRetired.set(0L);
+        sharedRetiredInvalidations.set(0L);
+        calls.reset();
+        declined.reset();
+        sharedCalls.reset();
+        memoHits.reset();
+        goalFieldBuilds.reset();
+        goalFieldPartialBuilds.reset();
+        goalFieldAsyncBuilds.reset();
+        goalFieldAsyncFallbacks.reset();
+        goalFieldAsyncErrors.reset();
+        goalFieldHits.reset();
+        sharedOverflows.reset();
+        expandedTotal.reset();
+        cellsTotal.reset();
+        nanosTotal.reset();
+        errors.reset();
+        verified.reset();
+        mismatches.reset();
+        overflows.reset();
+        partials.reset();
         compareRuns = compareMineNanos = compareVanillaNanos = compareBothReached = 0L;
         compareMineOnly = compareVanillaOnly = compareWorse = 0L;
         compareRatioSum = compareRatioMax = 0.0;
@@ -1139,30 +1199,36 @@ public final class JpsPathEngine {
     }
 
     public static String status() {
-        long handled = calls - declined;
+        long c = calls.sum();
+        long d = declined.sum();
+        long handled = Math.max(0L, c - d);
         return String.format(Locale.ROOT,
             "%s, weight=%.2f, smooth=%s, verify=%s, compare=%s; requests=%d, handled=%d, declined=%d (vanilla), "
                 + "shared=%d, expanded/request=%.1f, cells classified/request=%.1f, "
                 + "avg=%.3f ms, errors=%d",
             enabled ? "ON" : "OFF", weight, onOff(smooth), onOff(verify), onOff(compare),
-            calls, handled, declined, sharedCalls,
-            handled > 0 ? (double) expandedTotal / handled : 0.0, handled > 0 ? (double) cellsTotal / handled : 0.0,
-            handled > 0 ? nanosTotal / 1.0E6 / handled : 0.0, errors);
+            c, handled, d, sharedCalls.sum(),
+            handled > 0 ? (double) expandedTotal.sum() / handled : 0.0, handled > 0 ? (double) cellsTotal.sum() / handled : 0.0,
+            handled > 0 ? nanosTotal.sum() / 1.0E6 / handled : 0.0, errors.sum());
     }
 
     public static List<String> detailLines() {
         List<String> lines = new ArrayList<>();
         lines.add(cacheLine());
-        if (verified > 0 || mismatches > 0) {
+        long ver = verified.sum();
+        long mis = mismatches.sum();
+        if (ver > 0 || mis > 0) {
             lines.add(String.format(Locale.ROOT, "verify: %d paths walked through vanilla getNeighbors, %d mismatches%s",
-                verified, mismatches, mismatches > 0 ? " (first ones are in the log)" : ""));
+                ver, mis, mis > 0 ? " (first ones are in the log)" : ""));
         }
-        if (overflows > 0) {
-            lines.add("floor classes: " + overflows + " requests left to vanilla (more than " + JpsTerrain.VARIANTS
+        long ovf = overflows.sum();
+        if (ovf > 0) {
+            lines.add("floor classes: " + ovf + " requests left to vanilla (more than " + JpsTerrain.VARIANTS
                 + " kinds of floor height for one path type nearby)");
         }
-        if (partials > 0) {
-            lines.add("fences and doors: " + partials + " requests left to vanilla (a mob that paths through fences or closed doors, "
+        long part = partials.sum();
+        if (part > 0) {
+            lines.add("fences and doors: " + part + " requests left to vanilla (a mob that paths through fences or closed doors, "
                 + "or starts in one: vanilla's collision sweep from the mob's own position is not modelled)");
         }
         if (compareRuns > 0) {
@@ -1180,16 +1246,21 @@ public final class JpsPathEngine {
 
     private static String cacheLine() {
         int blocks = 0;
-        long restarts = sharedRetired, invalidations = sharedRetiredInvalidations;
-        for (Slot s : SLOTS) {
-            blocks += s.search.blocks();
-            restarts += s.search.resets;
-            invalidations += s.search.invalidations;
+        int slotCount;
+        long restarts = sharedRetired.get(), invalidations = sharedRetiredInvalidations.get();
+        synchronized (SLOTS) {
+            slotCount = SLOTS.size();
+            for (Slot s : SLOTS) {
+                blocks += s.search.blocks();
+                restarts += s.search.resets;
+                invalidations += s.search.invalidations;
+            }
         }
+        long sOvf = sharedOverflows.sum();
         return String.format(Locale.ROOT, "shared cell cache: %s, %d caches holding %d blocks (%d KB), %d requests served (%d exact memo hits, %d goal-field hits / %d builds [%d partial, %d async, %d sync-fallback]), "
                 + "%d restarts, %d block/chunk changes met, restart after %d ticks at the latest%s",
-            cache ? "ON" : "OFF", SLOTS.size(), blocks, blocks * 2L, sharedCalls, memoHits, goalFieldHits, goalFieldBuilds, goalFieldPartialBuilds, goalFieldAsyncBuilds, goalFieldAsyncFallbacks, restarts, invalidations, cacheTtl,
-            sharedOverflows > 0 ? ", " + sharedOverflows + " times the floor kinds did not fit one class table (that kind searched without the cache for a while)" : "");
+            cache ? "ON" : "OFF", slotCount, blocks, blocks * 2L, sharedCalls.sum(), memoHits.sum(), goalFieldHits.sum(), goalFieldBuilds.sum(), goalFieldPartialBuilds.sum(), goalFieldAsyncBuilds.sum(), goalFieldAsyncFallbacks.sum(), restarts, invalidations, cacheTtl,
+            sOvf > 0 ? ", " + sOvf + " times the floor kinds did not fit one class table (that kind searched without the cache for a while)" : "");
     }
 
     private static String onOff(boolean value) {

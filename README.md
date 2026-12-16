@@ -17,14 +17,14 @@ Every release ships a single universal JAR per Minecraft version that works on b
 
 | Minecraft | Range | Forge / NeoForge | Fabric | Universal JAR |
 |---|---|---|---|---|
-| 1.20.1 | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-1.2.0+mc1.20.1-universal.jar` |
-| 1.21.1 | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-1.2.0+mc1.21.1-universal.jar` |
-| 1.21.4 | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-1.2.0+mc1.21.4-universal.jar` |
-| 1.21.5 | `1.21.5` | NeoForge `21.5+` | Fabric Loader `0.16+` | `nephritis-1.2.0+mc1.21.5-universal.jar` |
-| 1.21.8 | `1.21.8` | NeoForge `21.8+` | Fabric Loader `0.16+` | `nephritis-1.2.0+mc1.21.8-universal.jar` |
-| 1.21.10 | `1.21.10` | NeoForge `21.10+` | Fabric Loader `0.16+` | `nephritis-1.2.0+mc1.21.10-universal.jar` |
-| 1.21.11 | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-1.2.0+mc1.21.11-universal.jar` |
-| 26.1.2 | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-1.2.0+mc26.1.2-universal.jar` |
+| 1.20.1 | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.20.1-universal.jar` |
+| 1.21.1 | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.1-universal.jar` |
+| 1.21.4 | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.4-universal.jar` |
+| 1.21.5 | `1.21.5` | NeoForge `21.5+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.5-universal.jar` |
+| 1.21.8 | `1.21.8` | NeoForge `21.8+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.8-universal.jar` |
+| 1.21.10 | `1.21.10` | NeoForge `21.10+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.10-universal.jar` |
+| 1.21.11 | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.11-universal.jar` |
+| 26.1.2 | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc26.1.2-universal.jar` |
 
 ## What It Optimizes
 
@@ -52,13 +52,51 @@ Measured on a dedicated server (Intel Core i5-13400F P-core pinned, Java 17, 4 G
 
 With Harium 2.0 (Lithium port) + ModernFix 5.28.9 installed alongside Nephritis in an integrated client world (~930 entities), average tick time dropped from ~56 ms (Harium alone) to 14.7 ms (prior to the latest entity fast-paths).
 
+On Minecraft `1.21.1` NeoForge (dedicated server, i5-13400F P-core pinned, Java 21, 4 GiB heap, ~2,023 husks chasing 5 villagers, Hard difficulty):
+
+| Setup | Avg MSPT (`Balanced`) | Avg MSPT (`Max Perf` + DAB) |
+|---|---:|---:|
+| Vanilla | 266.6 ms | — |
+| Lithium `0.15.4` | 226.6 ms | — |
+| Moonrise `0.1.0-beta.15` | 216.2 ms | — |
+| Async `0.2.0-alpha` | 60.8 ms | — |
+| Nephritis `1.3.0` | **24.87 ms** | **16.68 ms** |
+| Nephritis `1.3.0` + Skein `1.2.0` | **21.37 ms** | **12.86 ms** |
+| Nephritis `1.3.0` + Async `0.2.0-alpha` + Lithium `0.15.4` | **11.24 ms** | **5.33 ms** |
+
 ## Compatibility
 
-Nephritis detects Lithium and its ports automatically at mixin load time — including **Lithium**, **Harium**, **Radium**, **Canary**, **RoadRunner**, **Plutonium**, **Barium**, and **Cesium** — by mod ID, mixin config name, and class markers.
+Nephritis automatically detects overlapping optimization, physics, and entity-threading mods at mixin load time and yields only the conflicting hooks while keeping its remaining engines active (visible in `/nephritis status`):
 
-When any of them is present, Nephritis yields its overlapping hopper and sleeping block-entity mixins while keeping its non-overlapping entity engines active. Works alongside ModernFix with no extra configuration.
+| Mod(s) | Automatic Behavior |
+|---|---|
+| **Lithium**, **Harium**, **Radium**, **Canary**, **RoadRunner**, **Plutonium**, **Barium**, **Cesium** | Yields overlapping hopper and sleeping block-entity mixins; keeps Cramming, JPS Pathfinding, EntityQuery, and ColliderSkip active. |
+| **Async** | Enables thread-safe JPS pathfinding, runs batched Rust cramming once pre-tick on the main thread, and yields `LevelEntityQueryMixin` / `EntitySpatialIndexMovementMixin`. |
+| **Skein** | Enables thread-safe JPS pathfinding, runs pre-tick cramming, and guards `EntityQueryIndex` with automatic fallback on off-thread entity mutations (keeps the index active when single-threaded). |
+| **Generator Accelerator 2** | Yields `LevelChunkSectionFluidMixin` so GA2's `sectionWrite` / `sectionWrites` hooks stay enabled; `FluidCheckSkip` falls back to vanilla `LevelChunkSection#maybeHas`. |
+| **Moonrise** | Yields `LevelEntityQueryMixin` (NeoForge verified; on Fabric `1.21.1`, `Moonrise 0.1.0-beta.15` conflicts with `Fabric API 0.116.19` in `ChunkHolderMixin`, unrelated to Nephritis). |
+| **Accelerated Recoiling** | Automatically defers entity cramming to avoid duplicate work (can be overridden by re-enabling cramming manually). |
+| **Get It Together, Drops!** | Yields `ItemEntityMergeMixin` so extended merge radii continue to work. |
+| **Sable**, **Valkyrien Skies**, **Create Aeronautics** | Yields fluid check skip mixins for sub-level physics compatibility. |
+| **Ad Astra** | Falls back to vanilla entity queries whenever an Ad Astra multipart entity overlaps the query box. |
 
-Override detection in `config/nephritis-common.toml` (`lithiumCompat = "auto" | "force" | "off"`) or via `-Dnephritis.compat.lithium=auto|force|off`.
+Override Lithium-family detection in `config/nephritis-common.toml` (`lithiumCompat = "auto" | "force" | "off"`) or via `-Dnephritis.compat.lithium=auto|force|off`.
+
+**Also verified alongside Nephritis (no extra config required):** ModernFix, FerriteCore, C2ME, VMP, ForgeRust, ScalableLux, Noisium / NoisiumForked, ServerCore, AI Improvements, Clumps, Alternate Current, Krypton FNP, Let Me Despawn, Does It Tick, Mobtimizations, Saturn, Redirected, Neruina, Packet Fixer, FastFurnace, FastSuite, FastWorkbench, and spark.
+
+### Tested Modpacks
+
+| Modpack | Version | Loader / MC | Server Mods | Status |
+|---|---|---|---:|---|
+| **All the Mods 10 (ATM10)** | `8.7` | NeoForge `1.21.1` | 468 | Verified (`v1.3.0`): booted in `103.9 s`, `7.3 ms` avg tick with test mobs, `0` Nephritis errors (`Get It Together, Drops!` auto-yielded, `Ad Astra` multipart guarded). |
+| **Cobblemon Official** | `1.8.4` | Fabric & NeoForge `1.21.1` | 29 | Verified: clean boot & ticking alongside Lithium (`0` Nephritis errors). |
+| **Vanilla Perfected** | `1.0.0` | Fabric `1.21.1` | 49 | Verified: clean boot & ticking alongside C2ME + Lithium (`0` Nephritis errors). |
+| **Create+** | `6.0.0-alpha-f` | NeoForge `1.21.1` | 100 | Verified: clean boot & ticking alongside Create Aeronautics, Sable, Lithium, C2ME, and Sinytra Connector (after removing unflagged client-only `statuseffectbars`). |
+| **Better MC [BMC5]** | `v31` | NeoForge `1.21.1` | 225 | Verified: clean boot with Lithium compat (after removing unflagged client-only `distraction_free_recipes`). |
+| **Zombie Invade 100 Days** | `2.3-Fix` | Forge `1.20.1` | 105 | Verified: clean boot & ticking (after removing 4 unflagged client-only mods). |
+| **Better MC [BMC4]** | `v59` | Forge `1.20.1` | 284 | Mixins, JNI, and Radium auto-yield verified (`0` Nephritis errors); the `.mrpack` stopped in `onCommonSetup` due to an unrelated unflagged client-only `ParticleEffects` mod. |
+
+*ATM10 `8.7` was verified directly on `v1.3.0`; the other modpacks were verified in live server runs on `v1.2.0` (`v1.3.0` adds the automatic compatibility guards above).*
 
 ## Installation & Configuration
 
