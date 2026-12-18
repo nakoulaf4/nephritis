@@ -3,6 +3,7 @@ package me.nakoulaf4.nephritis.config;
 import me.nakoulaf4.nephritis.Nephritis;
 import me.nakoulaf4.nephritis.entity.ColliderSkip;
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
+import me.nakoulaf4.nephritis.entity.CubeCollisionFastPath;
 import me.nakoulaf4.nephritis.entity.DynamicAiThrottle;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
 import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
@@ -68,6 +69,7 @@ public final class NephritisConfig {
     public static final Value<Boolean> FLUID_CHECK_SKIP = new Value<>(NephritisPreset.BALANCED.fluidCheckSkip);
     public static final Value<Boolean> SUPPORTING_BLOCK_FAST_PATH = new Value<>(NephritisPreset.BALANCED.supportingBlockFastPath);
     public static final Value<Boolean> ITEM_MERGE_FAST_PATH = new Value<>(NephritisPreset.BALANCED.itemMergeFastPath);
+    public static final Value<Boolean> CUBE_COLLISION_FAST_PATH = new Value<>(NephritisPreset.BALANCED.cubeCollisionFastPath);
 
     public static final Value<Boolean> DAB_ENABLED = new Value<>(NephritisPreset.BALANCED.dabEnabled);
     public static final Value<Integer> DAB_START_DISTANCE = new Value<>(NephritisPreset.BALANCED.dabStartDistance);
@@ -150,6 +152,7 @@ public final class NephritisConfig {
             FLUID_CHECK_SKIP.set(parseBool(values.get("entities.fluidCheckSkip"), NephritisPreset.BALANCED.fluidCheckSkip));
             SUPPORTING_BLOCK_FAST_PATH.set(parseBool(values.get("entities.supportingBlockFastPath"), NephritisPreset.BALANCED.supportingBlockFastPath));
             ITEM_MERGE_FAST_PATH.set(parseBool(values.get("entities.itemMergeFastPath"), NephritisPreset.BALANCED.itemMergeFastPath));
+            CUBE_COLLISION_FAST_PATH.set(parseBool(values.get("entities.cubeCollisionFastPath"), NephritisPreset.BALANCED.cubeCollisionFastPath));
             DAB_ENABLED.set(parseBool(values.get("entities.dabEnabled"), NephritisPreset.BALANCED.dabEnabled));
             DAB_START_DISTANCE.set(clampInt(parseInt(values.get("entities.dabStartDistance"), NephritisPreset.BALANCED.dabStartDistance), 12, 64));
             DAB_MAX_TICK_FREQ.set(clampInt(parseInt(values.get("entities.dabMaxTickFreq"), NephritisPreset.BALANCED.dabMaxTickFreq), 2, 40));
@@ -225,6 +228,9 @@ public final class NephritisConfig {
         if (!respectSystemProperties || !hasProp("nephritis.entity.itemmerge")) {
             ItemMergeFastPath.setEnabled(ITEM_MERGE_FAST_PATH.get());
         }
+        if (!respectSystemProperties || !hasProp("nephritis.entity.cubecollision")) {
+            CubeCollisionFastPath.setEnabled(CUBE_COLLISION_FAST_PATH.get());
+        }
         if (!respectSystemProperties || !hasProp("nephritis.entity.dab")) {
             DynamicAiThrottle.setEnabled(DAB_ENABLED.get());
         }
@@ -261,6 +267,7 @@ public final class NephritisConfig {
         FLUID_CHECK_SKIP.set(preset.fluidCheckSkip);
         SUPPORTING_BLOCK_FAST_PATH.set(preset.supportingBlockFastPath);
         ITEM_MERGE_FAST_PATH.set(preset.itemMergeFastPath);
+        CUBE_COLLISION_FAST_PATH.set(preset.cubeCollisionFastPath);
         DAB_ENABLED.set(preset.dabEnabled);
         DAB_START_DISTANCE.set(preset.dabStartDistance);
         DAB_MAX_TICK_FREQ.set(preset.dabMaxTickFreq);
@@ -291,6 +298,7 @@ public final class NephritisConfig {
         FLUID_CHECK_SKIP.set(FluidCheckSkip.isEnabled());
         SUPPORTING_BLOCK_FAST_PATH.set(SupportingBlockFastPath.isEnabled());
         ITEM_MERGE_FAST_PATH.set(ItemMergeFastPath.isEnabled());
+        CUBE_COLLISION_FAST_PATH.set(CubeCollisionFastPath.isEnabled());
         DAB_ENABLED.set(DynamicAiThrottle.isEnabled());
         DAB_START_DISTANCE.set(DynamicAiThrottle.getStartDistance());
         DAB_MAX_TICK_FREQ.set(DynamicAiThrottle.getMaxTickFreq());
@@ -331,6 +339,7 @@ public final class NephritisConfig {
             sb.append("fluidCheckSkip = ").append(FLUID_CHECK_SKIP.get()).append('\n');
             sb.append("supportingBlockFastPath = ").append(SUPPORTING_BLOCK_FAST_PATH.get()).append('\n');
             sb.append("itemMergeFastPath = ").append(ITEM_MERGE_FAST_PATH.get()).append('\n');
+            sb.append("cubeCollisionFastPath = ").append(CUBE_COLLISION_FAST_PATH.get()).append('\n');
             sb.append("dabEnabled = ").append(DAB_ENABLED.get()).append('\n');
             sb.append("dabStartDistance = ").append(DAB_START_DISTANCE.get()).append('\n');
             sb.append("dabMaxTickFreq = ").append(DAB_MAX_TICK_FREQ.get()).append("\n\n");
@@ -385,6 +394,7 @@ public final class NephritisConfig {
             && FLUID_CHECK_SKIP.get() == p.fluidCheckSkip
             && SUPPORTING_BLOCK_FAST_PATH.get() == p.supportingBlockFastPath
             && ITEM_MERGE_FAST_PATH.get() == p.itemMergeFastPath
+            && CUBE_COLLISION_FAST_PATH.get() == p.cubeCollisionFastPath
             && DAB_ENABLED.get() == p.dabEnabled
             && DAB_START_DISTANCE.get() == p.dabStartDistance
             && DAB_MAX_TICK_FREQ.get() == p.dabMaxTickFreq
@@ -405,12 +415,12 @@ public final class NephritisConfig {
             onOff(JpsPathEngine.isAsyncPathfinding()), onOff(JpsPathEngine.isDistanceLod()),
             JpsPathEngine.getGoalFieldSlots(), JpsPathEngine.getGoalFieldMaxNodes()));
         lines.add(String.format(Locale.ROOT,
-            "  Entities: cramming=%s (native=%s), entityQuery=%s (candidates=%s), colliderSkip=%s, sensing=%s, fluidSkip=%s, supportFast=%s, itemMerge=%s",
+            "  Entities: cramming=%s (native=%s), entityQuery=%s (candidates=%s), colliderSkip=%s, sensing=%s, fluidSkip=%s, supportFast=%s, itemMerge=%s, cubeCollide=%s",
             onOff(CrammingDispatcher.isEnabled()), onOff(CrammingDispatcher.isNativePreferred()),
             onOff(EntityQueryIndex.isEnabled()), onOff(EntityQueryIndex.isCandidatesEnabled()),
             onOff(ColliderSkip.isEnabled()), onOff(SensingCache.isEnabled()),
             onOff(FluidCheckSkip.isEnabled()), onOff(SupportingBlockFastPath.isEnabled()),
-            onOff(ItemMergeFastPath.isEnabled())));
+            onOff(ItemMergeFastPath.isEnabled()), onOff(CubeCollisionFastPath.isEnabled())));
         lines.add(String.format(Locale.ROOT,
             "  AI & Compat: dab=%s (startDist=%d, maxFreq=%d), logMonitors=%s, lithiumCompat=%s",
             onOff(DynamicAiThrottle.isEnabled()), DynamicAiThrottle.getStartDistance(), DynamicAiThrottle.getMaxTickFreq(),

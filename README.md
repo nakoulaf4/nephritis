@@ -17,14 +17,14 @@ Every release ships a single universal JAR per Minecraft version that works on b
 
 | Minecraft | Range | Forge / NeoForge | Fabric | Universal JAR |
 |---|---|---|---|---|
-| 1.20.1 | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.20.1-universal.jar` |
-| 1.21.1 | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.1-universal.jar` |
-| 1.21.4 | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.4-universal.jar` |
-| 1.21.5 | `1.21.5` | NeoForge `21.5+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.5-universal.jar` |
-| 1.21.8 | `1.21.8` | NeoForge `21.8+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.8-universal.jar` |
-| 1.21.10 | `1.21.10` | NeoForge `21.10+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.10-universal.jar` |
-| 1.21.11 | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc1.21.11-universal.jar` |
-| 26.1.2 | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-1.3.0+mc26.1.2-universal.jar` |
+| 1.20.1 | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-1.4.0+mc1.20.1-universal.jar` |
+| 1.21.1 | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-1.4.0+mc1.21.1-universal.jar` |
+| 1.21.4 | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-1.4.0+mc1.21.4-universal.jar` |
+| 1.21.5 | `1.21.5` | NeoForge `21.5+` | Fabric Loader `0.16+` | `nephritis-1.4.0+mc1.21.5-universal.jar` |
+| 1.21.8 | `1.21.8` | NeoForge `21.8+` | Fabric Loader `0.16+` | `nephritis-1.4.0+mc1.21.8-universal.jar` |
+| 1.21.10 | `1.21.10` | NeoForge `21.10+` | Fabric Loader `0.16+` | `nephritis-1.4.0+mc1.21.10-universal.jar` |
+| 1.21.11 | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-1.4.0+mc1.21.11-universal.jar` |
+| 26.1.2 | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-1.4.0+mc26.1.2-universal.jar` |
 
 ## What It Optimizes
 
@@ -33,6 +33,7 @@ Every release ships a single universal JAR per Minecraft version that works on b
 - **Line-of-Sight Fast DDA & Sensing Cache:** Accelerates `LivingEntity#hasLineOfSight` with an exact zero-allocation DDA raycaster (chunk/section caching, direct `AIR` skip, zero `getFluidState` calls for `Fluid.NONE`) backed by a per-mob `Sensing` cache invalidated on movement or intervening block changes.
 - **Per-Section Fluid Check Fast-Skip (`1.20.1`–`1.21.11`):** Tracks a lazy fluid block count per `LevelChunkSection` so `Entity#updateFluidHeightAndDoFluidPushing` skips block-by-block scans whenever overlapping sections contain zero fluid blocks (automatically disabled on `26.1+`, where Mojang added `LevelChunkSection#hasFluid()` natively).
 - **Supporting-Block Fast-Path:** Handles interior full-cube `CollisionGetter#findSupportingBlock` queries in O(1) directly from the chunk section without a full `VoxelShape` sweep, falling back to vanilla on edges, slabs, stairs, and partial blocks.
+- **Cube-Collision Fast-Path:** Accelerates `Entity#collide` for mobs moving over simple full-cube blocks (`Block`, grass/podzol/mycelium, sand, gravel, ice, magma, `RotatedPillarBlock`, `DropExperienceBlock`) using a `ThreadLocal` primitive `int[]` solver with zero `AABB`/`VoxelShape` allocations, a single-section fast-path, local overhang fringe checks, and deferred `getEntityCollisions` over the clipped sweep (no `@Redirect`, thread-safe with `Async`/`Skein`, keeps O(1) `SupportingBlockFastPath` intact; falls back on step-up, non-cube blocks, and near world borders).
 - **Spatial Entity Index, Empty Typed-Query Fast-Skip & ColliderSkip:** Maintains a structure-of-arrays `AabbGrid` (Rust SIMD accelerated) to short-circuit empty `ServerLevel#getEntityCollisions` calls without `@Redirect` and O(1)-skip empty typed `Level#getEntities` / `getEntitiesOfClass` scans (`NearestAttackableTargetGoal`, hopper pickups, XP orb checks) even when full candidate replacement is off.
 - **Item Merge Fast-Skip:** Short-circuits `ItemEntity#mergeWithNeighbours` with zero allocations whenever `AabbGrid` proves no other `ItemEntity` is within 0.5 blocks.
 - **Dynamic AI Activation (DAB, opt-in):** Throttles `Mob#serverAiStep()` (`GoalSelector` & `Brain`) for mobs far from players on a quadratic distance curve (`Max Perf` preset or `/nephritis dab on`), preserving `noActionTime` despawn rules and never throttling bosses, leashed/riding mobs, or mobs in combat (`hurtTime > 0`).
@@ -64,6 +65,13 @@ On Minecraft `1.21.1` NeoForge (dedicated server, i5-13400F P-core pinned, Java 
 | Nephritis `1.3.0` + Skein `1.2.0` | **21.37 ms** | **12.86 ms** |
 | Nephritis `1.3.0` + Async `0.2.0-alpha` + Lithium `0.15.4` | **11.24 ms** | **5.33 ms** |
 
+Same-JVM interleaved isolation on the same `2,000-husk` world (`1.21.1` NeoForge `21.1.268`, `Balanced`, 900–1,000 ticks per mode) for `CubeCollisionFastPath`:
+
+| Setup | `CubeCollision` OFF (`v1.3.0`) | `CubeCollision` ON (`v1.4.0`) | Delta |
+|---|---:|---:|---:|
+| Nephritis solo | 27.33 ms | **23.50 ms** | **-3.83 ms (-14.0%)** |
+| Nephritis + Lithium `0.15.4` | 21.40 ms | **19.27 ms** | **-2.13 ms (-9.9%)** |
+
 ## Compatibility
 
 Nephritis automatically detects overlapping optimization, physics, and entity-threading mods at mixin load time and yields only the conflicting hooks while keeping its remaining engines active (visible in `/nephritis status`):
@@ -77,7 +85,8 @@ Nephritis automatically detects overlapping optimization, physics, and entity-th
 | **Moonrise** | Yields `LevelEntityQueryMixin` (NeoForge verified; on Fabric `1.21.1`, `Moonrise 0.1.0-beta.15` conflicts with `Fabric API 0.116.19` in `ChunkHolderMixin`, unrelated to Nephritis). |
 | **Accelerated Recoiling** | Automatically defers entity cramming to avoid duplicate work (can be overridden by re-enabling cramming manually). |
 | **Get It Together, Drops!** | Yields `ItemEntityMergeMixin` so extended merge radii continue to work. |
-| **Sable**, **Valkyrien Skies**, **Create Aeronautics** | Yields fluid check skip mixins for sub-level physics compatibility. |
+| **Sable**, **Valkyrien Skies**, **Create Aeronautics** | Yields fluid check skip and cube collision mixins for sub-level physics compatibility. |
+| **SectionFlow** | Yields `EntityCubeCollisionMixin` to avoid duplicating the full-cube collision solver. |
 | **Ad Astra** | Falls back to vanilla entity queries whenever an Ad Astra multipart entity overlaps the query box. |
 
 Override Lithium-family detection in `config/nephritis-common.toml` (`lithiumCompat = "auto" | "force" | "off"`) or via `-Dnephritis.compat.lithium=auto|force|off`.
@@ -117,6 +126,7 @@ See [docs/BUILDING.md](docs/BUILDING.md) for JDK, Rust, and Gradle build command
 
 - **wiyuka** — author of [Accelerated Recoiling](https://www.curseforge.com/minecraft/mc-mods/accelerated-recoiling)
 - **VoiceLessQ** — author of [Ferrite](https://www.curseforge.com/minecraft/mc-mods/ferrite)
+- **Sentron** (**Veexxd**) — author of **SectionFlow** (inspiration for the primitive full-cube `Entity#collide` fast-path)
 
 ## License
 

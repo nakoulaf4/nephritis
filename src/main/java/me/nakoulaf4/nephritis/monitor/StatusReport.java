@@ -4,6 +4,7 @@ import me.nakoulaf4.nephritis.Nephritis;
 import me.nakoulaf4.nephritis.config.NephritisConfig;
 import me.nakoulaf4.nephritis.entity.ColliderSkip;
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
+import me.nakoulaf4.nephritis.entity.CubeCollisionFastPath;
 import me.nakoulaf4.nephritis.entity.DynamicAiThrottle;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
 import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
@@ -45,6 +46,7 @@ public final class StatusReport {
         lines.add("SensingCache: " + SensingCache.status());
         lines.add("FluidCheckSkip: " + FluidCheckSkip.status());
         lines.add("SupportingBlockFastPath: " + SupportingBlockFastPath.status());
+        lines.add("CubeCollisionFastPath: " + CubeCollisionFastPath.status());
         lines.add("ItemMergeFastPath: " + ItemMergeFastPath.status());
         lines.add("DynamicAiThrottle (DAB): " + DynamicAiThrottle.status());
         lines.add("Monitor: " + MonitorManager.status());

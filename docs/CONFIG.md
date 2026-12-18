@@ -28,6 +28,7 @@ Presets can be picked from the in-game config screen (`Mods -> Nephritis -> Conf
 | `entities.fluidCheckSkip` | `true` | `true` | `true` | `false` |
 | `entities.supportingBlockFastPath` | `true` | `true` | `true` | `false` |
 | `entities.itemMergeFastPath` | `true` | `true` | `true` | `false` |
+| `entities.cubeCollisionFastPath` | `true` | `true` | `true` | `false` |
 | `entities.dabEnabled` | `false` | `true` | `false` | `false` |
 | `entities.dabStartDistance` | `24` | `24` | `24` | `24` |
 | `entities.dabMaxTickFreq` | `20` | `20` | `20` | `20` |
@@ -62,6 +63,7 @@ sensingCache = true
 fluidCheckSkip = true
 supportingBlockFastPath = true
 itemMergeFastPath = true
+cubeCollisionFastPath = true
 dabEnabled = false
 dabStartDistance = 24
 dabMaxTickFreq = 20

@@ -108,6 +108,10 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "moonrise"
     );
 
+    private static final Set<String> SECTIONFLOW_MOD_IDS = Set.of(
+        "sectionflow"
+    );
+
     private static volatile boolean initialized;
     private static volatile boolean lithiumCompatActive;
     private static volatile String detectedPort = "none";
@@ -118,6 +122,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     private static volatile String detectedAsyncEntity;
     private static volatile String detectedEagerYieldEntityQuery;
     private static volatile String detectedMoonrise;
+    private static volatile String detectedSectionFlow;
     private static final Set<String> SKIPPED_MIXINS = Collections.synchronizedSet(new LinkedHashSet<>());
 
     @Override
@@ -132,7 +137,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             );
         }
         if (detectedSublevelPhysics != null) {
-            LOGGER.info("Nephritis detected sub-level physics mod ({}): yielding fluid skip mixins.", detectedSublevelPhysics);
+            LOGGER.info("Nephritis detected sub-level physics mod ({}): yielding fluid and cube collision mixins.", detectedSublevelPhysics);
         }
         if (detectedGa2 != null) {
             LOGGER.info("Nephritis detected Generator Accelerator 2 ({}): yielding LevelChunkSectionFluidMixin (FluidCheckSkip will use maybeHas).", detectedGa2);
@@ -142,6 +147,9 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         }
         if (detectedMoonrise != null) {
             LOGGER.info("Nephritis detected Moonrise ({}): yielding LevelEntityQueryMixin.", detectedMoonrise);
+        }
+        if (detectedSectionFlow != null) {
+            LOGGER.info("Nephritis detected SectionFlow ({}): yielding cube collision mixin.", detectedSectionFlow);
         }
         if (detectedAsyncEntity != null) {
             if (detectedEagerYieldEntityQuery != null) {
@@ -172,9 +180,15 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         *///? }
         ensureDetected();
         if (detectedSublevelPhysics != null
-            && ("EntityFluidSkipMixin".equals(simpleName) || "LevelChunkSectionFluidMixin".equals(simpleName))) {
+            && ("EntityFluidSkipMixin".equals(simpleName) || "LevelChunkSectionFluidMixin".equals(simpleName)
+                || "EntityCubeCollisionMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.info("Sub-level physics compat ({}): yielding mixin {}", detectedSublevelPhysics, simpleName);
+            return false;
+        }
+        if (detectedSectionFlow != null && "EntityCubeCollisionMixin".equals(simpleName)) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.info("SectionFlow compat ({}): yielding mixin {}", detectedSectionFlow, simpleName);
             return false;
         }
         if (detectedGa2 != null && "LevelChunkSectionFluidMixin".equals(simpleName)) {
@@ -290,6 +304,11 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         return detectedMoonrise != null;
     }
 
+    public static String detectedMovementConflictMod() {
+        ensureDetected();
+        return detectedSublevelPhysics != null ? detectedSublevelPhysics : detectedSectionFlow;
+    }
+
     public static String compatSummary() {
         ensureDetected();
         List<String> notes = new ArrayList<>();
@@ -300,6 +319,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         if (detectedItemMerge != null) notes.add("item-merge=" + detectedItemMerge);
         if (detectedSublevelPhysics != null) notes.add("sublevel-physics=" + detectedSublevelPhysics);
         if (detectedMoonrise != null) notes.add("moonrise=" + detectedMoonrise);
+        if (detectedSectionFlow != null) notes.add("sectionflow=" + detectedSectionFlow);
         if (notes.isEmpty()) return "none";
         return String.join(", ", notes);
     }
@@ -396,6 +416,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                 ? detectedEagerYieldEntityQuery
                 : detectAnyMod(ASYNC_ENTITY_MOD_IDS);
             detectedMoonrise = detectAnyMod(MOONRISE_MOD_IDS);
+            detectedSectionFlow = detectAnyMod(SECTIONFLOW_MOD_IDS);
             initialized = true;
         }
     }

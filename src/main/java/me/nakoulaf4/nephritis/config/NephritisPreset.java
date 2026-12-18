@@ -10,7 +10,7 @@ public enum NephritisPreset {
         true, 1.5, true, true, 600,
         true, true, true, false, 16, 2500,
         true, true, true, false, true,
-        true, true, true, true,
+        true, true, true, true, true,
         false, 24, 20,
         false, "auto"
     ),
@@ -21,7 +21,7 @@ public enum NephritisPreset {
         true, 1.5, true, true, 1200,
         true, true, true, true, 24, 3500,
         true, true, true, true, true,
-        true, true, true, true,
+        true, true, true, true, true,
         true, 24, 20,
         false, "auto"
     ),
@@ -32,7 +32,7 @@ public enum NephritisPreset {
         true, 1.0, true, true, 400,
         true, false, false, false, 8, 1500,
         true, true, true, false, true,
-        false, true, true, true,
+        false, true, true, true, true,
         false, 24, 20,
         false, "auto"
     ),
@@ -43,7 +43,7 @@ public enum NephritisPreset {
         true, 1.25, false, true, 300,
         false, false, false, false, 4, 1500,
         true, true, false, false, false,
-        false, false, false, false,
+        false, false, false, false, false,
         false, 24, 20,
         false, "auto"
     ),
@@ -54,7 +54,7 @@ public enum NephritisPreset {
         true, 1.5, true, true, 600,
         true, true, true, false, 16, 2500,
         true, true, true, false, true,
-        true, true, true, true,
+        true, true, true, true, true,
         false, 24, 20,
         false, "auto"
     );
@@ -85,6 +85,7 @@ public enum NephritisPreset {
     public final boolean fluidCheckSkip;
     public final boolean supportingBlockFastPath;
     public final boolean itemMergeFastPath;
+    public final boolean cubeCollisionFastPath;
 
     public final boolean dabEnabled;
     public final int dabStartDistance;
@@ -102,7 +103,7 @@ public enum NephritisPreset {
         boolean crammingEnabled, boolean crammingNative, boolean entityQueryCache,
         boolean entityQueryCandidates, boolean colliderSkip,
         boolean sensingCache, boolean fluidCheckSkip, boolean supportingBlockFastPath,
-        boolean itemMergeFastPath,
+        boolean itemMergeFastPath, boolean cubeCollisionFastPath,
         boolean dabEnabled, int dabStartDistance, int dabMaxTickFreq,
         boolean logMonitors, String lithiumCompat
     ) {
@@ -129,6 +130,7 @@ public enum NephritisPreset {
         this.fluidCheckSkip = fluidCheckSkip;
         this.supportingBlockFastPath = supportingBlockFastPath;
         this.itemMergeFastPath = itemMergeFastPath;
+        this.cubeCollisionFastPath = cubeCollisionFastPath;
         this.dabEnabled = dabEnabled;
         this.dabStartDistance = dabStartDistance;
         this.dabMaxTickFreq = dabMaxTickFreq;
