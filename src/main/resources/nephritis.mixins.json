@@ -6,6 +6,15 @@
   ${refmap_line}
   "minVersion": "0.8",
   "mixins": [
+    "network.IntegerMixin",
+    "network.LongMixin",
+    "network.CompressionMixin",
+    "network.TrackingMixin",
+    "network.CryptMixin",
+    "network.CipherMixin",
+    "network.ConnectionMixin",
+    "network.ServerTickMixin",
+    "network.ListenerAccess",
     "LivingEntityMixin",
     "MobAiThrottleMixin",
     "ItemEntityMergeMixin",

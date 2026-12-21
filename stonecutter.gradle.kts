@@ -48,6 +48,47 @@ tasks.register("buildRustNative") {
 }
 
 val modVersion = property("mod_version") as String
+val networkResources = layout.buildDirectory.dir("networkResources")
+val buildNetworkNative = tasks.register("buildNetworkNative") {
+    group = "build"
+    description = "Build the standalone Panama network codecs for the current host."
+    val crate = file("rust/nephritis_net")
+    inputs.files(fileTree(crate) { exclude("target/**") })
+    outputs.dir(networkResources)
+    doLast {
+        val os = org.gradle.internal.os.OperatingSystem.current()
+        val platform = when {
+            os.isWindows -> "windows"
+            os.isLinux -> "linux"
+            os.isMacOsX -> "macos"
+            else -> throw GradleException("Unsupported network native host: $os")
+        } + when (System.getProperty("os.arch").lowercase()) {
+            "aarch64", "arm64" -> "-aarch64"
+            "amd64", "x86_64" -> ""
+            else -> throw GradleException("Unsupported network native architecture")
+        }
+        val name = System.mapLibraryName("nephritis_net")
+        val proc = ProcessBuilder("cargo", "build", "--locked", "--release", "--target-dir", "target")
+            .directory(crate).inheritIO().start()
+        if (proc.waitFor() != 0) throw GradleException("Network native build failed")
+        val output = networkResources.get().dir("assets/nephritis/natives/$platform").asFile
+        output.mkdirs()
+        crate.resolve("target/release/$name").copyTo(output.resolve(name), overwrite = true)
+    }
+}
+
+subprojects {
+    tasks.withType<ProcessResources>().matching { it.name == "processResources" }.configureEach {
+        if (providers.gradleProperty("withNetworkNative").isPresent) {
+            dependsOn(buildNetworkNative)
+            from(networkResources)
+        }
+        from(rootProject.file("LICENSES.md"))
+        from(rootProject.file("LICENSE"))
+        from(rootProject.file("licenses/network")) { into("licenses/network") }
+    }
+}
+
 val mcBranches = listOf(
     Triple("1.20.1", "forge", ">=1.20 <=1.20.1"),
     Triple("1.21.1", "neoforge", ">=1.21 <=1.21.1"),

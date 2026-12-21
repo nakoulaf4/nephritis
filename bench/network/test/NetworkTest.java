@@ -1,0 +1,478 @@
+package me.nakoulaf4.nephritis.network;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufUtil;
+import io.netty.buffer.Unpooled;
+import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
+import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.codec.DecoderException;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Random;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.Deflater;
+import java.util.zip.Inflater;
+
+/** Run via :26.1.2-fabric:networkTest, with -PwithNetworkNative for Panama tests. */
+public final class NetworkTest {
+    private static final Random RANDOM = new Random(91027);
+
+    private static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    public static void main(String[] args) throws Exception {
+        boolean nativeCode = NetworkNative.available();
+        check(args.length == 0 || nativeCode, "Expected a working Panama library");
+        options();
+        integers();
+        zlib(false);
+        flush();
+        windows();
+        retirement();
+        reentrantWrites();
+        if (nativeCode) {
+            zlib(true);
+            ciphers();
+            cacheKeys();
+            for (int codec : new int[]{NetworkOptions.ZSTD, NetworkOptions.LZ4}) {
+                batches(codec);
+                transportFailure(codec);
+            }
+        }
+        System.out.println("Network tests passed. Native codecs exercised = " + nativeCode);
+    }
+
+    private static void options() throws Exception {
+        var root = Files.createTempDirectory("nephritis-options-");
+        var file = root.resolve("nephritis-network.properties");
+        try {
+            var defaults = NetworkOptions.read(root, null, false);
+            check(Files.isRegularFile(file) && defaults.codec() == 0, "first use must speak vanilla");
+            check(!NetworkOptions.read(root, null, true).tracking(), "competing tracker");
+            Files.writeString(file, "codec=zstd\nencryption=true\nchunkCache=true\ntickFlush=true\n");
+            var disabled = NetworkOptions.read(root, "krypton", false);
+            check(!disabled.serialization() && !disabled.flush() && !disabled.tickFlush() && !disabled.tracking()
+                && !disabled.compression() && !disabled.nativeZlib() && !disabled.encryption()
+                && !disabled.batching() && disabled.codec() == 0 && !disabled.entityColumns()
+                && !disabled.chunkCache(), "overlapping mod");
+            var enabled = NetworkOptions.read(root, null, false);
+            check((Runtime.version().feature() >= 22) == (enabled.codec() == NetworkOptions.ZSTD
+                && enabled.encryption() && enabled.chunkCache()), "stable Panama gate");
+            Files.writeString(file, "compression=false\ncodec=zstd\nchunkCache=true\nflush=false\ntickFlush=true\n");
+            var partial = NetworkOptions.read(root, null, false);
+            check(partial.codec() == 0 && !partial.chunkCache() && !partial.nativeZlib()
+                && !partial.tickFlush(), "dependent settings");
+            Files.writeString(file, "enabled=false\n");
+            check(disabled.equals(NetworkOptions.read(root, null, false)), "kill switch");
+            String override = System.setProperty("nephritis.network.enabled", "true");
+            try {
+                Files.writeString(file, "codec=zstd\nmalformed=\\u123Z\n");
+                check(disabled.equals(NetworkOptions.read(root, null, false)), "unreadable configuration");
+            } finally {
+                if (override == null) System.clearProperty("nephritis.network.enabled");
+                else System.setProperty("nephritis.network.enabled", override);
+            }
+        } finally {
+            Files.deleteIfExists(file);
+            Files.delete(root);
+        }
+    }
+
+    private static void cacheKeys() throws Exception {
+        byte[] data = new byte[32768];
+        ByteBuf in = Unpooled.directBuffer(data.length);
+        ByteBuf out = Unpooled.directBuffer();
+        Deflater deflater = new Deflater();
+        Inflater inflater = new Inflater();
+        try {
+            for (int value : new int[]{0, 0, 2, 1, 0, 1}) {
+                data[data.length - 1] = (byte) value;
+                check(ZlibEncoder.encode(in.clear().writeBytes(data), out.clear(), deflater, 256, true, true),
+                    "cached zlib");
+                out.skipBytes(WireIntegers.size(data.length));
+                inflater.setInput(out.nioBuffer());
+                byte[] decoded = new byte[data.length];
+                check(inflater.inflate(decoded) == data.length && inflater.finished()
+                    && Arrays.equals(data, decoded), "stale chunk data");
+                inflater.reset();
+            }
+        } finally {
+            inflater.end();
+            deflater.end();
+            in.release();
+            out.release();
+        }
+    }
+
+    private static void integers() {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            for (int i = 0; i < 50000; i++) {
+                long v = i < 192 ? (1L << (i / 3)) + (i % 3 - 1) : RANDOM.nextLong();
+                WireIntegers.write(buf.clear(), v);
+                check(WireIntegers.size(v) == buf.readableBytes(), "VarLong size");
+                verifyBytes(buf, v);
+                WireIntegers.write(buf.clear(), (int) v);
+                check(WireIntegers.size((int) v) == buf.readableBytes(), "VarInt size");
+                verifyBytes(buf, v & 0xffffffffL);
+            }
+        } finally {
+            buf.release();
+        }
+    }
+
+    private static void verifyBytes(ByteBuf buf, long remaining) {
+        do {
+            int b = (int) remaining & 127;
+            remaining >>>= 7;
+            check(buf.readUnsignedByte() == (remaining == 0 ? b : b | 128), "wire representation");
+        } while (remaining != 0);
+        check(!buf.isReadable(), "trailing bytes");
+    }
+
+    private static void zlib(boolean nativeCode) throws Exception {
+        Deflater d = new Deflater();
+        Inflater i = new Inflater();
+        try {
+            for (int size : new int[]{0, 1, 255, 256, 257, 8191, 8192, 65536, 524288, 8 * 1024 * 1024}) {
+                byte[] data = new byte[size];
+                RANDOM.nextBytes(data);
+                ByteBuf in = Unpooled.directBuffer(size + 2).writeShort(42).writeBytes(data).skipBytes(2);
+                ByteBuf out = Unpooled.directBuffer(16).writeByte(22);
+                try {
+                    boolean handled = ZlibEncoder.encode(in, out, d, 256, nativeCode, nativeCode);
+                    check(handled == (size >= 256), "threshold");
+                    check(out.readByte() == 22, "prefix");
+                    if (!handled) {
+                        check(in.readerIndex() == 2 && !out.isReadable(), "fallback consumed bytes");
+                        continue;
+                    }
+                    check(!in.isReadable(), "did not consume input");
+                    out.skipBytes(WireIntegers.size(size));
+                    byte[] decoded = new byte[size];
+                    i.setInput(out.nioBuffer());
+                    check(i.inflate(decoded) == size && i.finished(), "invalid zlib stream");
+                    check(Arrays.equals(data, decoded), "zlib payload");
+                    i.reset();
+                } finally {
+                    in.release();
+                    out.release();
+                }
+            }
+        } finally {
+            d.end();
+            i.end();
+        }
+    }
+
+    private static void ciphers() throws Exception {
+        byte[] key = new byte[16], iv = new byte[16];
+        RANDOM.nextBytes(key);
+        RANDOM.nextBytes(iv);
+        var secret = new SecretKeySpec(key, "AES");
+        for (int mode : new int[]{Cipher.ENCRYPT_MODE, Cipher.DECRYPT_MODE}) {
+            Cipher baseline = Cipher.getInstance("AES/CFB8/NoPadding");
+            Cipher test = Cipher.getInstance("AES/CFB8/NoPadding");
+            baseline.init(mode, secret, new IvParameterSpec(iv));
+            test.init(mode, secret, new IvParameterSpec(iv));
+            CipherStream.remember(test, secret);
+            CipherStream stream = CipherStream.take(test);
+            check(stream != null && CipherStream.take(test) == null, "cipher ownership");
+            for (int n : new int[]{1, 9, 8192, 3, 1, 16, 16384, 65535, 14, 9900, 5, 8194, 8192, 33}) {
+                byte[] input = new byte[n];
+                RANDOM.nextBytes(input);
+                ByteBuf src = Unpooled.directBuffer().writeByte(1).writeBytes(input).skipBytes(1);
+                ByteBuf dst = Unpooled.directBuffer().writeByte(2);
+                if (n == 8194 || n == 33) {
+                    src.release();
+                    src = Unpooled.wrappedBuffer(Arrays.copyOfRange(input, 0, 6), Arrays.copyOfRange(input, 6, n));
+                    dst = Unpooled.compositeBuffer().addComponents(true,
+                        dst.writeZero(4), Unpooled.buffer(n).writeZero(n)).writerIndex(1);
+                }
+                try {
+                    stream.update(mode == Cipher.ENCRYPT_MODE, src, dst);
+                    check(!src.isReadable() && dst.readByte() == 2, "cipher indices");
+                    check(Arrays.equals(ByteBufUtil.getBytes(dst), baseline.update(input)), "CFB8 continuity");
+                } finally {
+                    src.release();
+                    dst.release();
+                }
+            }
+        }
+    }
+
+    private static void windows() {
+        class Count extends ChannelOutboundHandlerAdapter {
+            int flushes;
+            @Override public void write(ChannelHandlerContext ctx, Object value, ChannelPromise p) {
+                p.setSuccess();
+            }
+            @Override public void flush(ChannelHandlerContext ctx) { flushes++; }
+        }
+        Count count = new Count();
+        FlushGate gate = new FlushGate(msg -> msg instanceof Integer ? FlushGate.ENTITY : FlushGate.OTHER, true);
+        EmbeddedChannel ch = new EmbeddedChannel(count, gate);
+        try {
+            ch.freezeTime();
+            TickWindow window = new TickWindow(ch.eventLoop(), gate);
+            TickWindow.begin();
+            for (int i = 0; i < 64; i++) {
+                window.beforeSend();
+                ch.runPendingTasks();
+                ch.pipeline().writeAndFlush(i);
+                ch.runPendingTasks();
+            }
+            check(count.flushes == 0, "early tick flush");
+            TickWindow.end();
+            ch.runPendingTasks();
+            check(count.flushes == 1, "missing tick flush");
+            TickWindow.begin();
+            window.beforeSend();
+            ch.runPendingTasks();
+            ch.pipeline().writeAndFlush(65);
+            ch.advanceTimeBy(3, TimeUnit.MILLISECONDS);
+            ch.runScheduledPendingTasks();
+            check(count.flushes == 2, "stalled tick did not drain");
+            TickWindow.end();
+            ch.runPendingTasks();
+            for (int i = 0; i < 128; i++) ch.pipeline().writeAndFlush(i);
+            check(count.flushes == 3, "unbounded flush consolidation");
+            ch.pipeline().writeAndFlush(66);
+            ch.unsafe().outboundBuffer().setUserDefinedWritability(1, false);
+            ch.runPendingTasks();
+            check(count.flushes == 4, "missed writability change");
+            ch.unsafe().outboundBuffer().setUserDefinedWritability(1, true);
+            ch.pipeline().writeAndFlush(67);
+            ch.pipeline().remove(gate);
+            check(count.flushes == 5, "pending flush lost on removal");
+        } finally {
+            TickWindow.end();
+            ch.finishAndReleaseAll();
+        }
+    }
+
+    private static void retirement() {
+        EmbeddedChannel ch = new EmbeddedChannel();
+        FlushGate gate = new FlushGate(m -> FlushGate.CHUNK, false);
+        var p = ch.pipeline();
+        p.addLast("compress", new ChannelOutboundHandlerAdapter());
+        p.addLast("batch", new BatchEncoder(p.context("compress"), gate, NetworkOptions.ZSTD, true, BatchEncoder.Columns.DISABLED, false));
+        p.addLast("gate", gate);
+        try {
+            ByteBuf cancelled = Unpooled.buffer().writeByte(9);
+            ChannelPromise rejected = ch.newPromise();
+            rejected.cancel(false);
+            p.write(cancelled, rejected);
+            check(cancelled.refCnt() == 0, "cancelled buffer leak");
+            ByteBuf first = Unpooled.buffer().writeByte(1);
+            ChannelFuture future = p.write(first);
+            check(!future.cancel(false), "queued promise should be uncancellable");
+            p.remove("batch");
+            p.flush();
+            check(ch.readOutbound() == first && future.isSuccess(), "removed handler lost pending bytes");
+            first.release();
+            p.addAfter("compress", "batch", new BatchEncoder(p.context("compress"), gate, NetworkOptions.ZSTD, true, BatchEncoder.Columns.DISABLED, false));
+            p.addAfter("compress", "late", new ChannelOutboundHandlerAdapter());
+            ByteBuf a = Unpooled.buffer().writeZero(4096);
+            ByteBuf b = Unpooled.buffer().writeZero(4096);
+            p.write(a);
+            p.writeAndFlush(b);
+            check(ch.readOutbound() == a && ch.readOutbound() == b, "late handler bypassed");
+            a.release();
+            b.release();
+        } finally {
+            ch.finishAndReleaseAll();
+        }
+    }
+
+    private static void reentrantWrites() {
+        EmbeddedChannel ch = new EmbeddedChannel();
+        FlushGate gate = new FlushGate(m -> ((ByteBuf) m).getByte(0) == 6
+            ? FlushGate.OTHER : FlushGate.CHUNK, false);
+        var p = ch.pipeline();
+        StringBuilder seen = new StringBuilder();
+        p.addLast("compress", new ChannelOutboundHandlerAdapter() {
+            @Override public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+                ByteBuf b = (ByteBuf) msg;
+                seen.append(b.readUnsignedByte());
+                b.release();
+                promise.setSuccess();
+            }
+        });
+        p.addLast("batch", new BatchEncoder(p.context("compress"), gate, NetworkOptions.ZSTD, true,
+            BatchEncoder.Columns.DISABLED, false));
+        p.addLast("gate", gate);
+        try {
+            ChannelFuture first = p.write(Unpooled.buffer().writeByte(1));
+            first.addListener(f -> p.writeAndFlush(Unpooled.buffer().writeByte(3)));
+            ChannelFuture second = p.writeAndFlush(Unpooled.buffer().writeByte(2));
+            ch.runPendingTasks();
+            check(first.isSuccess() && second.isSuccess(), "reentrant fallback promises");
+            check("123".contentEquals(seen), "reentrant fallback reordered bytes " + seen);
+            p.write(Unpooled.buffer().writeByte(4)).addListener(
+                f -> p.writeAndFlush(Unpooled.buffer().writeByte(7)));
+            p.write(Unpooled.buffer().writeByte(5));
+            p.writeAndFlush(Unpooled.buffer().writeByte(6));
+            check("1234567".contentEquals(seen), "nested write overtook a barrier " + seen);
+            p.write(Unpooled.buffer().writeByte(8)).addListener(
+                f -> p.write(Unpooled.buffer().writeByte(10)));
+            p.writeAndFlush(Unpooled.buffer().writeByte(9));
+            check("123456789".contentEquals(seen), "nested write implicitly flushed");
+            p.flush();
+            check("12345678910".contentEquals(seen), "nested write lost");
+        } finally {
+            ch.finishAndReleaseAll();
+        }
+    }
+
+    private static void flush() {
+        class Counter extends ChannelOutboundHandlerAdapter {
+            int count;
+            final java.util.List<Object> sent = new java.util.ArrayList<>();
+            final java.util.List<Object> buffer = new java.util.ArrayList<>();
+            // EmbeddedChannel's transport drains pending tasks during each write.
+            // Terminate writes here to model a single socket event-loop turn.
+            @Override public void write(ChannelHandlerContext ctx, Object value, ChannelPromise p) {
+                buffer.add(value);
+                p.setSuccess();
+            }
+            @Override public void flush(ChannelHandlerContext ctx) {
+                count++;
+                sent.addAll(buffer);
+                buffer.clear();
+            }
+        }
+        Counter counter = new Counter();
+        FlushGate gate = new FlushGate(msg -> msg instanceof Integer ? FlushGate.ENTITY : FlushGate.OTHER, true);
+        EmbeddedChannel ch = new EmbeddedChannel(counter, gate);
+        try {
+            for (int i = 0; i < 64; i++) ch.pipeline().writeAndFlush(i);
+            ch.runPendingTasks();
+            check(counter.count == 1, "burst flush count " + counter.count);
+            for (int i = 0; i < 64; i++) check(Integer.valueOf(i).equals(counter.sent.get(i)), "burst order");
+            ch.pipeline().writeAndFlush(90);
+            ch.pipeline().writeAndFlush("barrier");
+            check(Integer.valueOf(90).equals(counter.sent.get(64)), "before barrier");
+            check("barrier".equals(counter.sent.get(65)), "barrier held");
+            ch.runPendingTasks();
+            check(counter.count == 3, "stale flush");
+            ch.pipeline().write(91);
+            ch.runPendingTasks();
+            check(counter.sent.size() == 66, "implicit flush");
+            ch.pipeline().flush();
+            ch.runPendingTasks();
+            check(Integer.valueOf(91).equals(counter.sent.get(66)), "explicit flush");
+        } finally {
+            ch.finishAndReleaseAll();
+        }
+    }
+
+    private static void transportFailure(int codec) {
+        var server = new EmbeddedChannel();
+        var p = server.pipeline();
+        var gate = new FlushGate(m -> FlushGate.ENTITY, false);
+        var cause = new java.nio.channels.ClosedChannelException();
+        int[] frames = {0};
+        p.addLast("transport", new ChannelOutboundHandlerAdapter() {
+            @Override public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+                ByteBuf buf = (ByteBuf) msg;
+                try {
+                    if (buf.getInt(4) == BatchEncoder.MAGIC && buf.getUnsignedByte(9) == BatchEncoder.MAX_PACKETS)
+                        frames[0]++;
+                } finally {
+                    buf.release();
+                    promise.tryFailure(cause);
+                }
+            }
+        });
+        p.addLast("compress", new ChannelOutboundHandlerAdapter());
+        p.addLast("batch", new BatchEncoder(p.context("compress"), gate, codec, true,
+            BatchEncoder.Columns.CLASSIFIED, false));
+        p.addLast("gate", gate);
+        try {
+            var packets = new ByteBuf[BatchEncoder.MAX_PACKETS];
+            var writes = new ChannelFuture[packets.length];
+            for (int i = 0; i < writes.length; i++) {
+                packets[i] = Unpooled.buffer().writeByte(7).writeByte(i).writeZero(8);
+                writes[i] = p.write(packets[i]);
+            }
+            check(frames[0] == 1, "entity limit must form one complete batch");
+            for (int i = 0; i < writes.length; i++) {
+                check(writes[i].cause() == cause && packets[i].refCnt() == 0, "lost transport failure");
+            }
+        } finally {
+            server.finishAndReleaseAll();
+        }
+    }
+
+    private static void batches(int codec) {
+        var client = new EmbeddedChannel();
+        var server = new EmbeddedChannel();
+        var gate = new FlushGate(msg -> FlushGate.CHUNK, true);
+        var outbound = server.pipeline();
+        var inbound = client.pipeline();
+        inbound.addLast("decompress", new ChannelInboundHandlerAdapter());
+        inbound.addBefore("decompress", "unpack", new BatchDecoder(inbound.context("decompress"), codec));
+        outbound.addLast("compress", new ChannelOutboundHandlerAdapter());
+        outbound.addLast("batch", new BatchEncoder(outbound.context("compress"), gate, codec, true, BatchEncoder.Columns.DISABLED, true));
+        outbound.addLast("gate", gate);
+        try {
+            var pending = new ChannelFuture[32];
+            for (int i = 0; i < pending.length; i++) {
+                pending[i] = outbound.write(Unpooled.buffer().writeInt(i).writeZero(1024));
+                check(!pending[i].isDone(), "premature completion");
+            }
+            outbound.flush();
+            server.runPendingTasks();
+            ByteBuf batch = server.readOutbound();
+            check(server.readOutbound() == null && batch.getInt(4) == BatchEncoder.MAGIC, "batch envelope " + codec + "/" + batch + " " + ByteBufUtil.hexDump(batch, 0, 16));
+            for (int field : new int[]{8, 9, 10, 14, -1}) {
+                ByteBuf invalid = batch.copy();
+                switch (field) {
+                    case 8 -> invalid.setByte(8, 0);
+                    case 9 -> invalid.setByte(9, 31);
+                    case 10 -> invalid.setInt(10, BatchEncoder.MAX_BYTES + 1);
+                    case 14 -> invalid.setByte(14, 99);
+                    default -> invalid.writerIndex(invalid.writerIndex() - 1);
+                }
+                try {
+                    client.writeInbound(invalid);
+                    throw new AssertionError("malformed frame accepted");
+                } catch (DecoderException expected) {
+                    check(client.readInbound() == null && invalid.refCnt() == 0, "partial dispatch or leak");
+                }
+            }
+            client.writeInbound(batch);
+            for (int i = 0; i < pending.length; i++) {
+                check(pending[i].isSuccess(), "write promise");
+                ByteBuf payload = client.readInbound();
+                check(payload.readInt() == i && payload.readableBytes() == 1024, "batch order");
+                payload.release();
+            }
+            check(client.readInbound() == null, "extra packet");
+            ByteBuf single = Unpooled.buffer().writeInt(99);
+            outbound.writeAndFlush(single);
+            server.runPendingTasks();
+            check(server.readOutbound() == single, "tiny fallback");
+            client.writeInbound(single);
+            check(client.readInbound() == single, "vanilla passthrough");
+            single.release();
+            ByteBuf abandoned = Unpooled.buffer().writeZero(512);
+            ChannelFuture promise = outbound.write(abandoned);
+            server.close();
+            check(promise.isDone() && !promise.isSuccess() && abandoned.refCnt() == 0, "close lifecycle");
+        } finally {
+            server.finishAndReleaseAll();
+            client.finishAndReleaseAll();
+        }
+    }
+}

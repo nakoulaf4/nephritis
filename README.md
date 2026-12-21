@@ -9,7 +9,16 @@
 
 Nephritis is an entity-focused server- and client-side performance mod for Minecraft (`1.20.1` through `26.1.2`) targeting Forge, NeoForge, and Fabric from a single Stonecutter codebase.
 
-It targets the main-thread entity hotspots that hit mob-heavy worlds and busy servers hardest: mob pathfinding, entity cramming, line-of-sight raycasts, fluid section scans, supporting-block lookups, typed entity queries, item-merge scans, and optional distance-based AI throttling (DAB). No JVM flags are required — the bundled Rust library loads automatically via JNI on startup (Windows x64, Linux x64/ARM64, macOS ARM64) and falls back to pure Java on unsupported platforms.
+Its entity module targets mob pathfinding, entity cramming, line-of-sight raycasts, fluid section scans, supporting-block lookups, typed entity queries, item-merge scans and optional distance-based AI throttling (DAB). The original entity library loads via JNI on Windows x64, Linux x64/ARM64 and macOS ARM64 with a Java fallback. It is independent of the network library.
+
+## Networking
+
+This branch adds a network module with independent [settings](docs/NETWORK.md).
+The default wire format works with vanilla peers. On Java 22 or newer, the
+optional Rust library uses Panama for large buffers and packet groups. Direct
+connections can opt into Zstd or LZ4 on both ends. The server keeps Minecraft's
+entity update rates and packet ordering. See the [measurements](docs/NETWORK_BENCHMARKS.md)
+and [build instructions](docs/BUILDING.md). [Установка и настройка сети](docs/NETWORK_RU.md).
 
 ## Supported Versions
 

@@ -2,6 +2,18 @@
 
 Nephritis reads and writes `config/nephritis-common.toml` identically on Forge, NeoForge, and Fabric. Any explicit `-Dnephritis.*` JVM property takes priority on initial startup so server launch scripts are never overwritten.
 
+## Network settings
+
+The network module reads `config/nephritis-network.properties` when Mixins are
+selected. Restart the affected process after a change. The live entity presets
+and `/nephritis` commands leave existing connections alone. Each setting can
+also be supplied as `-Dnephritis.network.<name>=<value>`.
+
+Use `-Dnephritis.network.enabled=false` to disable every new network hook.
+The default protocol works with an unmodified peer. Only use `codec=zstd` or
+`codec=lz4` on direct connections where both ends have the same codec and the
+Panama library available. See [network settings and fallbacks](NETWORK.md).
+
 ## Presets
 
 Presets can be picked from the in-game config screen (`Mods -> Nephritis -> Config` on Forge/NeoForge, or via Mod Menu on Fabric) or switched live via `/nephritis preset apply <name>`.

@@ -14,6 +14,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 /*public final class NephritisClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        NetworkClient.register();
     }
 }
 *///? } else {
@@ -22,6 +23,7 @@ public final class NephritisClient {
 
     //? if forge {
     public static void register() {
+        NetworkClient.register();
         ModLoadingContext.get().registerExtensionPoint(
             ConfigScreenHandler.ConfigScreenFactory.class,
             () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> new NephritisConfigScreen(parent))
@@ -29,6 +31,7 @@ public final class NephritisClient {
     }
     //? } else if neoforge {
     /*public static void register(ModContainer container) {
+        NetworkClient.register();
         container.registerExtensionPoint(
             IConfigScreenFactory.class,
             (modContainer, parent) -> new NephritisConfigScreen(parent)

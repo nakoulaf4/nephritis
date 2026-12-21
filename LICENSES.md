@@ -8,6 +8,35 @@ Nephritis is licensed under the **GNU General Public License v3.0 (GPL-3.0-only)
 | [Accelerated Recoiling](https://www.curseforge.com/minecraft/mc-mods/accelerated-recoiling) | wiyuka | Inspiration and design ideas for native SIMD entity cramming & entity physics acceleration | — |
 | [rust-mod-probe](https://github.com/Brayan-724/rust-mod-probe) | Brayan-724 | Origin of the Rust JNI scaffolding adapted via Ferrite | CC0 1.0 Universal |
 
+## Network module
+
+The Java adapter, wire format and Rust FFM bridge are original GPL-3.0-only code.
+The network module does not link or bundle any mod listed as a reference.
+
+| Design reference | Scope reviewed | Upstream license |
+|---|---|---|
+| [Krypton](https://github.com/astei/krypton/tree/48cba0bceadb7e89937740708516893a67cad4ca) by Andrew Steinborn | Framing, encoder buffer ownership, small writes | LGPL-3.0 |
+| [Krypton Hybrid](https://github.com/dreamforSh/KryptonHybrid/tree/f18db6ba666f88ca1df6420f385ad0ff75134036) | Per-connection capabilities, flush windows, tracker work | LGPL-3.0 |
+| [VeloNet](https://github.com/Qazcto7/VeloNet/tree/50b6816bc8dc7073d07a60fd6584db3014ee889a) by Qazcto7 | Compression lifecycle and contiguous cipher buffers | LGPL-3.0 |
+| [NotEnoughBandwidth](https://github.com/USS-Shenzhou/NotEnoughBandwidth/tree/c83c62568075bd34e7a0b4b29ab6afe5d4b961f2) by USS_Shenzhou | Aggregating packet bodies, Zstd and explicit ordering boundaries | GPL-3.0 |
+| [Slipstream](https://github.com/ApogeeProj/Slipstream/tree/0ecac05398d8f5ca96c6ea807e3a5aca4ef309d5) | Binding handles once and avoiding reflective per-packet dispatch | MIT |
+
+The chunk grouping idea was also described by networkop and ZSTD Compresser.
+No source, binaries or assets from those projects, Cobalt Engine, or the supplied
+All Rights Reserved sendpacketsrust archive are included. No Velocity JNI library is shipped.
+
+The network library links [ghast-entity](https://crates.io/crates/ghast-entity/0.7.0)
+and [ghast-protocol](https://crates.io/crates/ghast-protocol/0.7.0) (both MIT option),
+[mcproto-codec](https://crates.io/crates/mcproto-codec/0.10.0)
+(MIT), RustCrypto AES and CFB8, libdeflater, zstd and lz4_flex.
+[Third-party notices](licenses/network/THIRD-PARTY.txt) cover the native build,
+including embedded C sources and generated PrismarineJS data.
+Regenerate with `python rust/nephritis_net/notices.py` after updating Cargo.lock.
+
+Local cross-builds may include runtimes from the Zig distribution. Their
+notices are in [Zig-MIT.txt](licenses/network/Zig-MIT.txt) and
+[LLVM-libunwind.txt](licenses/network/LLVM-libunwind.txt).
+
 ## Ferrite (MIT)
 
 MIT License

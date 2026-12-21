@@ -1,0 +1,146 @@
+{
+  "minecraft": "1.21.1",
+  "clients": 4,
+  "ticks": 600,
+  "jar_sha256": "47af58f190932d79f7490600a554ef6e2bb7357d24616d1c5fc01435ede1fbee",
+  "mojang_reference": {
+    "states": {
+      "outside": [
+        "display"
+      ],
+      "mount": [
+        "arrow",
+        "display"
+      ],
+      "dismount": [
+        "display"
+      ],
+      "positive-edge": [
+        "arrow",
+        "display"
+      ],
+      "positive-far": [
+        "display"
+      ],
+      "positive-near": [
+        "arrow",
+        "display"
+      ],
+      "negative-edge": [
+        "arrow",
+        "display"
+      ],
+      "negative-far": [
+        "display"
+      ],
+      "negative-near": [
+        "arrow",
+        "display"
+      ],
+      "corner": [
+        "display"
+      ],
+      "inside": [
+        "arrow",
+        "display"
+      ],
+      "removed": []
+    },
+    "events": [
+      "+display",
+      "+arrow",
+      "passengers=1",
+      "passengers=0",
+      "-arrow",
+      "+arrow",
+      "-arrow",
+      "+arrow",
+      "-arrow",
+      "+arrow",
+      "-arrow",
+      "+arrow",
+      "-arrow",
+      "-display"
+    ]
+  },
+  "runs": [
+    {
+      "profile": "vanilla",
+      "observers": 2,
+      "trace_file_sha256": "7f0e7bce527f08f8b8dc130f1ccae3952a57a4d9df23725b32c785eb5d22cc0a",
+      "packets": 108546,
+      "chunks": 1440,
+      "stand_updates": 51200
+    },
+    {
+      "profile": "fabric",
+      "observers": 2,
+      "trace_file_sha256": "7f0e7bce527f08f8b8dc130f1ccae3952a57a4d9df23725b32c785eb5d22cc0a",
+      "packets": 108786,
+      "chunks": 1440,
+      "stand_updates": 51200,
+      "verified_streams": 4,
+      "streams_sha256": "3905b6aee2d5bbdfcc82a0562bc99a66fe94c77100ebbba0797a0215f5d9794f"
+    },
+    {
+      "profile": "off",
+      "observers": 2,
+      "trace_file_sha256": "7f0e7bce527f08f8b8dc130f1ccae3952a57a4d9df23725b32c785eb5d22cc0a",
+      "packets": 108786,
+      "chunks": 1440,
+      "stand_updates": 51200,
+      "verified_streams": 4,
+      "streams_sha256": "e7ad9ba3a9a0d8367b1a11dc14a0d680fca2382937f127d2277734340271db81"
+    },
+    {
+      "profile": "neph",
+      "observers": 2,
+      "trace_file_sha256": "7f0e7bce527f08f8b8dc130f1ccae3952a57a4d9df23725b32c785eb5d22cc0a",
+      "packets": 108788,
+      "chunks": 1440,
+      "stand_updates": 51200,
+      "verified_streams": 4,
+      "streams_sha256": "4df5ff2ca583c8e71987ada3cecc58d3a1fd9e085c5a989fe508a19d5326e6f3"
+    },
+    {
+      "profile": "zstd",
+      "observers": 2,
+      "trace_file_sha256": "7f0e7bce527f08f8b8dc130f1ccae3952a57a4d9df23725b32c785eb5d22cc0a",
+      "packets": 108788,
+      "chunks": 1440,
+      "stand_updates": 51200,
+      "verified_streams": 4,
+      "streams_sha256": "a25eb3edfd5336bb4083a8d0d8e098c5f449fc077176ac7e2f62825f76271a99",
+      "compressed_frames": 956,
+      "columns": 800
+    },
+    {
+      "profile": "lz4",
+      "observers": 2,
+      "trace_file_sha256": "7f0e7bce527f08f8b8dc130f1ccae3952a57a4d9df23725b32c785eb5d22cc0a",
+      "packets": 108786,
+      "chunks": 1440,
+      "stand_updates": 51200,
+      "verified_streams": 4,
+      "streams_sha256": "6c83ca426fcb545ca41e7671994b34d4d393d6caa0bcd08a3883a52b5d973a07",
+      "compressed_frames": 956,
+      "columns": 800
+    },
+    {
+      "profile": "neo",
+      "observers": 2,
+      "trace_file_sha256": "7f0e7bce527f08f8b8dc130f1ccae3952a57a4d9df23725b32c785eb5d22cc0a",
+      "packets": 108278,
+      "chunks": 1440,
+      "stand_updates": 51200
+    },
+    {
+      "profile": "neoneph",
+      "observers": 2,
+      "trace_file_sha256": "7f0e7bce527f08f8b8dc130f1ccae3952a57a4d9df23725b32c785eb5d22cc0a",
+      "packets": 108120,
+      "chunks": 1440,
+      "stand_updates": 51200
+    }
+  ]
+}

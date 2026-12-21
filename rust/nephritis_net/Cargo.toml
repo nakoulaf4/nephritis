@@ -1,0 +1,24 @@
+[package]
+name = "nephritis_net"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+aes = { version = "0.9.4", features = ["zeroize"] }
+cfb8 = { version = "0.9.1", features = ["zeroize"] }
+ghast-entity = { version = "0.7.0", default-features = false, features = ["v26_1"] }
+ghast-protocol = { version = "0.7.0", default-features = false, features = ["v26_1"] }
+libdeflater = "1"
+lz4_flex = { version = "0.13", default-features = false, features = ["std", "safe-encode", "safe-decode"] }
+mcproto-codec = "0.10.0"
+zstd = { version = "0.13", default-features = false }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
