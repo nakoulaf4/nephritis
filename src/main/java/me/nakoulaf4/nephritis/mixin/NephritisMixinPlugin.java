@@ -168,6 +168,10 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                 case "IntegerMixin", "LongMixin" -> settings.serialization();
                 case "LongArrayMixin" -> settings.packedLongs();
                 case "TrackingMixin" -> settings.tracking();
+                case "ChunkMapMixin" -> settings.bitsetTracking();
+                //? if >=1.21 {
+                /*case "PlayerChunkSenderMixin" -> settings.bitsetTracking();
+                *///? }
                 case "CompressionMixin" -> settings.compression();
                 case "CryptMixin", "CipherMixin" -> settings.encryption();
                 case "ConnectionMixin" -> settings.flush() || settings.codec() != 0 || settings.chunkCache()

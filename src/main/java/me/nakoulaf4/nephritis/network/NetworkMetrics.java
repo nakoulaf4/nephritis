@@ -14,6 +14,9 @@ public final class NetworkMetrics {
     private static final LongAdder MOB_VELOCITIES_THINNED = new LongAdder();
     private static final LongAdder MOB_PUSHES_PACED = new LongAdder();
     private static final LongAdder SMALL_BATCHES = new LongAdder();
+    private static final LongAdder BITSET_TICKS = new LongAdder();
+    private static final LongAdder BITSET_SPAWNS = new LongAdder();
+    private static final LongAdder BITSET_DESPAWNS = new LongAdder();
 
     private NetworkMetrics() {}
 
@@ -29,6 +32,9 @@ public final class NetworkMetrics {
     public static void recordMobVelocityThinned() { MOB_VELOCITIES_THINNED.increment(); }
     public static void recordMobPushPaced() { MOB_PUSHES_PACED.increment(); }
     public static void recordSmallBatch() { SMALL_BATCHES.increment(); }
+    public static void recordBitsetTick() { BITSET_TICKS.increment(); }
+    public static void recordBitsetSpawn() { BITSET_SPAWNS.increment(); }
+    public static void recordBitsetDespawn() { BITSET_DESPAWNS.increment(); }
 
     public static long deferredWakeups() { return DEFERRED_WAKEUPS.sum(); }
     public static long phaseHolds() { return PHASE_HOLDS.sum(); }
@@ -40,6 +46,9 @@ public final class NetworkMetrics {
     public static long mobVelocitiesThinned() { return MOB_VELOCITIES_THINNED.sum(); }
     public static long mobPushesPaced() { return MOB_PUSHES_PACED.sum(); }
     public static long smallBatches() { return SMALL_BATCHES.sum(); }
+    public static long bitsetTicks() { return BITSET_TICKS.sum(); }
+    public static long bitsetSpawns() { return BITSET_SPAWNS.sum(); }
+    public static long bitsetDespawns() { return BITSET_DESPAWNS.sum(); }
 
     public static void reset() {
         DEFERRED_WAKEUPS.reset();
@@ -52,6 +61,9 @@ public final class NetworkMetrics {
         MOB_VELOCITIES_THINNED.reset();
         MOB_PUSHES_PACED.reset();
         SMALL_BATCHES.reset();
+        BITSET_TICKS.reset();
+        BITSET_SPAWNS.reset();
+        BITSET_DESPAWNS.reset();
     }
 
     public static String summary(NetworkOptions opts) {
@@ -59,6 +71,8 @@ public final class NetworkMetrics {
             + " (saved=" + deferredWakeups() + ")"
             + ", phaseFlush=" + opts.phaseFlush()
             + " (holds=" + phaseHolds() + ", flushes=" + phaseFlushes() + ")"
+            + ", bitsetTracking=" + opts.bitsetTracking()
+            + " (ticks=" + bitsetTicks() + ", spawns=" + bitsetSpawns() + ", despawns=" + bitsetDespawns() + ")"
             + ", particleFilter=" + opts.particleFilter()
             + " (filtered=" + particlesFiltered() + ")"
             + ", particleBackpressure=" + opts.particleBackpressure()

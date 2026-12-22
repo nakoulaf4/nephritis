@@ -29,6 +29,7 @@ of the pre-existing mod from the network module when measuring performance.
 | `serialization` | true | VarInt and VarLong size and packed writes |
 | `packedLongs` | true | Write long arrays into pre-sized heap buffers in network byte order. Requires `serialization` |
 | `tracking` | true | Avoid the indirect passenger traversal on empty vanilla vehicles |
+| `bitsetTracking` | true | 3-Tier BitsetSoA entity tracker replacing $O(E \times P)$ `ChunkMap` scans with incremental per-tier `AreaMap`s, dynamic `long[]` bitsets, `AND-NOT` despawns, and `TZCNT` dirty loops. Requires `tracking` (auto-yields to Moonrise/VMP/ServerCore) |
 | `flush` | true | Consolidate consecutive eligible flush requests on the socket event loop |
 | `deferWakeups` | true | Submit all non-terminal buffered server-thread writes via `lazyExecute` without a selector wakeup per packet. Requires `flush` and Minecraft 1.21+ |
 | `phaseFlush` | true | Lazy server-thread flush-hold windows outside `tickChildren` (`beforeTick`, `afterTick`, `pollTask` on `1.21.1`–`1.21.8` with 1 ms cap, and `PacketProcessor.processQueuedPackets()` on `1.21.10+`). Requires `flush` and Minecraft 1.21+ |
@@ -73,10 +74,19 @@ do not require each other. Live counters are available via `/nephritis network [
   read-only view, slice, direct buffer or required resize keeps the original
   implementation. This code does not cache mutable world or chunk objects.
 * For a vanilla entity with an empty passenger list, the tracked range is
-  the original scaled range. Passenger chains, custom classes, visibility,
-  distance tests, tracking pairs, removal, metadata and pairing events stay
-  in the original game. No client-facing position or rotation is predicted
-  or suppressed.
+  the original scaled range. With `bitsetTracking=true` (default unless Moonrise,
+  VMP, or ServerCore is installed), `BitsetEntityTracker` replaces vanilla's
+  $O(E \times P)$ `ChunkMap.move()`, `addEntity()`, `removeEntity()`, and
+  `tick()` visibility loops with a pure-Java 3-Tier SoA spatial index (`r=5` for
+  <= 64-block mobs, `r=9` for <= 128-block entities, `r=vd+1` for > 128-block
+  entities and passenger-elevated vehicles), dynamically sized `long[]` bitsets
+  (1 word up to 64 players, growing seamlessly beyond 512 with `free_list` slot
+  reuse), `AND-NOT` bulk despawns, `Long.numberOfTrailingZeros` dirty-filtered
+  candidate loops, `spectatorMask` filtering, and `PlayerChunkSender` chunk
+  sent/drop invalidation on `1.21+`. It preserves exact vanilla visibility
+  (cylindrical `ChunkTrackingView` on `1.21+`, Chebyshev on `1.20.1`, custom
+  `broadcastToPlayer` overrides, and `entityMap.values()` `sendChanges()` order).
+  Live oracle verification is available via `-Dnephritis.network.verifyTracking=true`.
 * A single server-side gate classifies movement, head rotation, velocity,
   metadata, chunk-with-light and light packets before the original encoder.
   Other packet types form ordering boundaries. The gate only consolidates

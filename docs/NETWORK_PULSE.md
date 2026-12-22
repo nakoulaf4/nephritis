@@ -94,3 +94,34 @@
 - **Целостность потока (Fabric 1.21.1, 12 клиентов, `WireProbe.jar`)**: `v3default` (176 450 пакетов), `v3zstd` (176 385 пакетов, 1 434 кадра), `v3lz4` (176 010 пакетов, 1 434 кадра) — **36 из 36 потоков: 100% побайтовое совпадение SHA-256 и порядка**.
 - **Автономные тесты**: `NetworkTest` пройден на Java 17, Java 21, Java 25 (нативный Panama) и Java 25 с `--illegal-native-access=deny`.
 - **Сосуществование**: при установке `pulsenet-1.1.0+26.1-BETA.jar` на Fabric 26.1.2 Nephritis автоматически выводит `Yielding network hooks to pulsenet` и запускается без конфликтов.
+
+---
+
+## 5. 3-уровневый трекер сущностей `BitsetSoA` (`bitsetTracking=true`)
+
+Для устранения квадратичных $O(E \times P)$ обходов `ChunkMap.move()`, `ChunkMap.tick()`, `addEntity()` и `removeEntity()` реализован чистый Java-движок [BitsetTrackerCore.java](../src/main/java/me/nakoulaf4/nephritis/network/BitsetTrackerCore.java) + адаптер [BitsetEntityTracker.java](../src/main/java/me/nakoulaf4/nephritis/network/BitsetEntityTracker.java) (`ChunkMapMixin`, `TrackingMixin`, `PlayerChunkSenderMixin`):
+
+- **3-уровневый пространственный индекс (`AreaMap`)**: Tier 0 (`r=5` чанков для сущностей `<= 64` бл.), Tier 1 (`r=9` для `<= 128` бл.), Tier 2 (`r=vd+1` для `> 128` бл., игроков и транспорта с пассажирами) с прямым кэшем `eChunkId` без хэш-лукапов на каждый тик.
+- **Динамические `long[]`-битсеты без потолка 512 игроков**: 1 слово (`long`, 8 байт) до 64 игроков, автоматический рост `stride` и `free_list` переиспользования `pid` при входах/выходах (проверено оракулом на 600 игроках).
+- **100% ванильная совместимость**: цилиндрическая проверка `ChunkTrackingView` + гейт готовности чанка (`isChunkTracked` + хуки `PlayerChunkSender.sendChunk`/`dropChunk` на `1.21+`), `spectatorMask` + `ClassValue`-кэш переопределений `broadcastToPlayer`, динамический пересчёт тира при посадке/высадке пассажиров и смене `viewDistance`, сохранение ванильного порядка `sendChanges()`, автоуступка Moonrise/VMP/ServerCore и встроенный живой оракул `-Dnephritis.network.verifyTracking=true`.
+
+### Микро-бенчмарк ([BitsetTrackerBench.java](../bench/network/test/BitsetTrackerBench.java), Java 25, 1 поток)
+
+Сравнение с ванильной $O(E \times P)$ моделью (`ChunkMap.move` + `HashSet seenBy` + цилиндрический `ChunkTrackingView`) на одинаковой траектории, с проверкой всех пар оракулом:
+
+| Сценарий (`VD=10`) | Vanilla $O(E \times P)$, мкс/тик | `BitsetSoA 3-Tier`, мкс/тик | Ускорение | Слов `long` | Оракул (расхождения) |
+|---|---:|---:|---:|---:|---:|
+| `P=32`, `E=1 032` | 544,4 | **113,4** | **4,80×** | 1 | `0 / 33 024` |
+| `P=64`, `E=2 064` | 1 082,5 | **91,5** | **11,83×** | 1 | `0 / 132 096` |
+| `P=128`, `E=4 128` | 7 860,5 | **656,4** | **11,98×** | 2 | `0 / 528 384` |
+| `P=256`, `E=4 256` | 118 392,3 | **7 656,6** | **15,46×** | 4 | `0 / 1 089 536` |
+
+### Живые проверки на серверах Fabric `1.21.1` и `26.1.2`
+
+- **Fabric 1.21.1** (`load.py`, 12 клиентов, 128 стоек, 60 с, `-Dnephritis.network.verifyTracking=true`):
+  - **8 из 8** периодических проверок живого оракула: `entities=140 players=12 totalMismatches=0`.
+  - **100% побайтовое совпадение SHA-256** между `off` и `bitset_on` по всем трём контрольным суммам (`ordered_sha256=5debe0c15a8a...`, `poses_sha256=c612b61fea63...`, `terrain_sha256=868f736ca42b...`).
+- **Fabric 26.1.2** (оракул + 6-блочный стресс-тест 24 движущихся игроков и 900 стоек, [bitset-26.json](../bench/network/ticks/bitset-26.json)):
+  - Живой оракул: `entities=136 players=8 totalMismatches=0` (1 761 тик, 3 800 спавнов, 3 264 деспавна).
+  - В 6-блочном тесте на 24 игроках и 900 стойках (при высокой фоновой нагрузке хоста `bg=7–9` ядер) `bitset_on` передал идентичный трафик (`7,17 МБ`), сократил сбросы буфера на **−7,7%** (`26 526 → 24 490`) и аллокации на **−3,6%** (`40,72 → 39,27 МБ/с`). Показатель `mspt` от `TickAgent` на 26.1.2 был номинально выше (`5,69 → 6,71 мс`), поскольку `TickAgent` замеряет только `tickServer()` и не учитывает `PacketProcessor.processQueuedPackets()`, где в ванили выполнялись `ChunkMap.move()` и ~28k `addPairing` / ~24k `removePairing`; в `bitset_on` они перенесены в `ChunkMap.tick()` под общее окно `suspendFlushing()`.
+- **Матрица совместимости**: все **16 из 16 серверов** (`1.20.1`–`26.1.2`, Forge/NeoForge/Fabric) прошли `smoke.py v4` и `verify_release.py`, а автономный `NetworkTest` с рандомизированным оракулом (цилиндрический `1.21+` + квадратный `1.20.1` + тест на 600 игроков) пройден без единого расхождения.

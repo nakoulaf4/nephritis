@@ -44,6 +44,7 @@ public final class NetworkTest {
         phaseFlush();
         particleFilter();
         eventLoops();
+        bitsetTracker();
         zlib(false);
         flush();
         windows();
@@ -67,12 +68,13 @@ public final class NetworkTest {
         var file = root.resolve("nephritis-network.properties");
         try {
             var defaults = NetworkOptions.read(root, null, false);
-            check(Files.isRegularFile(file) && defaults.codec() == 0, "first use must speak vanilla");
-            check(!NetworkOptions.read(root, null, true).tracking(), "competing tracker");
+            check(Files.isRegularFile(file) && defaults.codec() == 0 && defaults.bitsetTracking(), "first use must speak vanilla with bitsetTracking");
+            var competingTracker = NetworkOptions.read(root, null, true);
+            check(!competingTracker.tracking() && !competingTracker.bitsetTracking(), "competing tracker");
             Files.writeString(file, "codec=zstd\nencryption=true\nchunkCache=true\ntickFlush=true\n");
             var disabled = NetworkOptions.read(root, "krypton", false);
             check(!disabled.serialization() && !disabled.flush() && !disabled.tickFlush() && !disabled.tracking()
-                && !disabled.packedLongs() && !disabled.deferWakeups() && !disabled.phaseFlush()
+                && !disabled.bitsetTracking() && !disabled.packedLongs() && !disabled.deferWakeups() && !disabled.phaseFlush()
                 && !disabled.compression() && !disabled.nativeZlib() && !disabled.encryption()
                 && !disabled.batching() && disabled.codec() == 0 && !disabled.entityColumns()
                 && !disabled.chunkCache() && !disabled.particleFilter() && !disabled.particleBackpressure()
@@ -83,7 +85,10 @@ public final class NetworkTest {
                 && !defaults.particleBackpressure(), "vanilla-safe opt-in defaults");
             Files.writeString(file, "deferWakeups=true\nphaseFlush=true\n");
             var withVmp = NetworkOptions.read(root, null, true, true);
-            check(!withVmp.deferWakeups() && !withVmp.tracking(), "yields lazy submit and tracker to vmp");
+            check(!withVmp.deferWakeups() && !withVmp.tracking() && !withVmp.bitsetTracking(), "yields lazy submit and tracker to vmp");
+            Files.writeString(file, "tracking=true\nbitsetTracking=false\n");
+            var noBitset = NetworkOptions.read(root, null, false);
+            check(noBitset.tracking() && !noBitset.bitsetTracking(), "independent bitsetTracking switch");
             Files.writeString(file, "codec=zstd\nencryption=true\nchunkCache=true\ntickFlush=true\n"
                 + "coalesceBlockUpdates=true\nblockCoalesceThreshold=1024\nthinMobVelocity=true\n"
                 + "mobVelocityInterval=15\npacePushedMobs=true\nparticleBackpressure=true\n"
@@ -746,5 +751,268 @@ public final class NetworkTest {
             server.finishAndReleaseAll();
             client.finishAndReleaseAll();
         }
+    }
+
+    private static boolean cylindricalChunkTracked(int pcx, int pcz, int vd, int ecx, int ecz) {
+        int dx = Math.max(0, Math.abs(ecx - pcx) - 1);
+        int dz = Math.max(0, Math.abs(ecz - pcz) - 1);
+        long d0 = Math.max(0, dx - 1);
+        long d1 = Math.max(0, dz - 1);
+        long distSq = d0 * d0 + d1 * d1;
+        long r = vd;
+        return distSq < r * r;
+    }
+
+    private static void bitsetTracker() {
+        // Test 1: Randomized multi-tick oracle (100 players, 600 entities, cylindrical 1.21+ & Chebyshev 1.20.1,
+        // pending chunks sent/dropped, spectator flips, tier mount/dismount, view-distance changes, joins/leaves).
+        for (boolean cylindrical : new boolean[]{true, false}) {
+            var rng = new Random(cylindrical ? 202601L : 202602L);
+            var core = new BitsetTrackerCore();
+            final int MAX_P = 128;
+            final int MAX_E = 700;
+            boolean[] pAlive = new boolean[MAX_P];
+            double[] px = new double[MAX_P], pz = new double[MAX_P];
+            int[] pvd = new int[MAX_P];
+            boolean[] pSpec = new boolean[MAX_P];
+            int[] pOwnEntity = new int[MAX_P];
+            Arrays.fill(pOwnEntity, -1);
+            // Per-player pending-chunk set (simulated unsent chunks)
+            java.util.HashSet<Long>[] pendingChunks = new java.util.HashSet[MAX_P];
+            for (int i = 0; i < MAX_P; i++) pendingChunks[i] = new java.util.HashSet<>();
+
+            // Entities tracked by logical id -> current dense slot
+            boolean[] eAlive = new boolean[MAX_E];
+            int[] eSlot = new int[MAX_E];
+            int[] slotToId = new int[MAX_E];
+            Arrays.fill(eSlot, -1);
+            Arrays.fill(slotToId, -1);
+            double[] ex = new double[MAX_E], ey = new double[MAX_E], ez = new double[MAX_E];
+            int[] eRange = new int[MAX_E];
+            int[] eSelfPid = new int[MAX_E];
+            boolean[] eCustom = new boolean[MAX_E];
+            boolean[] eSpecOnly = new boolean[MAX_E];
+            // Ground-truth mirror of onSpawn/onDespawn callbacks
+            boolean[][] seenMirror = new boolean[MAX_E][MAX_P];
+
+            BitsetTrackerCore.Host host = new BitsetTrackerCore.Host() {
+                @Override public boolean isChunkTracked(int pid, int ecx, int ecz) {
+                    if (!pAlive[pid]) return false;
+                    if (!cylindrical) return true;
+                    int cpx = ((int) Math.floor(px[pid])) >> 4;
+                    int cpz = ((int) Math.floor(pz[pid])) >> 4;
+                    if (!cylindricalChunkTracked(cpx, cpz, pvd[pid], ecx, ecz)) return false;
+                    return !pendingChunks[pid].contains(BitsetTrackerCore.chunkKey(ecx, ecz));
+                }
+                @Override public boolean broadcastToPlayer(int entitySlot, int pid) {
+                    int id = slotToId[entitySlot];
+                    if (eSelfPid[id] >= 0) {
+                        return !pSpec[eSelfPid[id]] || pSpec[pid];
+                    }
+                    // Deterministic custom predicate for modded entities
+                    return ((id + pid) & 3) != 0;
+                }
+                @Override public void onSpawn(int entitySlot, int pid) {
+                    int id = slotToId[entitySlot];
+                    check(!seenMirror[id][pid], "duplicate spawn id=" + id + " pid=" + pid);
+                    seenMirror[id][pid] = true;
+                }
+                @Override public void onDespawn(int entitySlot, int pid) {
+                    int id = slotToId[entitySlot];
+                    check(seenMirror[id][pid], "despawn without spawn id=" + id + " pid=" + pid);
+                    seenMirror[id][pid] = false;
+                }
+                @Override public void onSlotMoved(int oldSlot, int newSlot) {
+                    int id = slotToId[oldSlot];
+                    slotToId[newSlot] = id;
+                    slotToId[oldSlot] = -1;
+                    if (id >= 0) eSlot[id] = newSlot;
+                }
+            };
+
+            // Add 90 players (crosses 64-player 1->2 word boundary!)
+            int nextEntityId = 0;
+            for (int k = 0; k < 90; k++) {
+                double x = (rng.nextDouble() - 0.5) * 400.0;
+                double z = (rng.nextDouble() - 0.5) * 400.0;
+                int vd = 4 + rng.nextInt(9);
+                boolean spec = rng.nextInt(6) == 0;
+                int pid = core.addPlayer(x, z, vd, spec);
+                pAlive[pid] = true; px[pid] = x; pz[pid] = z; pvd[pid] = vd; pSpec[pid] = spec;
+                // Add player as a tracked entity (Tier 2 range 512)
+                int id = nextEntityId++;
+                eAlive[id] = true; ex[id] = x; ey[id] = 64.0; ez[id] = z;
+                eRange[id] = 512; eSelfPid[id] = pid; eCustom[id] = true; eSpecOnly[id] = spec;
+                pOwnEntity[pid] = id;
+                int slot = core.addEntity(x, 64.0, z, 512, pid, true, spec);
+                eSlot[id] = slot; slotToId[slot] = id;
+                core.updateSingleEntity(slot, host);
+                core.updateSinglePlayer(pid, host);
+            }
+            // Add 450 non-player entities across all 3 tiers (64, 96, 128, 160, 256)
+            int[] ranges = {48, 64, 64, 64, 96, 128, 160, 256};
+            for (int k = 0; k < 450; k++) {
+                int id = nextEntityId++;
+                double x = (rng.nextDouble() - 0.5) * 450.0;
+                double z = (rng.nextDouble() - 0.5) * 450.0;
+                int r = ranges[rng.nextInt(ranges.length)];
+                boolean custom = rng.nextInt(20) == 0;
+                eAlive[id] = true; ex[id] = x; ey[id] = 64.0; ez[id] = z;
+                eRange[id] = r; eSelfPid[id] = -1; eCustom[id] = custom; eSpecOnly[id] = false;
+                int slot = core.addEntity(x, 64.0, z, r, -1, custom, false);
+                eSlot[id] = slot; slotToId[slot] = id;
+                core.updateSingleEntity(slot, host);
+            }
+
+            for (int tick = 0; tick < 80; tick++) {
+                // Random player actions: move, teleport, VD change, spectator toggle, pending chunk send/drop, leave/join
+                for (int pid = 0; pid < MAX_P; pid++) {
+                    if (!pAlive[pid]) continue;
+                    if (rng.nextInt(3) == 0) {
+                        if (rng.nextInt(15) == 0) {
+                            px[pid] = (rng.nextDouble() - 0.5) * 450.0;
+                            pz[pid] = (rng.nextDouble() - 0.5) * 450.0;
+                        } else {
+                            px[pid] += (rng.nextDouble() - 0.5) * 28.0;
+                            pz[pid] += (rng.nextDouble() - 0.5) * 28.0;
+                        }
+                    }
+                    if (rng.nextInt(25) == 0) pvd[pid] = 3 + rng.nextInt(10);
+                    if (rng.nextInt(25) == 0) pSpec[pid] = !pSpec[pid];
+                    // Simulate pending chunk arrival/drop
+                    if (cylindrical && rng.nextInt(5) == 0) {
+                        int cpx = ((int) Math.floor(px[pid])) >> 4;
+                        int cpz = ((int) Math.floor(pz[pid])) >> 4;
+                        int cx = cpx + rng.nextInt(7) - 3;
+                        int cz = cpz + rng.nextInt(7) - 3;
+                        long ck = BitsetTrackerCore.chunkKey(cx, cz);
+                        if (!pendingChunks[pid].remove(ck)) pendingChunks[pid].add(ck);
+                        core.onPlayerChunkChanged(pid, cx, cz);
+                    }
+                    core.updatePlayerInput(pid, px[pid], pz[pid], pvd[pid], pSpec[pid]);
+                    int own = pOwnEntity[pid];
+                    ex[own] = px[pid]; ez[own] = pz[pid]; eSpecOnly[own] = pSpec[pid];
+                    core.updateEntityInput(eSlot[own], ex[own], ey[own], ez[own], eRange[own], pSpec[pid], false);
+                }
+                // Random entity movement + passenger tier promotion/demotion
+                for (int id = 0; id < nextEntityId; id++) {
+                    if (!eAlive[id] || eSelfPid[id] >= 0) continue;
+                    if (rng.nextInt(4) == 0) {
+                        ex[id] += (rng.nextDouble() - 0.5) * 24.0;
+                        ez[id] += (rng.nextDouble() - 0.5) * 24.0;
+                    }
+                    if (rng.nextInt(40) == 0) {
+                        // Simulate player mounting/dismounting vehicle across tiers 0 <-> 1 <-> 2
+                        eRange[id] = ranges[rng.nextInt(ranges.length)];
+                    }
+                    core.updateEntityInput(eSlot[id], ex[id], ey[id], ez[id], eRange[id], false, eCustom[id]);
+                }
+                // Player disconnect + reconnect exercising free_list reuse
+                if (tick == 20 || tick == 45) {
+                    for (int pid = 0; pid < 15; pid++) {
+                        if (!pAlive[pid]) continue;
+                        int own = pOwnEntity[pid];
+                        pAlive[pid] = false;
+                        pendingChunks[pid].clear();
+                        core.removePlayer(pid, host);
+                        for (int id = 0; id < nextEntityId; id++) check(!seenMirror[id][pid], "stale seen after removePlayer");
+                        eAlive[own] = false;
+                        core.removeEntity(eSlot[own], host);
+                        eSlot[own] = -1;
+                        Arrays.fill(seenMirror[own], false);
+                    }
+                }
+                if (tick == 25 || tick == 50) {
+                    for (int k = 0; k < 10 && nextEntityId < MAX_E; k++) {
+                        double x = (rng.nextDouble() - 0.5) * 300.0;
+                        double z = (rng.nextDouble() - 0.5) * 300.0;
+                        int vd = 5 + rng.nextInt(7);
+                        boolean spec = rng.nextBoolean();
+                        int pid = core.addPlayer(x, z, vd, spec);
+                        check(pid < MAX_P, "reused pid from free_list");
+                        pAlive[pid] = true; px[pid] = x; pz[pid] = z; pvd[pid] = vd; pSpec[pid] = spec;
+                        int id = nextEntityId++;
+                        eAlive[id] = true; ex[id] = x; ey[id] = 64.0; ez[id] = z;
+                        eRange[id] = 512; eSelfPid[id] = pid; eCustom[id] = true; eSpecOnly[id] = spec;
+                        pOwnEntity[pid] = id;
+                        int slot = core.addEntity(x, 64.0, z, 512, pid, true, spec);
+                        eSlot[id] = slot; slotToId[slot] = id;
+                        core.updateSingleEntity(slot, host);
+                        core.updateSinglePlayer(pid, host);
+                    }
+                }
+
+                core.tick(host);
+
+                // Exhaustive brute-force vanilla oracle check on every (entity, player) pair
+                for (int id = 0; id < nextEntityId; id++) {
+                    if (!eAlive[id]) continue;
+                    int ecx = ((int) Math.floor(ex[id])) >> 4;
+                    int ecz = ((int) Math.floor(ez[id])) >> 4;
+                    for (int pid = 0; pid < MAX_P; pid++) {
+                        if (!pAlive[pid]) continue;
+                        boolean expected;
+                        if (eSelfPid[id] == pid) {
+                            expected = false;
+                        } else {
+                            double d = Math.min(eRange[id], pvd[pid] * 16);
+                            double dx = px[pid] - ex[id];
+                            double dz = pz[pid] - ez[id];
+                            boolean broadcast = !eCustom[id] || host.broadcastToPlayer(eSlot[id], pid);
+                            expected = (dx * dx + dz * dz) <= d * d
+                                && broadcast
+                                && host.isChunkTracked(pid, ecx, ecz);
+                        }
+                        boolean actualBit = core.isSeen(eSlot[id], pid);
+                        boolean actualMirror = seenMirror[id][pid];
+                        if (actualBit != expected || actualMirror != expected) {
+                            throw new AssertionError("BitsetTracker oracle mismatch (cyl=" + cylindrical
+                                + " tick=" + tick + " id=" + id + " pid=" + pid + "): expected=" + expected
+                                + " bit=" + actualBit + " mirror=" + actualMirror);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Test 2: Dynamic stride scaling beyond 512 players (600 players -> stride >= 10 words)
+        var big = new BitsetTrackerCore();
+        final int BIG_P = 600;
+        double[] bpx = new double[BIG_P], bpz = new double[BIG_P];
+        for (int p = 0; p < BIG_P; p++) {
+            bpx[p] = (p % 20) * 16.0;
+            bpz[p] = (p / 20) * 16.0;
+            int pid = big.addPlayer(bpx[p], bpz[p], 6, false);
+            check(pid == p, "sequential pid " + p);
+        }
+        check(big.stride() >= 10 && big.activeWords() == 10, "dynamic stride for 600 players");
+        boolean[][] bigSeen = new boolean[40][BIG_P];
+        BitsetTrackerCore.Host bigHost = new BitsetTrackerCore.Host() {
+            @Override public boolean isChunkTracked(int pid, int ecx, int ecz) { return true; }
+            @Override public boolean broadcastToPlayer(int entitySlot, int pid) { return true; }
+            @Override public void onSpawn(int entitySlot, int pid) { bigSeen[entitySlot][pid] = true; }
+            @Override public void onDespawn(int entitySlot, int pid) { bigSeen[entitySlot][pid] = false; }
+            @Override public void onSlotMoved(int oldSlot, int newSlot) {}
+        };
+        double[] bex = new double[40], bez = new double[40];
+        int[] br = new int[40];
+        for (int e = 0; e < 40; e++) {
+            bex[e] = (e % 10) * 32.0 + 4.0;
+            bez[e] = (e / 10) * 64.0 + 4.0;
+            br[e] = (e % 3 == 0) ? 64 : (e % 3 == 1 ? 128 : 256);
+            big.addEntity(bex[e], 64.0, bez[e], br[e], -1, false, false);
+        }
+        big.tick(bigHost);
+        for (int e = 0; e < 40; e++) {
+            for (int p = 0; p < BIG_P; p++) {
+                double d = Math.min(br[e], 6 * 16);
+                double dx = bpx[p] - bex[e], dz = bpz[p] - bez[e];
+                boolean exp = (dx * dx + dz * dz) <= d * d;
+                check(bigSeen[e][p] == exp && big.isSeen(e, p) == exp, "600-player oracle e=" + e + " p=" + p);
+            }
+        }
+        // Remove players 512..599 and verify activeWords shrinks back cleanly
+        for (int p = 512; p < BIG_P; p++) big.removePlayer(p, bigHost);
+        check(big.activeWords() == 8 && big.playerCount() == 512, "activeWords shrinks on disconnect");
     }
 }

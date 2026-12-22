@@ -15,8 +15,10 @@ Its entity module targets mob pathfinding, entity cramming, line-of-sight raycas
 
 This branch adds a network module with independent [settings](docs/NETWORK.md) and
 `/nephritis network [status|reset]` live diagnostics. The default wire format works with
-vanilla peers, adds generalized deferred Netty wakeups, lazy tick-phase flush holds
-(including `PacketProcessor` client-packet batches on `1.21.10+`), and server-side
+vanilla peers, adds a 3-Tier `BitsetSoA` entity tracker (`bitsetTracking=true`,
+4.8×–15.5× single-thread tracking speedup with 100% vanilla visibility parity and
+auto-yield to Moonrise/VMP/ServerCore), generalized deferred Netty wakeups, lazy tick-phase
+flush holds (including `PacketProcessor` client-packet batches on `1.21.10+`), and server-side
 `ParticleStatus` filtering (`1.21.4+`), plus opt-in chunk block coalescing, particle
 backpressure shedding, crowded-mob velocity/push pacing, and adaptive Netty thread scaling.
 On Java 22 or newer, the optional Rust library uses Panama for large buffers and packet groups

@@ -10,7 +10,8 @@ and `/nephritis` commands leave existing connections alone. Each setting can
 also be supplied as `-Dnephritis.network.<name>=<value>`.
 
 Use `-Dnephritis.network.enabled=false` to disable every new network hook.
-Set `packedLongs=false` to use Minecraft's long array writes, `deferWakeups=false`
+Set `packedLongs=false` to use Minecraft's long array writes, `bitsetTracking=false`
+to restore vanilla `ChunkMap` entity visibility loops, `deferWakeups=false`
 to wake Netty normally during buffered writes on 1.21+, `phaseFlush=false` to
 disable tick-phase flush holds, or `particleFilter=false` to disable server-side
 `ParticleStatus` filtering on 1.21.4+. Opt-in traffic controls

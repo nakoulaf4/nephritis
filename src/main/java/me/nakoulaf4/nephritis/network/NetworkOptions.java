@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Properties;
 
 /** Restart-scoped so that a connection never changes protocol under a pending write. */
-public record NetworkOptions(boolean serialization, boolean packedLongs, boolean tracking,
+public record NetworkOptions(boolean serialization, boolean packedLongs, boolean tracking, boolean bitsetTracking,
                              boolean flush, boolean tickFlush, boolean deferWakeups, boolean phaseFlush,
                              boolean compression, boolean nativeZlib, boolean encryption,
                              boolean batching, int codec, boolean entityColumns, boolean chunkCache,
@@ -37,6 +37,8 @@ public record NetworkOptions(boolean serialization, boolean packedLongs, boolean
         serialization=true
         packedLongs=true
         tracking=true
+        # 3-Tier BitsetSoA entity tracker (replaces O(E*P) ChunkMap scans; auto-yields to Moonrise/VMP/ServerCore).
+        bitsetTracking=true
         flush=true
         tickFlush=false
         deferWakeups=true
@@ -123,9 +125,11 @@ public record NetworkOptions(boolean serialization, boolean packedLongs, boolean
                 };
             }
         }
+        boolean tracking = enabled && !otherTracker && flag(props, "tracking", true);
+        boolean bitsetTracking = tracking && flag(props, "bitsetTracking", true);
         return new NetworkOptions(
             serialization, serialization && flag(props, "packedLongs", true),
-            enabled && !otherTracker && flag(props, "tracking", true),
+            tracking, bitsetTracking,
             flush, flush && flag(props, "tickFlush", false),
             deferWakeups, phaseFlush,
             compression, nativeZlib,

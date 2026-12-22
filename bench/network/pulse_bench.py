@@ -289,6 +289,12 @@ def write_datapack(world, scenario, clients, seconds):
     elif scenario == "phase_flush":
         setup = [f"tp Bench{i} 0 12 {i * 4}" for i in range(clients)]
         fn("start", setup + ["schedule function nb26:begin 80t"])
+    elif scenario == "tracking_heavy":
+        # 24 moving players across 384x384 world + 900 tracked armor stands (30x30 grid every 12 blocks)
+        setup = [f"tp Bench{i} {(i % 6) * 64 - 160} 12 {(i // 6) * 64 - 96}" for i in range(clients)]
+        setup += [f"summon minecraft:armor_stand {x * 12} 6 {z * 12} {{NoGravity:1b}}"
+                  for x in range(-15, 15) for z in range(-15, 15)]
+        fn("start", setup + ["schedule function nb26:begin 120t"])
     else:
         raise ValueError(scenario)
 
@@ -339,7 +345,7 @@ async def run_scenario(work, label, scenario, client_specs, seconds, extra_jvm, 
     write_datapack(world, scenario, len(client_specs), seconds)
     if (work / "ticks.csv").exists():
         (work / "ticks.csv").unlink()
-    (work / "server.properties").write_text(props_26(world_name), encoding="ascii")
+    (work / "server.properties").write_text(props_26(world_name, max_players=max(16, len(client_specs) + 4)), encoding="ascii")
     meter = (LAB / "meter3/meter.jar").resolve()
     cmd = [
         "java", "-Xms512m", "-Xmx1600m", "-XX:ActiveProcessorCount=4",
@@ -403,15 +409,25 @@ async def run_scenario(work, label, scenario, client_specs, seconds, extra_jvm, 
                     cpu0 = load.cpu_snapshot()
                 if all(p.end is not None for p in players):
                     break
-                fly_count = len(players) if scenario == "phase_flush" else (len(players) // 2 if scenario == "head2head" else 0)
+                fly_count = len(players) if scenario in ("phase_flush", "tracking_heavy") else (len(players) // 2 if scenario == "head2head" else 0)
                 for k, p in enumerate(players):
                     if tasks[k].done():
                         tasks[k].result()
                     if k < fly_count and i >= 10:
-                        phase = (i - 10) % 80
-                        x = float(phase * 4 if phase < 40 else (80 - phase) * 4)
-                        p.pos = (x, 12.0, float(k * 4))
-                        p.send(0x1E, struct.pack(">dddB", x, 12.0, float(k * 4), 0))
+                        if scenario == "tracking_heavy":
+                            bx = float((k % 6) * 64 - 160)
+                            bz = float((k // 6) * 64 - 96)
+                            phase = (i - 10) % 80
+                            dx = float(phase * 1.5 if phase < 40 else (80 - phase) * 1.5)
+                            x = bx + dx
+                            z = bz + (dx * 0.5)
+                            p.pos = (x, 12.0, z)
+                            p.send(0x1E, struct.pack(">dddB", x, 12.0, z, 0))
+                        else:
+                            phase = (i - 10) % 80
+                            x = float(phase * 4 if phase < 40 else (80 - phase) * 4)
+                            p.pos = (x, 12.0, float(k * 4))
+                            p.send(0x1E, struct.pack(">dddB", x, 12.0, float(k * 4), 0))
                     else:
                         p.send(0x20, struct.pack(">ffB", float((6 * i + k) % 360), 0.0, 0))
                 step += 0.05
@@ -564,9 +580,58 @@ def run_head2head(rounds):
               f"{statistics.median(r['chunks'] for r in sub):.0f} |")
 
 
+def run_tracking_bench(rounds):
+    neph = next((REPO / "build/releases").glob("*+mc26.1.2-universal.jar"))
+    out = LAB / "ticks/v4-tracking-26"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    profiles = {
+        "bitset_off": ([neph], ["-Dnephritis.network.bitsetTracking=false"], 0),
+        "bitset_on": ([neph], ["-Dnephritis.network.bitsetTracking=true"], 0),
+    }
+    order = paired.schedule(list(profiles.keys()), rounds, 261299)
+    for name, (mods, _, _) in profiles.items():
+        prepare_26(out / name, mods)
+    rows = []
+    for block, seq in enumerate(order, 1):
+        for pos, name in enumerate(seq, 1):
+            _, flags, codec = profiles[name]
+            label = f"b{block}"
+            print(f"Tracking block {block}/{rounds} pos {pos}: {name}...", flush=True)
+            r = asyncio.run(run_scenario(out / name, label, "tracking_heavy", [0] * 24, 20, flags, codec=codec))
+            r.update(profile=name, block=block, position=pos)
+            rows.append(r)
+            print(f"  {name} b{block}: mspt={r['mspt']} p95={r['p95']} cpu={r['cpu_cores']} "
+                  f"alloc={r['alloc_MB_s']} wire={r['wire']/1e6:.2f}MB flushes={r['flush_calls']} bg={r['other_cores']}", flush=True)
+            if r["network_status"]:
+                print(f"    {r['network_status']}", flush=True)
+    summary = {
+        "mc": "26.1.2",
+        "protocol": PROTO,
+        "scenario": "tracking_heavy (24 moving players, 900 tracked armor stands, 20s)",
+        "rounds": rounds,
+        "seed": 261299,
+        "order": order,
+        "nephritis_jar": neph.name,
+        "nephritis_sha256": hashlib.sha256(neph.read_bytes()).hexdigest(),
+        "rows": rows,
+    }
+    (out / "results.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (BENCH / "ticks/bitset-26.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print("\n=== BITSET TRACKING SUMMARY (Fabric 26.1.2, 24 moving players + 900 entities, medians across", rounds, "blocks) ===")
+    for name in ("bitset_off", "bitset_on"):
+        sub = [r for r in rows if r["profile"] == name]
+        print(f"  {name:10s}: mspt={statistics.median(r['mspt'] for r in sub):.3f}ms "
+              f"p95={statistics.median(r['p95'] for r in sub):.3f}ms "
+              f"cpu={statistics.median(r['cpu_cores'] for r in sub):.3f} "
+              f"alloc={statistics.median(r['alloc_MB_s'] for r in sub):.2f}MB/s "
+              f"flushes={statistics.median(r['flush_calls'] for r in sub):.0f}")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--mode", choices=("features", "head2head", "both"), default="both")
+    p.add_argument("--mode", choices=("features", "head2head", "tracking", "both"), default="both")
     p.add_argument("--rounds", type=int, default=4)
     p.add_argument("--only", default=None)
     args = p.parse_args()
@@ -574,3 +639,5 @@ if __name__ == "__main__":
         run_features(args.only)
     if args.mode in ("head2head", "both"):
         run_head2head(args.rounds)
+    if args.mode == "tracking":
+        run_tracking_bench(args.rounds)

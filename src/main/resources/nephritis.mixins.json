@@ -11,6 +11,8 @@
     "network.LongArrayMixin",
     "network.CompressionMixin",
     "network.TrackingMixin",
+    "network.ChunkMapMixin",
+    "network.PlayerChunkSenderMixin",
     "network.CryptMixin",
     "network.CipherMixin",
     "network.ConnectionMixin",
