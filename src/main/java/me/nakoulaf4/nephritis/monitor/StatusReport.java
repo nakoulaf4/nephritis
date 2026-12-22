@@ -13,6 +13,7 @@ import me.nakoulaf4.nephritis.entity.SensingCache;
 import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
+import me.nakoulaf4.nephritis.network.NetworkMetrics;
 import me.nakoulaf4.nephritis.pathfinding.JpsPathEngine;
 
 import java.io.IOException;
@@ -49,6 +50,7 @@ public final class StatusReport {
         lines.add("CubeCollisionFastPath: " + CubeCollisionFastPath.status());
         lines.add("ItemMergeFastPath: " + ItemMergeFastPath.status());
         lines.add("DynamicAiThrottle (DAB): " + DynamicAiThrottle.status());
+        lines.add(NetworkMetrics.summary(NephritisMixinPlugin.network()));
         lines.add("Monitor: " + MonitorManager.status());
         lines.add("Pathfinding: " + JpsPathEngine.status());
         lines.addAll(JpsPathEngine.detailLines());

@@ -52,6 +52,6 @@ Zstd и LZ4 применяются только после согласован�
 
 ## Если возник конфликт
 
-Отключите сетевой модуль и перезапустите игру. Если проблема исчезла, включайте по одному `tracking`, `serialization`, `flush` и `compression` с обычным кодеком. Параметр JVM вида `-Dnephritis.network.flush=false` имеет приоритет над файлом. При обнаружении Krypton, NEB, PulseNet и других известных замен сетевого стека модуль сам отключает свои обработчики (при обнаружении VMP уступает только `deferWakeups`).
+Отключите сетевой модуль и перезапустите игру. Если проблема исчезла, включайте по одному `tracking`, `serialization`, `flush` и `compression` с обычным кодеком. Параметр JVM вида `-Dnephritis.network.flush=false` имеет приоритет над файлом. При обнаружении `Krypton` / `Krypton FNP`, `NEB`, `PulseNet`, `VMP` и других сетевых модов Nephritis уступает **точечно** только пересекающиеся подсистемы (например, с `Krypton` / `Krypton FNP` остаются активными `BitsetSoA`, `packedLongs`, `deferWakeups`, `phaseFlush` и `particleFilter`; с `ServerCore`, `Connectivity` и `Packet Fixer` работают все оптимизации без ограничений).
 
 [Все параметры и протокол](NETWORK.md) · [Время тика (1.21.1 / DSIW)](NETWORK_TICKS.md) · [Сравнение с PulseNet и стресс-тесты 26.1.2](NETWORK_PULSE.md) · [Архив замеров](NETWORK_BENCHMARKS.md) · [Сборка](BUILDING.md)

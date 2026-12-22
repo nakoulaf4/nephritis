@@ -68,11 +68,50 @@ public record NetworkOptions(boolean serialization, boolean packedLongs, boolean
         networkThreads=0
         """;
 
+    public record Yields(
+        String pipelineCodecs,
+        String varInt,
+        String flush,
+        String lazySubmit,
+        String tracker,
+        String eventLoop,
+        String particles,
+        String mobTraffic,
+        String fullConflict
+    ) {
+        public static final Yields NONE = new Yields(null, null, null, null, null, null, null, null, null);
+
+        public String summary() {
+            var parts = new java.util.ArrayList<String>();
+            if (fullConflict != null) parts.add("all=" + fullConflict);
+            if (pipelineCodecs != null) parts.add("codecs=" + pipelineCodecs);
+            if (varInt != null) parts.add("varInt=" + varInt);
+            if (flush != null) parts.add("flush=" + flush);
+            if (lazySubmit != null) parts.add("lazySubmit=" + lazySubmit);
+            if (tracker != null) parts.add("tracker=" + tracker);
+            if (eventLoop != null) parts.add("eventLoop=" + eventLoop);
+            if (particles != null) parts.add("particles=" + particles);
+            if (mobTraffic != null) parts.add("mobTraffic=" + mobTraffic);
+            return String.join(", ", parts);
+        }
+    }
+
     public static NetworkOptions read(Path directory, String conflict, boolean otherTracker) {
         return read(directory, conflict, otherTracker, false);
     }
 
     public static NetworkOptions read(Path directory, String conflict, boolean otherTracker, boolean otherLazySubmit) {
+        return read(directory, new Yields(
+            null, null, null,
+            otherLazySubmit ? "other" : null,
+            otherTracker ? "other" : null,
+            null, null, null,
+            conflict
+        ));
+    }
+
+    public static NetworkOptions read(Path directory, Yields yields) {
+        if (yields == null) yields = Yields.NONE;
         Properties props = new Properties();
         boolean readable = true;
         try {
@@ -88,31 +127,33 @@ public record NetworkOptions(boolean serialization, boolean packedLongs, boolean
             LOG.warn("Network configuration unavailable, leaving vanilla networking active", ex);
             readable = false;
         }
-        boolean enabled = readable && flag(props, "enabled", true) && conflict == null;
-        boolean nativeAccess = enabled;
-        int codec = nativeAccess ? switch (option(props, "codec", "vanilla")) {
+        boolean enabled = readable && flag(props, "enabled", true) && yields.fullConflict() == null;
+        if (yields.fullConflict() != null) LOG.info("Yielding network hooks to {}", yields.fullConflict());
+        boolean allowCodecs = enabled && yields.pipelineCodecs() == null;
+        boolean allowDirectBatch = allowCodecs && yields.flush() == null;
+        int codec = allowDirectBatch ? switch (option(props, "codec", "vanilla")) {
             case "zstd" -> ZSTD;
             case "lz4" -> LZ4;
             default -> 0;
         } : 0;
-        if (conflict != null) LOG.info("Yielding network hooks to {}", conflict);
-        if (enabled && otherLazySubmit) LOG.info("Yielding lazy Netty submission to competing mod (keeping flush holds)");
-        boolean compression = enabled && flag(props, "compression", true);
-        boolean nativeZlib = nativeAccess && compression && flag(props, "nativeZlib", true);
-        boolean flush = enabled && flag(props, "flush", true);
-        boolean serialization = enabled && flag(props, "serialization", true);
-        boolean deferWakeups = BUFFERED_SENDS && flush && !otherLazySubmit && flag(props, "deferWakeups", true);
-        boolean phaseFlush = BUFFERED_SENDS && flush && (deferWakeups || otherLazySubmit) && flag(props, "phaseFlush", true);
-        boolean particleFilter = enabled && CLIENT_PARTICLE_STATUS && flag(props, "particleFilter", true);
-        boolean particleBackpressure = enabled && flag(props, "particleBackpressure", false);
+        boolean compression = allowCodecs && flag(props, "compression", true);
+        boolean nativeZlib = compression && flag(props, "nativeZlib", true);
+        boolean flush = enabled && yields.flush() == null && flag(props, "flush", true);
+        boolean baseSerialization = enabled && flag(props, "serialization", true);
+        boolean serialization = baseSerialization && yields.varInt() == null;
+        boolean packedLongs = baseSerialization && flag(props, "packedLongs", true);
+        boolean deferWakeups = BUFFERED_SENDS && flush && yields.lazySubmit() == null && flag(props, "deferWakeups", true);
+        boolean phaseFlush = BUFFERED_SENDS && flush && (deferWakeups || yields.lazySubmit() != null) && flag(props, "phaseFlush", true);
+        boolean particleFilter = enabled && CLIENT_PARTICLE_STATUS && yields.particles() == null && flag(props, "particleFilter", true);
+        boolean particleBackpressure = enabled && yields.particles() == null && flag(props, "particleBackpressure", false);
         int backlogShedKb = clamp(integer(props, "backlogShedKilobytes", 256), 16, 16384);
         boolean coalesceBlocks = enabled && flag(props, "coalesceBlockUpdates", false);
         int blockThreshold = clamp(integer(props, "blockCoalesceThreshold", 512), 64, 16384);
-        boolean thinMobVel = enabled && flag(props, "thinMobVelocity", false);
+        boolean thinMobVel = enabled && yields.mobTraffic() == null && flag(props, "thinMobVelocity", false);
         int mobVelInterval = clamp(integer(props, "mobVelocityInterval", 10), 2, 60);
-        boolean pacePushed = enabled && flag(props, "pacePushedMobs", false);
+        boolean pacePushed = enabled && yields.mobTraffic() == null && flag(props, "pacePushedMobs", false);
         int netThreads = 0;
-        if (enabled) {
+        if (enabled && yields.eventLoop() == null) {
             int explicit = integer(props, "networkThreads", 0);
             if (explicit > 0) {
                 netThreads = clamp(explicit, 1, 64);
@@ -125,17 +166,23 @@ public record NetworkOptions(boolean serialization, boolean packedLongs, boolean
                 };
             }
         }
-        boolean tracking = enabled && !otherTracker && flag(props, "tracking", true);
+        boolean tracking = enabled && yields.tracker() == null && flag(props, "tracking", true);
         boolean bitsetTracking = tracking && flag(props, "bitsetTracking", true);
+        if (enabled) {
+            String yieldSummary = yields.summary();
+            if (!yieldSummary.isEmpty()) {
+                LOG.info("Surgical network compat: yielding [{}] while keeping non-conflicting network optimizations active", yieldSummary);
+            }
+        }
         return new NetworkOptions(
-            serialization, serialization && flag(props, "packedLongs", true),
+            serialization, packedLongs,
             tracking, bitsetTracking,
             flush, flush && flag(props, "tickFlush", false),
             deferWakeups, phaseFlush,
             compression, nativeZlib,
-            nativeAccess && flag(props, "encryption", false),
-            enabled && flag(props, "batching", true), compression ? codec : 0,
-            enabled && flag(props, "entityColumns", true),
+            allowCodecs && flag(props, "encryption", false),
+            allowDirectBatch && flag(props, "batching", true), compression && allowDirectBatch ? codec : 0,
+            allowDirectBatch && flag(props, "entityColumns", true),
             compression && (nativeZlib || codec != 0) && flag(props, "chunkCache", false),
             particleFilter, particleBackpressure, backlogShedKb,
             coalesceBlocks, blockThreshold,

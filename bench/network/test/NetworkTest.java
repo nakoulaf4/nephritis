@@ -88,6 +88,27 @@ public final class NetworkTest {
             Files.writeString(file, "deferWakeups=true\nphaseFlush=true\n");
             var withVmp = NetworkOptions.read(root, null, true, true);
             check(!withVmp.deferWakeups() && !withVmp.tracking() && !withVmp.bitsetTracking(), "yields lazy submit and tracker to vmp");
+            var surgicalKrypton = NetworkOptions.read(root, new NetworkOptions.Yields(
+                "krypton_fnp", "krypton_fnp", null, null, null, null, null, null, null));
+            check(!surgicalKrypton.serialization() && !surgicalKrypton.compression() && !surgicalKrypton.nativeZlib()
+                && !surgicalKrypton.encryption() && surgicalKrypton.codec() == 0 && !surgicalKrypton.batching()
+                && surgicalKrypton.packedLongs() && surgicalKrypton.tracking() && surgicalKrypton.bitsetTracking()
+                && surgicalKrypton.flush() && surgicalKrypton.deferWakeups() && surgicalKrypton.phaseFlush(),
+                "surgical krypton yield keeps bitsetTracking, packedLongs, flush holds active");
+            var surgicalPulse = NetworkOptions.read(root, new NetworkOptions.Yields(
+                null, null, "pulsenet", null, null, "pulsenet", "pulsenet", "pulsenet", null));
+            check(!surgicalPulse.flush() && !surgicalPulse.deferWakeups() && !surgicalPulse.phaseFlush()
+                && !surgicalPulse.particleFilter() && surgicalPulse.networkThreads() == 0
+                && surgicalPulse.tracking() && surgicalPulse.bitsetTracking()
+                && surgicalPulse.serialization() && surgicalPulse.packedLongs()
+                && surgicalPulse.compression() && surgicalPulse.nativeZlib(),
+                "surgical pulsenet yield keeps bitsetTracking, packedLongs, nativeZlib active");
+            var surgicalVmp = NetworkOptions.read(root, new NetworkOptions.Yields(
+                null, null, null, "vmp", "vmp", "vmp", null, null, null));
+            check(!surgicalVmp.deferWakeups() && !surgicalVmp.tracking() && !surgicalVmp.bitsetTracking()
+                && surgicalVmp.networkThreads() == 0 && surgicalVmp.phaseFlush()
+                && surgicalVmp.serialization() && surgicalVmp.packedLongs() && surgicalVmp.compression(),
+                "surgical vmp yield keeps phaseFlush, packedLongs, compression active");
             Files.writeString(file, "tracking=true\nbitsetTracking=false\n");
             var noBitset = NetworkOptions.read(root, null, false);
             check(noBitset.tracking() && !noBitset.bitsetTracking(), "independent bitsetTracking switch");

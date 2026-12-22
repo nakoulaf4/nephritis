@@ -27,9 +27,9 @@ of the pre-existing mod from the network module when measuring performance.
 |---|---|---|
 | `enabled` | true | Master switch for network Mixins and negotiation |
 | `serialization` | true | VarInt and VarLong size and packed writes |
-| `packedLongs` | true | Write long arrays into pre-sized heap buffers in network byte order. Requires `serialization` |
+| `packedLongs` | true | Write long arrays into pre-sized heap buffers in network byte order (remains active even when VarInt/VarLong serialization yields to Krypton) |
 | `tracking` | true | Avoid the indirect passenger traversal on empty vanilla vehicles |
-| `bitsetTracking` | true | 3-Tier BitsetSoA entity tracker replacing $O(E \times P)$ `ChunkMap` scans with incremental per-tier `AreaMap`s, dynamic `long[]` bitsets, `AND-NOT` despawns, and `TZCNT` dirty loops. Requires `tracking` (auto-yields to Moonrise/VMP/ServerCore) |
+| `bitsetTracking` | true | 3-Tier BitsetSoA entity tracker replacing $O(E \times P)$ `ChunkMap` scans with incremental per-tier `AreaMap`s, dynamic `long[]` bitsets, `AND-NOT` despawns, and `TZCNT` dirty loops. Requires `tracking` (auto-yields to Moonrise/VMP/Async/Skein/Sable/Valkyrien Skies/C2ME-tracking) |
 | `flush` | true | Consolidate consecutive eligible flush requests on the socket event loop |
 | `deferWakeups` | true | Submit all non-terminal buffered server-thread writes via `lazyExecute` without a selector wakeup per packet. Requires `flush` and Minecraft 1.21+ |
 | `phaseFlush` | true | Lazy server-thread flush-hold windows outside `tickChildren` (`beforeTick`, `afterTick`, `pollTask` on `1.21.1`–`1.21.8` with 1 ms cap, and `PacketProcessor.processQueuedPackets()` on `1.21.10+`). Requires `flush` and Minecraft 1.21+ |
@@ -75,7 +75,7 @@ do not require each other. Live counters are available via `/nephritis network [
   implementation. This code does not cache mutable world or chunk objects.
 * For a vanilla entity with an empty passenger list, the tracked range is
   the original scaled range. With `bitsetTracking=true` (default unless Moonrise,
-  VMP, or ServerCore is installed), `BitsetEntityTracker` replaces vanilla's
+  VMP, Async, Skein, Sable, Valkyrien Skies, or C2ME entity tracking is installed), `BitsetEntityTracker` replaces vanilla's
   $O(E \times P)$ `ChunkMap.move()`, `addEntity()`, `removeEntity()`, and
   `tick()` visibility loops with a pure-Java 3-Tier SoA spatial index (`r=5` for
   <= 64-block mobs, `r=9` for <= 128-block entities, `r=vd+1` for > 128-block
@@ -213,14 +213,18 @@ existing entity simulation library has a separate lifecycle.
 
 ## Compatibility and source review
 
-The Mixin plugin yields to known competing networking implementations,
-including Krypton variants, VeloNet, NEB (`nebw`), PulseNet (`pulsenet`),
-networkop, sendpacketsrust and ViaFabric variants. When VMP is installed,
-Nephritis yields `deferWakeups` while keeping its remaining network hooks active.
-Tracker replacements such as Moonrise, VMP and
-ServerCore disable the range shortcut. An existing Netty
-`FlushConsolidationHandler` prevents adding another gate. The startup log
-records the effective flags. A mod that rewrites the pipeline after
+The Mixin plugin uses **surgical per-subsystem compatibility** instead of disabling the whole network stack when another optimization mod is installed:
+
+* **Krypton / Krypton FNP / Krypton Reprocessing / KryptonPlus**: yield only Netty pipeline codecs and VarInt/VarLong serialization; keep `BitsetEntityTracker`, `packedLongs`, `deferWakeups`, `phaseFlush`, `particleFilter`, event-loop scaling, and all entity engines active.
+* **Krypton Hybrid / VeloNet**: yield pipeline codecs, VarInt/VarLong, and flush consolidation; keep `BitsetEntityTracker`, `packedLongs`, and `particleFilter` active.
+* **NEB (`nebw`) / ViaFabric / ViaForge / ZSTD Compresser / `sendpacketsrust`**: yield only pipeline codecs; keep `BitsetEntityTracker`, VarInt/VarLong, `packedLongs`, `deferWakeups`, `phaseFlush`, and `particleFilter` active.
+* **PulseNet (`pulsenet`)**: yield flush, particles, mob traffic, event loop, and negotiated batching/codec; keep `BitsetEntityTracker`, VarInt/VarLong, `packedLongs`, and `compression`/`nativeZlib` active.
+* **VMP (`vmp`)**: yield `tracking`/`bitsetTracking`, `deferWakeups`, and `eventLoop`; keep `phaseFlush`, serialization, `packedLongs`, `compression`/`nativeZlib`, and `particleFilter` active.
+* **Moonrise / Async / Skein / Sable / Valkyrien Skies / Aeronautics / C2ME entity tracking**: yield only `tracking`/`bitsetTracking` (plus any physics/entity hooks where required); keep Netty flush, compression, and serialization active.
+* **Connectivity / ServerCore**: no overlap with Nephritis's network or entity-tracking hooks; all Nephritis network optimizations remain active.
+
+An existing Netty `FlushConsolidationHandler` prevents adding another gate. The startup log
+and `/nephritis status` record the exact active flags and yielded subsystems. A mod that rewrites the pipeline after
 negotiation may require `codec=vanilla`. Verify each modpack's combination
 of network Mixins before deployment.
 

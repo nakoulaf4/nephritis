@@ -39,6 +39,10 @@ dependencies {
     modCompileOnly("com.terraformersmc:modmenu:${property("modmenu_version")}")
 }
 
+configurations.named("compileClasspath") {
+    resolutionStrategy.force("net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7")
+}
+
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release.set(javaVer)

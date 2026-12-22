@@ -125,6 +125,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     private static volatile String detectedMoonrise;
     private static volatile String detectedSectionFlow;
     private static volatile NetworkOptions network;
+    private static volatile NetworkOptions.Yields networkYields = NetworkOptions.Yields.NONE;
     private static final Set<String> SKIPPED_MIXINS = Collections.synchronizedSet(new LinkedHashSet<>());
 
     @Override
@@ -172,7 +173,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         String simpleName = simpleName(mixinClassName);
         if (mixinClassName.contains(".mixin.network.")) {
             NetworkOptions settings = network();
-            return switch (simpleName) {
+            boolean apply = switch (simpleName) {
                 case "IntegerMixin", "LongMixin" -> settings.serialization();
                 case "LongArrayMixin" -> settings.packedLongs();
                 case "TrackingMixin" -> settings.tracking();
@@ -195,6 +196,10 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                 case "ListenerAccess" -> settings.codec() != 0 || settings.particleBackpressure();
                 default -> false;
             };
+            if (!apply && isNetworkMixinYielded(simpleName)) {
+                SKIPPED_MIXINS.add("network." + simpleName);
+            }
+            return apply;
         }
         //? if !forge {
         /*if ("ForgeHopperExtractHintMixin".equals(simpleName)) {
@@ -348,6 +353,8 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         if (detectedSublevelPhysics != null) notes.add("sublevel-physics=" + detectedSublevelPhysics);
         if (detectedMoonrise != null) notes.add("moonrise=" + detectedMoonrise);
         if (detectedSectionFlow != null) notes.add("sectionflow=" + detectedSectionFlow);
+        String netYield = networkYields.summary();
+        if (!netYield.isEmpty()) notes.add("network-yield={" + netYield + "}");
         if (notes.isEmpty()) return "none";
         return String.join(", ", notes);
     }
@@ -454,15 +461,32 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                 : detectAnyMod(ASYNC_ENTITY_MOD_IDS);
             detectedMoonrise = detectAnyMod(MOONRISE_MOD_IDS);
             detectedSectionFlow = detectAnyMod(SECTIONFLOW_MOD_IDS);
-            String conflict = detectAnyMod(Set.of("krypton", "krypton_fnp", "krypton_hybrid",
-                "kryptonhybrid", "krypton_reprocessing", "velonet", "kryptonplus", "neb", "nebw",
-                "notenoughbandwidth", "networkop", "zstd_compresser", "zstdcompresser",
-                "sendpacketsrust", "viafabric", "viafabricplus", "viaforge", "connectivity", "pulsenet"));
-            boolean otherLazySubmit = detectAnyMod(Set.of("vmp")) != null;
-            boolean otherTracker = detectedMoonrise != null || detectedAsyncEntity != null
-                || detectedSublevelPhysics != null
-                || detectAnyMod(Set.of("vmp", "servercore", "c2me-opts-entity-tracking")) != null;
-            network = NetworkOptions.read(configDirectory(), conflict, otherTracker, otherLazySubmit);
+            String yieldCodecs = detectAnyMod(Set.of(
+                "krypton", "krypton_fnp", "krypton_hybrid", "kryptonhybrid", "krypton_reprocessing",
+                "velonet", "kryptonplus", "neb", "nebw", "notenoughbandwidth", "networkop",
+                "zstd_compresser", "zstdcompresser", "sendpacketsrust",
+                "viafabric", "viafabricplus", "viaforge"
+            ));
+            String yieldVarInt = detectAnyMod(Set.of(
+                "krypton", "krypton_fnp", "krypton_hybrid", "kryptonhybrid",
+                "krypton_reprocessing", "velonet", "kryptonplus"
+            ));
+            String yieldFlush = detectAnyMod(Set.of(
+                "krypton_hybrid", "kryptonhybrid", "velonet", "pulsenet"
+            ));
+            String yieldLazySubmit = detectAnyMod(Set.of("vmp"));
+            String yieldEventLoop = detectAnyMod(Set.of("vmp", "pulsenet"));
+            String yieldParticles = detectAnyMod(Set.of("pulsenet"));
+            String yieldMobTraffic = detectAnyMod(Set.of("pulsenet"));
+            String yieldTracker = detectedMoonrise != null ? detectedMoonrise
+                : detectedAsyncEntity != null ? detectedAsyncEntity
+                : detectedSublevelPhysics != null ? detectedSublevelPhysics
+                : detectAnyMod(Set.of("vmp", "c2me-opts-entity-tracking"));
+            networkYields = new NetworkOptions.Yields(
+                yieldCodecs, yieldVarInt, yieldFlush, yieldLazySubmit,
+                yieldTracker, yieldEventLoop, yieldParticles, yieldMobTraffic, null
+            );
+            network = NetworkOptions.read(configDirectory(), networkYields);
             LOGGER.info("Nephritis network configuration {}", network);
             initialized = true;
         }
@@ -664,6 +688,22 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         } catch (IOException | RuntimeException | LinkageError ignored) {
             return false;
         }
+    }
+
+    private static boolean isNetworkMixinYielded(String simpleName) {
+        NetworkOptions.Yields y = networkYields;
+        if (y.fullConflict() != null) return true;
+        return switch (simpleName) {
+            case "IntegerMixin", "LongMixin" -> y.varInt() != null;
+            case "TrackingMixin", "ChunkMapMixin", "PlayerChunkSenderMixin" -> y.tracker() != null;
+            case "CompressionMixin", "CryptMixin", "CipherMixin" -> y.pipelineCodecs() != null;
+            case "ServerTickMixin", "ServerTickEndMixin", "FlushScopeMixin" -> y.flush() != null;
+            case "BufferedSendMixin" -> y.flush() != null || y.lazySubmit() != null;
+            case "ParticleFilterMixin" -> y.particles() != null;
+            case "MobVelocityMixin", "MobPushMixin" -> y.mobTraffic() != null;
+            case "EventLoopMixin", "EventLoopHolderAccess" -> y.eventLoop() != null;
+            default -> false;
+        };
     }
 
     private static String simpleName(String fqcn) {
