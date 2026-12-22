@@ -17,6 +17,7 @@ import io.netty.util.concurrent.SingleThreadEventExecutor;
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
-/** Run via :26.1.2-fabric:networkTest, with -PwithNetworkNative for Panama tests. */
+/** Run via :26.1.2-fabric:networkTest, with -PwithNetworkNative for JNI native tests. */
 public final class NetworkTest {
     private static final Random RANDOM = new Random(91027);
 
@@ -35,7 +36,7 @@ public final class NetworkTest {
 
     public static void main(String[] args) throws Exception {
         boolean nativeCode = NetworkNative.available();
-        check(args.length == 0 || nativeCode, "Expected a working Panama library");
+        check(args.length == 0 || nativeCode, "Expected a working JNI network library");
         options();
         integers();
         packedLongs();
@@ -51,6 +52,7 @@ public final class NetworkTest {
         retirement();
         reentrantWrites();
         if (nativeCode) {
+            jniBufferOffsets();
             zlib(true);
             ciphers();
             cacheKeys();
@@ -94,8 +96,8 @@ public final class NetworkTest {
                 + "mobVelocityInterval=15\npacePushedMobs=true\nparticleBackpressure=true\n"
                 + "backlogShedKilobytes=512\nnetworkThreads=8\n");
             var enabled = NetworkOptions.read(root, null, false);
-            check((Runtime.version().feature() >= 22) == (enabled.codec() == NetworkOptions.ZSTD
-                && enabled.encryption() && enabled.chunkCache()), "stable Panama gate");
+            check(enabled.codec() == NetworkOptions.ZSTD && enabled.encryption() && enabled.chunkCache(),
+                "JNI native options available on Java 17/21/25");
             check(enabled.coalesceBlockUpdates() && enabled.blockCoalesceThreshold() == 1024
                 && enabled.thinMobVelocity() && enabled.mobVelocityInterval() == 15
                 && enabled.pacePushedMobs() && enabled.particleBackpressure()
@@ -289,6 +291,44 @@ public final class NetworkTest {
             check(buf.readUnsignedByte() == (remaining == 0 ? b : b | 128), "wire representation");
         } while (remaining != 0);
         check(!buf.isReadable(), "trailing bytes");
+    }
+
+    private static void jniBufferOffsets() {
+        byte[] payload = new byte[]{4, 0x11, 0x22, 0x33, 0x44, 4, 0x55, 0x66, 0x77, (byte) 0x88};
+        ByteBuffer src = ByteBuffer.allocateDirect(64);
+        for (int i = 0; i < 64; i++) src.put(i, (byte) 0xAA);
+        src.position(7).limit(7 + payload.length);
+        src.slice().put(payload);
+
+        ByteBuffer dst = ByteBuffer.allocateDirect(256);
+        for (int i = 0; i < 256; i++) dst.put(i, (byte) 0xBB);
+        dst.position(13).limit(13 + 128);
+
+        int zstdLen = NetworkNative.invoke(NetworkNative.ZSTD, src, dst, null);
+        check(zstdLen > 0, "JNI ZSTD with non-zero positions");
+        check(dst.get(12) == (byte) 0xBB, "JNI must not overwrite before dst.position()");
+
+        ByteBuffer packed = dst.duplicate();
+        packed.position(13).limit(13 + zstdLen);
+        ByteBuffer decoded = ByteBuffer.allocateDirect(64);
+        for (int i = 0; i < 64; i++) decoded.put(i, (byte) 0xCC);
+        decoded.position(5).limit(5 + payload.length);
+        ByteBuffer index = ByteBuffer.allocateDirect(64);
+        index.position(4).limit(4 + 16);
+
+        int outLen = NetworkNative.invoke(NetworkNative.UNZSTD, packed, decoded, index);
+        check(outLen == payload.length, "JNI UNZSTD exact length with non-zero positions");
+        check(decoded.get(4) == (byte) 0xCC, "JNI UNZSTD guard byte");
+        byte[] actual = new byte[payload.length];
+        decoded.duplicate().get(actual);
+        check(Arrays.equals(payload, actual), "JNI UNZSTD payload equality");
+        check(index.getInt(4) == 1 && index.getInt(8) == 6 && index.getInt(12) == 4 && index.getInt(16) == 4,
+            "JNI UNZSTD index table at non-zero aux position");
+
+        // Reject non-direct and read-only buffers safely
+        check(NetworkNative.invoke(NetworkNative.ZLIB, ByteBuffer.wrap(payload), dst, null) == -1, "reject heap input");
+        check(NetworkNative.invoke(NetworkNative.ZLIB, src, ByteBuffer.allocate(128), null) == -1, "reject heap output");
+        check(NetworkNative.invoke(NetworkNative.ZLIB, src, dst.asReadOnlyBuffer(), null) == -1, "reject read-only output");
     }
 
     private static void zlib(boolean nativeCode) throws Exception {

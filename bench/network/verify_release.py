@@ -101,6 +101,8 @@ def check(directory, targets, distribution=None):
                         binary = jar.read("assets/nephritis/natives/" + platform + "/" + LIBRARIES[platform])
                         check_architecture(platform, binary)
                         require(b"nephritis_net_v1" in binary, f"No network entry point in {platform}")
+                        require(b"Java_me_nakoulaf4_nephritis_network_NetworkNative_callNative" in binary,
+                                f"No JNI entry point in {platform}")
                         digest = hashlib.sha256(binary).hexdigest()
                         require(digest == fingerprints.setdefault(platform, digest), f"Mixed builds on {platform}")
                         if distribution:

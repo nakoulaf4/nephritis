@@ -51,7 +51,7 @@ val modVersion = property("mod_version") as String
 val networkResources = layout.buildDirectory.dir("networkResources")
 val buildNetworkNative = tasks.register("buildNetworkNative") {
     group = "build"
-    description = "Build the standalone Panama network codecs for the current host."
+    description = "Build the standalone JNI network codecs for the current host."
     val crate = file("rust/nephritis_net")
     inputs.files(fileTree(crate) { exclude("target/**") })
     outputs.dir(networkResources)

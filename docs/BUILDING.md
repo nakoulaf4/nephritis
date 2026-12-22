@@ -7,7 +7,7 @@ Nephritis uses **Stonecutter `0.10.1`** on **Gradle `9.9.4`** with **ModDevGradl
 - **Java 25** to run Gradle and build `26.1.2`
 - **Java 21** toolchain for `1.21.1`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11`
 - **Java 17** toolchain for `1.20.1`
-- **Rust stable and a C compiler** for `rust/nephritis_net` when packaging the Panama codecs.
+- **Rust stable and a C compiler** for `rust/nephritis_net` when packaging the JNI network codecs.
   The existing entity library has its own build under `rust/nephritis_native`.
 
 Gradle's Foojay toolchain resolver is enabled in `settings.gradle.kts`, or you can point Gradle directly at local JDK installs with `-Porg.gradle.java.installations.paths=...`.
@@ -36,10 +36,11 @@ paths to work when the flag is set. The [benchmark harness](../bench/network/REA
 is separate from the mod and has no runtime dependency on the test agent.
 
 The mod keeps the target Minecraft version's Java baseline. Networking uses
-the stable FFM API on Java 22 and later, with Java fallbacks on 17 and 21.
-For the classpath launcher use `--enable-native-access=ALL-UNNAMED`. A named
-module launcher can report a separate native access warning for `nephritis`.
-Check the startup log for `Nephritis network FFM ready` on first native use.
+zero-copy direct-`ByteBuffer` JNI across Java 17, 21, and 25, with pure-Java
+fallbacks when no matching binary is bundled or native access is denied.
+On Java 24+, pass `--enable-native-access=ALL-UNNAMED` to suppress the JVM's
+restricted-JNI warning (or grant access to the named module if applicable).
+Check the startup log for `Nephritis network JNI ready` on first native use.
 
 ### Checking the network distribution
 

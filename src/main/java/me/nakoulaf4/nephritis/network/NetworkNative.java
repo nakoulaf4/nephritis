@@ -3,22 +3,18 @@ package me.nakoulaf4.nephritis.network;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
-import java.lang.reflect.Array;
-import java.nio.Buffer;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Stable Panama ABI (JDK 22+). Resolve the types once at bootstrap so the same
- * mod class files verify on the original Java 17 and 21 launchers.
+ * Direct-ByteBuffer JNI bridge for the standalone Rust network codecs (Java 17/21/25).
  */
 public final class NetworkNative {
     private static final Logger LOG = LoggerFactory.getLogger("NephritisNetwork");
@@ -26,102 +22,121 @@ public final class NetworkNative {
     static final int ENCRYPT = 6, DECRYPT = 7, ENTITY_ZSTD = 8, ENTITY_LZ4 = 9;
     static final int CLASSIFIED_ZSTD = 10, CLASSIFIED_LZ4 = 11;
     static final int CHUNK_ZLIB = 12, CHUNK_ZSTD = 13, CHUNK_LZ4 = 14;
+    private static final int PROBE = 0x4e500001;
     private static final ByteBuffer EMPTY = ByteBuffer.allocateDirect(0);
     private static final AtomicBoolean WARNED = new AtomicBoolean();
-    private static final MethodHandle CALL = load();
+    private static final boolean AVAILABLE = load();
 
     private NetworkNative() {}
 
     public static boolean available() {
-        return CALL != null;
+        return AVAILABLE;
     }
 
     static int invoke(int op, ByteBuffer input, ByteBuffer output, ByteBuffer extra) {
         if (extra == null) extra = EMPTY;
-        if (CALL == null || !input.isDirect() || !output.isDirect() || output.isReadOnly()
-            || !extra.isDirect() || extra.isReadOnly()) return -1;
+        if (!AVAILABLE || input == null || output == null || !input.isDirect() || !output.isDirect()
+            || output.isReadOnly() || !extra.isDirect() || extra.isReadOnly()) return -1;
         try {
-            return (int) CALL.invokeExact(op, input, input.remaining(), output, output.remaining(), extra, extra.remaining());
+            return callNative(
+                op,
+                input, input.position(), input.remaining(),
+                output, output.position(), output.remaining(),
+                extra, extra.position(), extra.remaining()
+            );
         } catch (Throwable ex) {
             if (ex instanceof Error error && !(error instanceof LinkageError)) throw error;
             // Outbound callers have not consumed input or committed stream state yet.
             // A received negotiated frame cannot safely be reinterpreted as zlib.
-            if (WARNED.compareAndSet(false, true)) LOG.warn("Network FFM call failed", ex);
+            if (WARNED.compareAndSet(false, true)) LOG.warn("Network JNI call failed", ex);
             return -1;
         }
     }
 
-    private static MethodHandle load() {
-        if (Runtime.version().feature() < 22) return null;
+    private static native int callNative(
+        int op,
+        ByteBuffer input, int inputPos, int inputLen,
+        ByteBuffer output, int outputPos, int outputLen,
+        ByteBuffer extra, int extraPos, int extraLen
+    );
+
+    private static boolean load() {
         try {
-            String arch = System.getProperty("os.arch").toLowerCase(Locale.ROOT);
-            String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+            String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+            String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
             String stem = os.startsWith("windows") ? "windows" : os.startsWith("linux") ? "linux"
                 : os.startsWith("mac") ? "macos" : null;
-            if (stem == null) return null;
+            if (stem == null) return false;
             if (arch.equals("aarch64") || arch.equals("arm64")) stem += "-aarch64";
-            else if (!arch.equals("amd64") && !arch.equals("x86_64")) return null;
+            else if (!arch.equals("amd64") && !arch.equals("x86_64")) return false;
             String name = System.mapLibraryName("nephritis_net");
             String resource = "/assets/nephritis/natives/" + stem + "/" + name;
-            Path path;
+            byte[] bytes;
             try (var in = NetworkNative.class.getResourceAsStream(resource)) {
                 if (in == null) {
                     LOG.info("No bundled {} for {}, using vanilla network codecs", name, stem);
-                    return null;
+                    return false;
                 }
-                Path dir = Files.createTempDirectory("nephritis-net-");
-                dir.toFile().deleteOnExit();
-                path = dir.resolve(name);
-                Files.copy(in, path, StandardCopyOption.REPLACE_EXISTING);
-                path.toFile().deleteOnExit();
+                bytes = in.readAllBytes();
             }
-            MethodHandle handle = bind(path);
-            int version = (int) handle.invokeExact(0, EMPTY, 0, EMPTY, 0, EMPTY, 0);
-            if (version != 0x4e500001) throw new IllegalStateException("Unexpected network ABI");
-            LOG.info("Nephritis network FFM ready ({})", stem);
-            return handle;
+            Path path = extractLibrary(name, bytes);
+            System.load(path.toAbsolutePath().toString());
+            int version = callNative(0, EMPTY, 0, 0, EMPTY, 0, 0, EMPTY, 0, 0);
+            if (version != PROBE) throw new IllegalStateException("Unexpected network ABI: " + version);
+            LOG.info("Nephritis network JNI ready ({})", stem);
+            return true;
         } catch (Throwable ex) {
             if (ex instanceof VirtualMachineError error) throw error;
-            LOG.warn("Network FFM unavailable, keeping vanilla codecs: {}", ex.toString());
-            return null;
+            LOG.warn("Network JNI unavailable, keeping vanilla codecs: {}", ex.toString());
+            return false;
         }
     }
 
-    private static MethodHandle bind(Path path) throws ReflectiveOperationException {
-        Class<?> arena = Class.forName("java.lang.foreign.Arena");
-        Class<?> lookup = Class.forName("java.lang.foreign.SymbolLookup");
-        Class<?> linker = Class.forName("java.lang.foreign.Linker");
-        Class<?> segment = Class.forName("java.lang.foreign.MemorySegment");
-        Class<?> layout = Class.forName("java.lang.foreign.MemoryLayout");
-        Class<?> values = Class.forName("java.lang.foreign.ValueLayout");
-        Class<?> descriptor = Class.forName("java.lang.foreign.FunctionDescriptor");
-        Object options = Array.newInstance(Class.forName("java.lang.foreign.Linker$Option"), 0);
-        // Windows locks a loaded DLL. Release the shared scope before the VM's
-        // delete-on-exit pass. Arena.close also protects any in-flight downcall.
-        var scope = (AutoCloseable) arena.getMethod("ofShared").invoke(null);
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+    private static Path extractLibrary(String name, byte[] bytes) throws IOException {
+        String hash = sha256(bytes);
+        String shortHash = hash.substring(0, 12);
+        int dot = name.lastIndexOf('.');
+        String prefix = dot > 0 ? name.substring(0, dot) : name;
+        String ext = dot > 0 ? name.substring(dot) : "";
+        Path dir = Path.of(System.getProperty("java.io.tmpdir"), "nephritis-net", "v1");
+        Files.createDirectories(dir);
+        Path target = dir.resolve(prefix + "-" + shortHash + ext);
+        if (matches(target, bytes.length, hash)) return target;
+        Path tmp = Files.createTempFile(dir, prefix + "-", ext + ".tmp");
+        try {
+            Files.write(tmp, bytes);
             try {
-                scope.close();
-            } catch (Exception busy) {
-                // A still active connection can be finishing a write during shutdown.
-                LOG.debug("Network library still in use at shutdown", busy);
+                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException atomicFailure) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
             }
-        }, "Nephritis network shutdown"));
-        Object library = lookup.getMethod("libraryLookup", Path.class, arena).invoke(null, path, scope);
-        Object function = ((Optional<?>) lookup.getMethod("find", String.class)
-            .invoke(library, "nephritis_net_v1")).orElseThrow();
-        Object integer = values.getField("JAVA_INT").get(null);
-        Object pointer = values.getField("ADDRESS").get(null);
-        Object args = Array.newInstance(layout, 7);
-        for (int i = 0; i < 7; i++) Array.set(args, i, i % 2 == 0 ? integer : pointer);
-        Object type = descriptor.getMethod("of", layout, args.getClass()).invoke(null, integer, args);
-        Object abi = linker.getMethod("nativeLinker").invoke(null);
-        MethodHandle call = (MethodHandle) linker.getMethod("downcallHandle", segment, descriptor, options.getClass())
-            .invoke(abi, function, type, options);
-        MethodHandle ofBuffer = MethodHandles.publicLookup()
-            .findStatic(segment, "ofBuffer", MethodType.methodType(segment, Buffer.class))
-            .asType(MethodType.methodType(segment, ByteBuffer.class));
-        for (int i = 1; i < 7; i += 2) call = MethodHandles.filterArguments(call, i, ofBuffer);
-        return call;
+            return target;
+        } catch (IOException moveFailure) {
+            if (matches(target, bytes.length, hash)) return target;
+            Path fallback = Files.createTempFile(dir, prefix + "-" + shortHash + "-", ext);
+            Files.write(fallback, bytes);
+            fallback.toFile().deleteOnExit();
+            return fallback;
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    private static boolean matches(Path path, int expectedLength, String expectedHash) throws IOException {
+        return Files.isRegularFile(path)
+            && Files.size(path) == expectedLength
+            && expectedHash.equalsIgnoreCase(sha256(Files.readAllBytes(path)));
+    }
+
+    private static String sha256(byte[] data) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) sb.append(Character.forDigit((b >>> 4) & 0xf, 16))
+                .append(Character.forDigit(b & 0xf, 16));
+            return sb.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 }

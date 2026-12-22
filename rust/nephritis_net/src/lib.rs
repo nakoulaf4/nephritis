@@ -7,6 +7,7 @@ use std::{cell::RefCell, panic::catch_unwind, slice};
 mod batch;
 mod chunks;
 mod columns;
+mod jni;
 
 const MAX_IO: usize = 9 << 20;
 const PROBE: i32 = 0x4e500001;
@@ -76,7 +77,7 @@ fn overlaps(a: usize, len: usize, b: usize, size: usize) -> bool {
     len != 0 && size != 0 && a < b.saturating_add(size) && b < a.saturating_add(len)
 }
 
-/// One FFM downcall per batch or large buffer. Returns -1 on failure.
+/// Synchronous C ABI entry point per batch or large buffer. Returns -1 on failure.
 ///
 /// # Safety
 /// The caller owns three disjoint, live, initialized byte ranges for the duration

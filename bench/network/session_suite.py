@@ -15,7 +15,7 @@ from suite import BENCH, counters, quiet, sha256
 
 
 # Reuse a clean loader directory from the main comparison for each profile.
-# Only "encryption" changes within the JCE/Panama pairs.
+# Only "encryption" changes within the JCE/JNI pairs.
 CASES = {
     "fabric": ("fabric", 0, []),
     "krypton": ("krypton", 0, []),
@@ -89,8 +89,11 @@ def measure(args, base, profile, run):
             raise ValueError(f"Missing encrypted clients in {sample}")
         if bool(row.get("compressed_frames")) != bool(codec):
             raise ValueError(f"Unexpected wire codec in {sample}")
-        if profile in ("ffm", "zffm") and ("encryption=true" not in log or "network FFM ready" not in log):
-            raise ValueError(f"Missing FFM configuration in {sample}")
+        if profile in ("ffm", "zffm") and (
+            "encryption=true" not in log
+            or ("network JNI ready" not in log and "network FFM ready" not in log)
+        ):
+            raise ValueError(f"Missing native cipher configuration in {sample}")
         if base["max_other_cores"] is not None and row["other_cores"] > base["max_other_cores"]:
             print("Excluded due to host load", profile, label, flush=True)
             continue

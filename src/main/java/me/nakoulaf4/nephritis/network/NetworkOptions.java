@@ -89,7 +89,7 @@ public record NetworkOptions(boolean serialization, boolean packedLongs, boolean
             readable = false;
         }
         boolean enabled = readable && flag(props, "enabled", true) && conflict == null;
-        boolean nativeAccess = enabled && Runtime.version().feature() >= 22;
+        boolean nativeAccess = enabled;
         int codec = nativeAccess ? switch (option(props, "codec", "vanilla")) {
             case "zstd" -> ZSTD;
             case "lz4" -> LZ4;

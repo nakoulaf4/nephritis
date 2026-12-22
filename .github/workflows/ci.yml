@@ -19,7 +19,7 @@ jobs:
         env:
           RUSTFLAGS: -D warnings
         run: cargo test --release
-      - name: Check Panama network codecs
+      - name: Check JNI network codecs
         working-directory: rust/nephritis_net
         run: |
           cargo fmt --check

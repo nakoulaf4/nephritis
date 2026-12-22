@@ -10,7 +10,7 @@ Nephritis is licensed under the **GNU General Public License v3.0 (GPL-3.0-only)
 
 ## Network module
 
-The Java adapter, wire format, Rust FFM bridge, and clean-room Netty optimizations are GPL-3.0-only code.
+The Java adapter, wire format, Rust JNI bridge, and clean-room Netty optimizations are GPL-3.0-only code.
 `BlockCoalescer` (opt-in chunk-level block-update coalescing) is adapted under GPL-3.0 from
 [Pulse](https://github.com/Pulse-MC/Pulse) (`PulseBuffer.java`) and modified in Nephritis with
 an immediate non-block ordering barrier, fake-block/state-mismatch skip, and version-independent

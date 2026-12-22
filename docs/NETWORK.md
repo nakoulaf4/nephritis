@@ -9,8 +9,8 @@ client may receive different valid DEFLATE bytes for the same packet.
 
 For a direct connection between two Nephritis installations, use the same
 `codec=zstd` or `codec=lz4` in both copies of
-`config/nephritis-network.properties`. Both ends need Java 22 or newer, a
-matching library and an active Minecraft compression pipeline. See
+`config/nephritis-network.properties`. Both ends need a matching bundled native
+JNI library (supported on Java 17, 21, and 25) and an active Minecraft compression pipeline. See
 [building and native access](BUILDING.md). A missing capability, different
 codecs or an unmodified peer keeps the connection on the standard protocol.
 Keep the vanilla codec behind a proxy, packet translator or any middlebox
@@ -136,7 +136,7 @@ do not require each other. Live counters are available via `/nephritis network [
 * The zlib writer uses NIO views when possible. Direct inputs of at least
   8 KiB can use an independent libdeflate stream. Each standard frame still
   carries its original uncompressed length. Small writes stay in Java.
-  Incompatible buffers and thresholds fall back to Minecraft. FFM failure
+  Incompatible buffers and thresholds fall back to Minecraft. Native JNI failure
   before commit leaves the input available to the Java deflater.
 * AES-128/CFB8 uses RustCrypto for sending and the batched
   `ghast_protocol::crypto::Cfb8Decryptor` for receiving. The receiver
@@ -201,12 +201,15 @@ before Java gets the offsets and lengths as separate contiguous arrays.
 Malformed negotiated frames fail closed. Reinterpreting their bytes as a
 vanilla packet would risk partial dispatch and desynchronization.
 
-The network library exports one synchronous C ABI entry point. The Java
-adapter resolves the stable Panama methods once and invokes a bound method
-handle with direct buffers. The library borrows disjoint ranges only while
-the call is active. No Rust thread, JNI network bridge, world pointer,
-Java callback, server loop or connection state is required. The existing
-entity simulation library has a separate lifecycle.
+The network library exports a zero-dependency direct-`ByteBuffer` JNI entry point
+(`Java_me_nakoulaf4_nephritis_network_NetworkNative_callNative`) backed by one
+synchronous C ABI entry point (`nephritis_net_v1`). The Java adapter extracts
+and loads the library once via `System.load` (content-addressed in `java.io.tmpdir`)
+and passes direct `ByteBuffer` slices with explicit `(position, remaining)` bounds
+on Java 17, 21, and 25. The library borrows disjoint ranges only while the call is
+active via `GetDirectBufferAddress`/`GetDirectBufferCapacity`. No Rust thread,
+world pointer, Java callback, server loop or connection state is required. The
+existing entity simulation library has a separate lifecycle.
 
 ## Compatibility and source review
 
@@ -227,7 +230,7 @@ revisions. The choices below apply to those revisions.
 | Reference | Decision |
 |---|---|
 | Krypton and Krypton Hybrid | Use one gate, explicit barriers, bounded groups, pooled buffers and class-based eligibility. Hybrid's reviewed compression enum offers zlib and Zstd. Keep tracking semantics in Minecraft. |
-| VeloNet | Its cipher Mixin uses JCE buffer updates. Use direct buffers and direction-specific state. The network library uses FFM throughout. |
+| VeloNet | Its cipher Mixin uses JCE buffer updates. Use direct buffers and direction-specific state. The network library uses zero-copy direct-`ByteBuffer` JNI throughout. |
 | NotEnoughBandwidth | Group already encoded packet bodies around flush boundaries. Avoid stateful chunk deltas and changes to the player's loading radius. |
 | [networkop](https://www.curseforge.com/minecraft/mc-mods/networkop) and [ZSTD Compresser](https://modrinth.com/plugin/zstd-compresser/version/IeJnb2hx) | Public ideas about grouping and compression only. The envelope and grouping logic are independent. |
 | Supplied sendpacketsrust archive | Static inspection of the bundled classes showed JNI LZ4 entry points and a Java fallback. This overlaps with block compression. No archive code, library or UI is used. |

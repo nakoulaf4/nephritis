@@ -19,7 +19,7 @@ disable tick-phase flush holds, or `particleFilter=false` to disable server-side
 `networkThreadPerPlayer`/`networkThreads`) default to vanilla behavior.
 The default protocol works with an unmodified peer. Only use `codec=zstd` or
 `codec=lz4` on direct connections where both ends have the same codec and the
-Panama library available. See [network settings and fallbacks](NETWORK.md).
+native JNI network library available. See [network settings and fallbacks](NETWORK.md).
 
 ## Presets
 
