@@ -351,3 +351,15 @@ generated ciphertext. Each trial processes 2 MiB. Timings include creating
 the decryptor and copying the input for the in-place adapter. Four warmup
 rounds precede nine measured rounds. The program checks the plaintext
 after each trial.
+
+## Fabric 26.1.2, PulseNet & BitsetSoA benchmarks
+
+* **One-way movement arrival latency (`1.21.1`):** Build `bench/network/arrival/build.ps1`
+  and run `python -B bench/network/arrival/measure.py` (produces `ticks/arrival.json`).
+* **Fabric `26.1.2` feature stress, head-to-head vs PulseNet, and 24-player tracking:**
+  Run `python -B bench/network/pulse_bench.py --mode features|head2head|tracking --rounds 8`
+  (produces `ticks/v3-features.json`, `ticks/pulsenet-26.json`, `ticks/bitset-26.json`).
+* **Pure-Java 3-Tier `BitsetSoA` microbenchmark & oracle:**
+  Compile and run `bench/network/test/BitsetTrackerBench.java` together with
+  `src/main/java/me/nakoulaf4/nephritis/network/BitsetTrackerCore.java` on Java 25.
+  Live server oracle verification is controlled via `-Dnephritis.network.verifyTracking=true`.

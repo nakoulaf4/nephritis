@@ -7,27 +7,19 @@
   <em><strong>N</strong>ative <strong>E</strong>ntity <strong>P</strong>erformance &amp; <strong>H</strong>ybrid <strong>R</strong>ust <strong>I</strong>ndexing for <strong>T</strong>ick-<strong>I</strong>ntensive <strong>S</strong>ervers</em>
 </p>
 
-Nephritis is an entity-focused server- and client-side performance mod for Minecraft (`1.20.1` through `26.1.2`) targeting Forge, NeoForge, and Fabric from a single Stonecutter codebase.
+Nephritis is an entity and network performance mod for Minecraft (`1.20.1` through `26.1.2`) targeting Forge, NeoForge, and Fabric from a single Stonecutter codebase.
 
-Its entity module targets mob pathfinding, entity cramming, line-of-sight raycasts, fluid section scans, supporting-block lookups, typed entity queries, item-merge scans and optional distance-based AI throttling (DAB). The original entity library loads via JNI on Windows x64, Linux x64/ARM64 and macOS ARM64 with a Java fallback. It is independent of the network library.
+Its entity module accelerates mob pathfinding, entity cramming, line-of-sight raycasts, fluid section scans, supporting-block lookups, typed entity queries, item-merge scans, and optional distance-based AI throttling (DAB), backed by a JNI Rust SIMD library on Windows x64, Linux x64/ARM64, and macOS ARM64 with a pure-Java fallback. Its independent network module accelerates entity visibility tracking (`BitsetSoA 3-Tier`), Netty flush/wakeup batching, chunk serialization, and native Panama FFM compression/codecs on Java 22+ while remaining 100% compatible with unmodified vanilla clients by default.
 
-## Networking
+## Networking & Entity Tracking
 
-This branch adds a network module with independent [settings](docs/NETWORK.md) and
-`/nephritis network [status|reset]` live diagnostics. The default wire format works with
-vanilla peers, adds a 3-Tier `BitsetSoA` entity tracker (`bitsetTracking=true`,
-4.8×–15.5× single-thread tracking speedup with 100% vanilla visibility parity and
-auto-yield to Moonrise/VMP/ServerCore), generalized deferred Netty wakeups, lazy tick-phase
-flush holds (including `PacketProcessor` client-packet batches on `1.21.10+`), and server-side
-`ParticleStatus` filtering (`1.21.4+`), plus opt-in chunk block coalescing, particle
-backpressure shedding, crowded-mob velocity/push pacing, and adaptive Netty thread scaling.
-On Java 22 or newer, the optional Rust library uses Panama for large buffers and packet groups
-(including Zstd/LZ4 small-packet batches on negotiated peer connections). By default the server
-preserves Minecraft's entity update rates and strict packet ordering, and automatically yields
-to Krypton, VeloNet, NEB, PulseNet, and ViaFabric. See the [current tick measurements](docs/NETWORK_TICKS.md),
-[Pulse / PulseNet 26.1.2 comparison & feature benchmarks](docs/NETWORK_PULSE.md),
-[earlier benchmarks](docs/NETWORK_BENCHMARKS.md) and [build instructions](docs/BUILDING.md).
-[Установка и настройка сети](docs/NETWORK_RU.md).
+Nephritis ships a full server- and client-side network module with independent [settings](docs/NETWORK.md) (`config/nephritis-network.properties`) and live `/nephritis network [status|reset]` diagnostics:
+
+- **Vanilla-compatible by default (`codec=vanilla`):** Requires no client mod for servers, preserves Minecraft's packet ordering and entity update cadence, and adds **3-Tier `BitsetSoA` entity tracking** (`bitsetTracking=true`), packed VarInt/VarLong and bulk long-array chunk writes (`packedLongs=true`), generalized server-thread `lazyExecute` wakeups (`deferWakeups=true`, `1.21+`), lazy tick-phase flush holds (`phaseFlush=true`, covering `beforeTick`, `afterTick`, `pollTask`, and `1.21.10+` `PacketProcessor.processQueuedPackets()`), buffer-based zlib / Panama FFM libdeflate (`Java 22+`), and server-side `ParticleStatus` filtering (`particleFilter=true`, `1.21.4+`).
+- **Optional direct-link codecs (`codec=zstd` / `codec=lz4`):** When both server and client run Nephritis on Java 22+ with Panama native access (`--enable-native-access=ALL-UNNAMED`), connections negotiate `nephritis:frames_v1` for ordered multi-packet Zstd/LZ4 frames (including `SMALL` gameplay-packet batching, reversible short entity columns, and optional exact `chunkCache=true`).
+- **Optional server traffic controls (off by default):** Chunk-level block-update coalescing (`coalesceBlockUpdates`, adapted under GPL-3.0 from Pulse), slow-link particle backpressure shedding (`particleBackpressure`), crowded-mob velocity/push pacing (`thinMobVelocity`, `pacePushedMobs`), and adaptive Netty event-loop thread scaling with `LeastLoadedChooser` (`networkThreadPerPlayer`).
+
+Detailed guides & audit reports: [Network Reference (EN)](docs/NETWORK.md) · [Установка и настройка сети (RU)](docs/NETWORK_RU.md) · [12-Study MSPT Audit (1.21.1 / DSIW)](docs/NETWORK_TICKS.md) · [26.1.2 vs PulseNet, Feature Stress & BitsetSoA](docs/NETWORK_PULSE.md) · [Earlier Benchmarks](docs/NETWORK_BENCHMARKS.md) · [Building](docs/BUILDING.md).
 
 ## Supported Versions
 
@@ -55,6 +47,8 @@ Every release ships a single universal JAR per Minecraft version that works on b
 - **Item Merge Fast-Skip:** Short-circuits `ItemEntity#mergeWithNeighbours` with zero allocations whenever `AabbGrid` proves no other `ItemEntity` is within 0.5 blocks.
 - **Dynamic AI Activation (DAB, opt-in):** Throttles `Mob#serverAiStep()` (`GoalSelector` & `Brain`) for mobs far from players on a quadratic distance curve (`Max Perf` preset or `/nephritis dab on`), preserving `noActionTime` despawn rules and never throttling bosses, leashed/riding mobs, or mobs in combat (`hurtTime > 0`).
 - **Idle Block Entity Ticker Gate & Hopper Extract Hints:** Suspends server tickers for idle furnaces/signs and tracks the first non-empty container slot for hoppers (automatically yielded when a Lithium port is installed).
+- **3-Tier `BitsetSoA` Entity Tracking (`bitsetTracking=true`):** Replaces vanilla $O(E \times P)$ `ChunkMap` visibility scans (`move`, `tick`, `addEntity`, `removeEntity`) with a pure-Java 3-tier spatial index (`r=5`, `r=9`, `r=vd+1`), dynamically sized `long[]` bitsets scaling past 512 players (`free_list` reuse), `AND-NOT` bulk despawns, `TZCNT` dirty-filtered candidate loops, `spectatorMask`, and `PlayerChunkSender` sent/drop hooks (`1.21+`), preserving 100% vanilla visibility parity.
+- **Netty Pipeline, Wakeups, Compression & Traffic Controls:** Packed VarInt/VarLong & bulk long-array chunk writes (`packedLongs`), generalized server-thread `lazyExecute` wakeups (`deferWakeups`), lazy tick-phase flush holds (`phaseFlush`, including `1.21.10+` `PacketProcessor` batches), Panama FFM libdeflate / negotiated Zstd & LZ4 frames (`SMALL` packet batching + exact `chunkCache`), server-side `ParticleStatus` filtering (`1.21.4+`), and opt-in block-update coalescing, backpressure particle shedding, crowded-mob velocity/push pacing, and `LeastLoadedChooser` Netty event loops.
 
 ## Benchmarks
 
@@ -82,6 +76,34 @@ On Minecraft `1.21.1` NeoForge (dedicated server, i5-13400F P-core pinned, Java 
 | Nephritis `1.3.0` + Skein `1.2.0` | **21.37 ms** | **12.86 ms** |
 | Nephritis `1.3.0` + Async `0.2.0-alpha` + Lithium `0.15.4` | **11.24 ms** | **5.33 ms** |
 
+### Network & Entity Tracking Benchmarks
+
+**12-Study Paired MSPT Audit (`1.21.1`, Williams-balanced fresh JVMs, 12 clients, see [docs/NETWORK_TICKS.md](docs/NETWORK_TICKS.md)):**
+
+| Study | Setup | MSPT Change (Median / Paired) | Blocks Lower | Server CPU | Heap Alloc | Netty Flushes |
+|---|---|---:|---:|---:|---:|---:|
+| Fabric `1.21.1` (Java 25, 24 blocks) | `neph` vs `off` | **−4.98%** / **−5.79%** | 22 / 24 | **−46.3%** | **−57.6%** | **−35.0%** |
+| NeoForge `1.21.1` (Java 25, 12 blocks) | `neoneph` vs `neooff` | **−7.68%** / **−6.07%** | 11 / 12 | **−46.4%** | **−57.3%** | **−35.1%** |
+| Fabric `1.21.1` Portable (Java 21, 12 blocks) | `neph` vs `off` | **−8.58%** / **−8.69%** | 12 / 12 | **−32.9%** | **−56.6%** | **−35.0%** |
+
+**Fabric `26.1.2` Head-to-Head vs `PulseNet 1.1.0` (8 Williams-balanced blocks, 32 fresh JVMs, 8 `ParticleStatus.ALL` clients, see [docs/NETWORK_PULSE.md](docs/NETWORK_PULSE.md)):**
+
+| Profile | MSPT | p95 | CPU Cores | Alloc MB/s | Wire MB | Flushes |
+|---|---:|---:|---:|---:|---:|---:|
+| `vanilla` (Fabric API) | 1.347 ms | 3.671 ms | 0.191 | 43.78 | 5.41 | 41,884 |
+| `pulsenet` (`1.1.0+26.1-BETA`) | 1.331 ms | 3.646 ms | 0.190 | 43.70 | 5.41 | 28,588 (−31.7%, 8/8) |
+| `nephritis` (`codec=vanilla`) | **1.294 ms** | **3.572 ms** | **0.179** | **29.08** | 5.41 | **11,372 (−72.8% vs vanilla, −60.2% vs PulseNet, 8/8)** |
+| `nephritis_zstd` (`zstd` + `chunkCache`) | **1.293 ms** | **3.551 ms** | **0.159** | **26.23** | **2.38** | **11,428 (−60.0% flushes, −18.4% CPU, −39.6% alloc, −55.9% wire vs PulseNet, 8/8)** |
+
+**3-Tier `BitsetSoA` Entity Tracker ([BitsetTrackerBench.java](bench/network/test/BitsetTrackerBench.java), Java 25 single-thread, 0 / 1,783,040 oracle mismatches; live Fabric `1.21.1` & `26.1.2` oracle `totalMismatches=0` and 100% SHA-256 parity):**
+
+| Scale (`VD=10`) | Vanilla $O(E \times P)$ | `BitsetSoA 3-Tier` | Speedup |
+|---|---:|---:|---:|
+| 32 players, 1,032 entities | 544.4 µs/tick | **113.4 µs/tick** | **4.80×** |
+| 64 players, 2,064 entities | 1,082.5 µs/tick | **91.5 µs/tick** | **11.83×** |
+| 128 players, 4,128 entities | 7,860.5 µs/tick | **656.4 µs/tick** | **11.98×** |
+| 256 players, 4,256 entities | 118,392.3 µs/tick | **7,656.6 µs/tick** | **15.46×** |
+
 ## Compatibility
 
 Nephritis automatically detects overlapping optimization, physics, and entity-threading mods at mixin load time and yields only the conflicting hooks while keeping its remaining engines active (visible in `/nephritis status`):
@@ -92,7 +114,9 @@ Nephritis automatically detects overlapping optimization, physics, and entity-th
 | **Async** | Enables thread-safe JPS pathfinding, runs batched Rust cramming once pre-tick on the main thread, and yields `LevelEntityQueryMixin` / `EntitySpatialIndexMovementMixin`. |
 | **Skein** | Enables thread-safe JPS pathfinding, runs pre-tick cramming, and guards `EntityQueryIndex` with automatic fallback on off-thread entity mutations (keeps the index active when single-threaded). |
 | **Generator Accelerator 2** | Yields `LevelChunkSectionFluidMixin` so GA2's `sectionWrite` / `sectionWrites` hooks stay enabled; `FluidCheckSkip` falls back to vanilla `LevelChunkSection#maybeHas`. |
-| **Moonrise** | Yields `LevelEntityQueryMixin` (NeoForge verified; on Fabric `1.21.1`, `Moonrise 0.1.0-beta.15` conflicts with `Fabric API 0.116.19` in `ChunkHolderMixin`, unrelated to Nephritis). |
+| **Moonrise** | Yields `LevelEntityQueryMixin`, `tracking`, and `bitsetTracking` (NeoForge verified; on Fabric `1.21.1`, `Moonrise 0.1.0-beta.15` conflicts with `Fabric API 0.116.19` in `ChunkHolderMixin`, unrelated to Nephritis). |
+| **VMP**, **ServerCore** | Yields `tracking` and `bitsetTracking` (`VMP` also yields `deferWakeups`); keeps all remaining network and entity optimizations active. |
+| **Krypton**, **Krypton Hybrid**, **VeloNet**, **NotEnoughBandwidth (`nebw`)**, **PulseNet**, **ViaFabric** | Automatically yields the network module to avoid duplicate Netty pipeline hooks while keeping all entity simulation engines active. |
 | **Accelerated Recoiling** | Automatically defers entity cramming to avoid duplicate work (can be overridden by re-enabling cramming manually). |
 | **Get It Together, Drops!** | Yields `ItemEntityMergeMixin` so extended merge radii continue to work. |
 | **Sable**, **Valkyrien Skies**, **Create Aeronautics** | Yields fluid check skip mixins for sub-level physics compatibility. |
@@ -119,13 +143,14 @@ Override Lithium-family detection in `config/nephritis-common.toml` (`lithiumCom
 ## Installation & Configuration
 
 1. Drop the `-universal.jar` matching your Minecraft version into `mods/` (works on Forge, NeoForge, and Fabric).
-2. Start the game or server once to generate `config/nephritis-common.toml`.
-3. Edit settings in any of three ways:
+2. Start the game or server once to generate `config/nephritis-common.toml` (entity settings) and `config/nephritis-network.properties` (network settings).
+3. On Java 22+ servers/clients, pass `--enable-native-access=ALL-UNNAMED` to enable the Panama FFM native compression codecs (Java 17/21 automatically use pure-Java fallbacks).
+4. Edit settings in any of three ways:
    - **In-game GUI:** `Mods -> Nephritis -> Config` on Forge / NeoForge, or via **Mod Menu** on Fabric
-   - **Commands (OP level 2+):** `/nephritis status`, `/nephritis preset apply <preset>`, `/nephritis config show|save|reload`
-   - **Config file:** `config/nephritis-common.toml`
+   - **Commands (OP level 2+):** `/nephritis status`, `/nephritis network [status|reset]`, `/nephritis preset apply <preset>`, `/nephritis config show|save|reload`
+   - **Config files:** `config/nephritis-common.toml` (live reload) and `config/nephritis-network.properties` (restart-scoped, overridable via `-Dnephritis.network.<key>=<value>`)
 
-Full config keys, preset comparisons, and commands are documented in [docs/CONFIG.md](docs/CONFIG.md).
+Full config keys, preset comparisons, and commands are documented in [docs/CONFIG.md](docs/CONFIG.md) and [docs/NETWORK.md](docs/NETWORK.md).
 
 ## Building
 

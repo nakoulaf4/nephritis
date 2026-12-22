@@ -17,3 +17,5 @@ rust/*/target/
 Thumbs.db
 *.log
 *.hprof
+__pycache__/
+*.pyc

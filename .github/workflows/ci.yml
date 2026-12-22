@@ -34,6 +34,7 @@ jobs:
           python3 bench/network/report.py bench/network/encrypted-verification.json --strict
           python3 bench/network/test_paired.py
           python3 bench/network/audit_ticks.py
+          python3 bench/network/paired_report.py bench/network/ticks/v3-fabric neph
 
   build-mod:
     runs-on: ubuntu-latest
