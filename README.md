@@ -13,11 +13,17 @@ Its entity module targets mob pathfinding, entity cramming, line-of-sight raycas
 
 ## Networking
 
-This branch adds a network module with independent [settings](docs/NETWORK.md).
-The default wire format works with vanilla peers. On Java 22 or newer, the
-optional Rust library uses Panama for large buffers and packet groups. Direct
-connections can opt into Zstd or LZ4 on both ends. The server keeps Minecraft's
-entity update rates and packet ordering. See the [current tick measurements](docs/NETWORK_TICKS.md),
+This branch adds a network module with independent [settings](docs/NETWORK.md) and
+`/nephritis network [status|reset]` live diagnostics. The default wire format works with
+vanilla peers, adds generalized deferred Netty wakeups, lazy tick-phase flush holds
+(including `PacketProcessor` client-packet batches on `1.21.10+`), and server-side
+`ParticleStatus` filtering (`1.21.4+`), plus opt-in chunk block coalescing, particle
+backpressure shedding, crowded-mob velocity/push pacing, and adaptive Netty thread scaling.
+On Java 22 or newer, the optional Rust library uses Panama for large buffers and packet groups
+(including Zstd/LZ4 small-packet batches on negotiated peer connections). By default the server
+preserves Minecraft's entity update rates and strict packet ordering, and automatically yields
+to Krypton, VeloNet, NEB, PulseNet, and ViaFabric. See the [current tick measurements](docs/NETWORK_TICKS.md),
+[Pulse / PulseNet 26.1.2 comparison & feature benchmarks](docs/NETWORK_PULSE.md),
 [earlier benchmarks](docs/NETWORK_BENCHMARKS.md) and [build instructions](docs/BUILDING.md).
 [Установка и настройка сети](docs/NETWORK_RU.md).
 
@@ -127,6 +133,7 @@ See [docs/BUILDING.md](docs/BUILDING.md) for JDK, Rust, and Gradle build command
 
 - **wiyuka** — author of [Accelerated Recoiling](https://www.curseforge.com/minecraft/mc-mods/accelerated-recoiling)
 - **VoiceLessQ** — author of [Ferrite](https://www.curseforge.com/minecraft/mc-mods/ferrite)
+- **Pulse-MC** — authors of [Pulse](https://github.com/Pulse-MC/Pulse) (GPL-3.0; `BlockCoalescer` adapted from `PulseBuffer.java`)
 
 ## License
 

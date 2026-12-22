@@ -10,8 +10,12 @@ and `/nephritis` commands leave existing connections alone. Each setting can
 also be supplied as `-Dnephritis.network.<name>=<value>`.
 
 Use `-Dnephritis.network.enabled=false` to disable every new network hook.
-Set `packedLongs=false` to use Minecraft's long array writes, or
-`deferWakeups=false` to wake Netty normally during buffered movement on 1.21+.
+Set `packedLongs=false` to use Minecraft's long array writes, `deferWakeups=false`
+to wake Netty normally during buffered writes on 1.21+, `phaseFlush=false` to
+disable tick-phase flush holds, or `particleFilter=false` to disable server-side
+`ParticleStatus` filtering on 1.21.4+. Opt-in traffic controls
+(`coalesceBlockUpdates`, `particleBackpressure`, `thinMobVelocity`, `pacePushedMobs`,
+`networkThreadPerPlayer`/`networkThreads`) default to vanilla behavior.
 The default protocol works with an unmodified peer. Only use `codec=zstd` or
 `codec=lz4` on direct connections where both ends have the same codec and the
 Panama library available. See [network settings and fallbacks](NETWORK.md).
@@ -123,4 +127,5 @@ All commands require OP level 2 (`LEVEL_GAMEMASTERS` on `1.21.11+`).
 - `/nephritis supportfast on|off|status` — toggle O(1) full-cube `findSupportingBlock` fast-path.
 - `/nephritis itemmerge on|off|status` — toggle zero-alloc isolated `ItemEntity` merge fast-skip.
 - `/nephritis dab on|off|status|startdist <12..64>|maxfreq <2..40>` — configure Dynamic AI Activation for distant mobs.
+- `/nephritis network [status|reset]` — display or reset live network module counters (deferred wakeups, phase holds/flushes, filtered/shed particles, coalesced block chunks, thinned/paced mob traffic, small-packet batches, active Netty loop mode).
 - `/nephritis log monitors on|off|status` — periodic 100-tick MSPT and profiler bucket logs.

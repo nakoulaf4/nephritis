@@ -219,12 +219,22 @@ public final class CrammingDispatcher {
         //? }
         int pushed = 0;
         int damaged = 0;
+        final boolean pacePush = me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin.network().pacePushedMobs();
         for (int i = 0; i < count; i++) {
             Mob mob = MOBS.get(i);
             double dx = ACCUM_DX[i];
             double dz = ACCUM_DZ[i];
             if (dx != 0.0D || dz != 0.0D) {
+                boolean pace = pacePush && me.nakoulaf4.nephritis.network.MobTrafficControl.shouldPaceMobPush(mob);
+                //? if >=1.21.11 {
+                /*boolean saved = pace && mob.needsSync;
                 mob.push(dx, 0.0D, dz);
+                if (pace) mob.needsSync = saved;
+                *///? } else {
+                boolean saved = pace && mob.hasImpulse;
+                mob.push(dx, 0.0D, dz);
+                if (pace) mob.hasImpulse = saved;
+                //? }
                 pushed++;
             }
             if (maxCramming > 0 && CROWDED[i] > maxCramming - 1 && mob.getRandom().nextInt(4) == 0) {

@@ -13,7 +13,7 @@ import java.util.function.ToIntFunction;
  * A write without an explicit flush never starts a timer.
  */
 final class FlushGate extends ChannelDuplexHandler implements Runnable {
-    static final int OTHER = 0, ENTITY = 1, CHUNK = 2;
+    static final int OTHER = 0, ENTITY = 1, CHUNK = 2, SMALL = 3;
     private final ToIntFunction<Object> classify;
     private final boolean consolidate;
     private ChannelHandlerContext context;

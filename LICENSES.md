@@ -10,11 +10,17 @@ Nephritis is licensed under the **GNU General Public License v3.0 (GPL-3.0-only)
 
 ## Network module
 
-The Java adapter, wire format and Rust FFM bridge are original GPL-3.0-only code.
+The Java adapter, wire format, Rust FFM bridge, and clean-room Netty optimizations are GPL-3.0-only code.
+`BlockCoalescer` (opt-in chunk-level block-update coalescing) is adapted under GPL-3.0 from
+[Pulse](https://github.com/Pulse-MC/Pulse) (`PulseBuffer.java`) and modified in Nephritis with
+an immediate non-block ordering barrier, fake-block/state-mismatch skip, and version-independent
+chunk key packing for Minecraft `1.20.1`–`26.1.2`.
 The network module does not link or bundle any mod listed as a reference.
 
-| Design reference | Scope reviewed | Upstream license |
+| Design reference / Upstream | Scope reviewed | Upstream license |
 |---|---|---|
+| [Pulse](https://github.com/Pulse-MC/Pulse) by Pulse-MC | Adapted `PulseBuffer.java` chunk-level block-update coalescing into `BlockCoalescer` (GPL-3.0 compatible) | GPL-3.0 |
+| [PulseNet](https://github.com/borisshoes/PulseNet) by borisshoes | Public README optimization concepts only (tick-phase flush windows, server-side `ParticleStatus` filtering & backpressure shedding, opt-in crowded-mob velocity/push pacing, adaptive Netty thread scaling, small-packet batching). **Clean-room reimplementation; zero OSL-3.0 source code, binaries, or assets included or derived.** | OSL-3.0 *(incompatible — no code taken)* |
 | [Krypton](https://github.com/astei/krypton/tree/48cba0bceadb7e89937740708516893a67cad4ca) by Andrew Steinborn | Framing, encoder buffer ownership, small writes | LGPL-3.0 |
 | [Krypton Hybrid](https://github.com/dreamforSh/KryptonHybrid/tree/f18db6ba666f88ca1df6420f385ad0ff75134036) | Per-connection capabilities, flush windows, tracker work | LGPL-3.0 |
 | [VeloNet](https://github.com/Qazcto7/VeloNet/tree/50b6816bc8dc7073d07a60fd6584db3014ee889a) by Qazcto7 | Compression lifecycle and contiguous cipher buffers | LGPL-3.0 |
@@ -22,7 +28,7 @@ The network module does not link or bundle any mod listed as a reference.
 | [Slipstream](https://github.com/ApogeeProj/Slipstream/tree/0ecac05398d8f5ca96c6ea807e3a5aca4ef309d5) | Binding handles once and avoiding reflective per-packet dispatch | MIT |
 
 The chunk grouping idea was also described by networkop and ZSTD Compresser.
-No source, binaries or assets from those projects, Cobalt Engine, or the supplied
+No source, binaries or assets from those projects, `PulseNet` (OSL-3.0), Cobalt Engine, or the supplied
 All Rights Reserved sendpacketsrust archive are included. No Velocity JNI library is shipped.
 
 The network library links [ghast-entity](https://crates.io/crates/ghast-entity/0.7.0)

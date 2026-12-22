@@ -170,12 +170,17 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                 case "TrackingMixin" -> settings.tracking();
                 case "CompressionMixin" -> settings.compression();
                 case "CryptMixin", "CipherMixin" -> settings.encryption();
-                case "ConnectionMixin" -> settings.flush() || settings.codec() != 0 || settings.chunkCache();
-                case "ServerTickMixin" -> settings.tickFlush();
-                case "BufferedSendMixin", "FlushScopeMixin" -> settings.deferWakeups();
-                //? if fabric {
-                /*case "ListenerAccess" -> settings.codec() != 0;
-                *///? }
+                case "ConnectionMixin" -> settings.flush() || settings.codec() != 0 || settings.chunkCache()
+                    || settings.particleBackpressure() || settings.networkThreads() != 0;
+                case "ServerTickMixin", "ServerTickEndMixin" -> settings.tickFlush() || settings.phaseFlush();
+                case "BufferedSendMixin" -> settings.deferWakeups();
+                case "FlushScopeMixin" -> settings.deferWakeups() || settings.phaseFlush() || settings.coalesceBlockUpdates();
+                case "ParticleFilterMixin" -> settings.particleFilter() || settings.particleBackpressure();
+                case "BlockCoalesceMixin", "SectionBlocksAccess" -> settings.coalesceBlockUpdates();
+                case "MobVelocityMixin" -> settings.thinMobVelocity();
+                case "MobPushMixin" -> settings.pacePushedMobs();
+                case "EventLoopMixin", "EventLoopHolderAccess" -> settings.networkThreads() != 0;
+                case "ListenerAccess" -> settings.codec() != 0 || settings.particleBackpressure();
                 default -> false;
             };
         }
@@ -427,10 +432,11 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             String conflict = detectAnyMod(Set.of("krypton", "krypton_fnp", "krypton_hybrid",
                 "kryptonhybrid", "krypton_reprocessing", "velonet", "kryptonplus", "neb", "nebw",
                 "notenoughbandwidth", "networkop", "zstd_compresser", "zstdcompresser",
-                "sendpacketsrust", "viafabric", "viafabricplus", "viaforge", "connectivity"));
+                "sendpacketsrust", "viafabric", "viafabricplus", "viaforge", "connectivity", "pulsenet"));
+            boolean otherLazySubmit = detectAnyMod(Set.of("vmp")) != null;
             boolean otherTracker = detectedMoonrise != null || detectedAsyncEntity != null
                 || detectAnyMod(Set.of("vmp", "servercore", "c2me-opts-entity-tracking")) != null;
-            network = NetworkOptions.read(configDirectory(), conflict, otherTracker);
+            network = NetworkOptions.read(configDirectory(), conflict, otherTracker, otherLazySubmit);
             LOGGER.info("Nephritis network configuration {}", network);
             initialized = true;
         }

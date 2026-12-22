@@ -30,23 +30,34 @@ of the pre-existing mod from the network module when measuring performance.
 | `packedLongs` | true | Write long arrays into pre-sized heap buffers in network byte order. Requires `serialization` |
 | `tracking` | true | Avoid the indirect passenger traversal on empty vanilla vehicles |
 | `flush` | true | Consolidate consecutive eligible flush requests on the socket event loop |
-| `deferWakeups` | true | Submit buffered movement writes without a selector wakeup per packet. Requires `flush` and Minecraft 1.21+ |
+| `deferWakeups` | true | Submit all non-terminal buffered server-thread writes via `lazyExecute` without a selector wakeup per packet. Requires `flush` and Minecraft 1.21+ |
+| `phaseFlush` | true | Lazy server-thread flush-hold windows outside `tickChildren` (`beforeTick`, `afterTick`, `pollTask` on `1.21.1`–`1.21.8` with 1 ms cap, and `PacketProcessor.processQueuedPackets()` on `1.21.10+`). Requires `flush` and Minecraft 1.21+ |
 | `tickFlush` | false | Also group eligible writes within a server tick, with a 2 ms scheduled escape |
 | `compression` | true | Enable the buffer-based zlib path and allow optional codecs |
 | `nativeZlib` | true | Use libdeflate on eligible large direct buffers |
 | `encryption` | false | Allow native AES-128/CFB8 for large contiguous writes and reads |
 | `codec` | vanilla | Choose the optional clientbound codec, either `zstd` or `lz4` |
-| `batching` | true | Allow multiple encoded packets per negotiated frame |
+| `batching` | true | Allow multiple encoded packets per negotiated frame (including small-packet groups) |
 | `entityColumns` | true | Enable reversible columns for eligible short entity groups |
 | `chunkCache` | false | Reuse compression results on exact repeated chunk or light bytes |
+| `particleFilter` | true | Filter non-forced `ClientboundLevelParticlesPacket` server-side according to each client's `ParticleStatus` (`ALL` untouched, `MINIMAL` drop, `DECREASED` drop 1/3 and promote kept 2/3 to `alwaysShow=true`). Minecraft 1.21.4+ |
+| `particleBackpressure` | false | Drop non-forced particles when a connection's Netty outbound buffer exceeds `backlogShedKilobytes` for >= 250 ms |
+| `backlogShedKilobytes` | 256 | Outbound Netty buffer threshold in KiB for `particleBackpressure` |
+| `coalesceBlockUpdates` | false | Opt-in chunk-level block-update coalescing (`BlockCoalescer`, adapted from Pulse GPL-3.0) with strict non-block ordering barrier and fake-block safety |
+| `blockCoalesceThreshold` | 512 | Minimum consecutive changed blocks in a single chunk before replacing them with one `ClientboundLevelChunkWithLightPacket` |
+| `thinMobVelocity` | false | Opt-in velocity packet thinning for crowded vanilla mobs (never alters players, vehicles/passengers, gliding/boss/velocity-visual/modded mobs, knockback, jumps, falls, or stops) |
+| `mobVelocityInterval` | 10 | Minimum tick interval between routine horizontal velocity packets when `thinMobVelocity=true` |
+| `pacePushedMobs` | false | Opt-in push-impulse sync pacing for crowded vanilla mob pens (covers vanilla `Entity.push(Entity)` and Nephritis `CrammingDispatcher`) without changing server physics |
+| `networkThreadPerPlayer` | auto | Adaptive Netty event-loop scaling (`auto`, `true`, `false`) with `LeastLoadedChooser` per-loop balancing. `auto` keeps vanilla sizing on Windows, integrated servers, high-core hosts, and whenever `-Dio.netty.eventLoopThreads` is set |
+| `networkThreads` | 0 | Explicit Netty event-loop thread count (`> 0` overrides `networkThreadPerPlayer`; capped at 64) |
 
 Disabling `compression` restores the original Minecraft compression handlers.
 Minecraft still negotiates compression according to server.properties.
 Disabling `encryption` leaves the original cipher active on encrypted sessions.
 The mod never changes online mode, authentication, keys or the cipher suite.
 Disabling `batching` still permits single large negotiated operations.
-Disabling `flush` also turns off tick grouping and deferred wakeups. Compression and flush control
-do not require each other.
+Disabling `flush` also turns off `tickFlush`, `deferWakeups`, and `phaseFlush`. Compression and flush control
+do not require each other. Live counters are available via `/nephritis network [status|reset]`.
 
 ## Hot paths and ordering
 
@@ -73,14 +84,45 @@ do not require each other.
   backpressure, 128 requests, handler removal or disconnect. The optional
   tick window uses markers on the same event loop. Its scheduled escape
   depends on the loop being runnable. No timer controls the update rate.
-* On supported Netty socket loops, `deferWakeups` uses `lazyExecute` for
-  vanilla movement, head rotation and velocity tasks that the server thread
-  already sends with flushing suspended. The very same Runnable goes into
-  the same FIFO. The next regular task, including vanilla's flush at the end
-  of the interval, can wake the selector. Flush requests, listener callbacks,
-  other threads, unknown loops and custom packet classes use ordinary
-  submission. Removing the gate detaches the optimization. Minecraft 1.20.1
-  has no such suspension scope. This setting is independent of `tickFlush`.
+* On supported Netty socket loops, `deferWakeups` uses `lazyExecute` for all
+  non-terminal packets that the server thread sends while flushing is already
+  suspended (by vanilla `tickChildren` or by `phaseFlush`). The very same
+  `Runnable` goes into the same FIFO. The next regular task, including vanilla's
+  flush at the end of the window, wakes the selector. Terminal packets, flush
+  requests, other threads, and unknown loops use ordinary `execute()`. Removing
+  the gate detaches the optimization. Minecraft 1.20.1 has no suspension scope.
+* `phaseFlush` (1.21+) lazily extends flush suspension outside `tickChildren` to
+  before-tick hooks (`tickServer` HEAD -> handoff into `tickChildren`), after-tick
+  hooks (`tickChildren` RETURN -> `tickServer` RETURN at priority 1500, after
+  Fabric `END_SERVER_TICK`), inter-tick client-packet tasks (`waitUntilNextTick`
+  / `pollTask` on `1.21.1`–`1.21.8`, bounded by a 1 ms cap), and Mojang's
+  `PacketProcessor.processQueuedPackets()` batch on `1.21.10+`. Only connections
+  that actually send a non-terminal packet during a phase enter the held list,
+  so idle connections incur zero work and zero empty wakeups.
+* `particleFilter` (1.21.4+) inspects each recipient's `ClientInformation.particleStatus()`
+  before encoding non-forced `ClientboundLevelParticlesPacket`s: `ALL` is untouched,
+  `MINIMAL` is dropped server-side, and `DECREASED` drops 1/3 deterministically
+  and marks the kept 2/3 `alwaysShow=true` so the client does not thin them a
+  second time. Optional `particleBackpressure` drops non-forced particles only
+  when a channel's outbound queue exceeds `backlogShedKilobytes` continuously
+  for at least 250 ms.
+* Optional `coalesceBlockUpdates` buffers consecutive real-world single-block
+  and multi-block updates per chunk on a connection, immediately draining in
+  exact FIFO order before any non-block packet (or when flushing resumes). When a
+  single loaded chunk accumulates at least `blockCoalesceThreshold` changes (and
+  all states match the live world, preserving fake/plugin blocks untouched), it
+  emits one `ClientboundLevelChunkWithLightPacket` instead of individual updates.
+* Optional `thinMobVelocity` and `pacePushedMobs` stay off by default so vanilla
+  mob motion cadence is unchanged unless opted in. When enabled, a `ClassValue`
+  filter restricts them strictly to ordinary vanilla `Mob` classes (excluding
+  players, vehicles/passengers, gliding/boss/velocity-visual mobs, and modded
+  mobs), always forwarding knockback (`hurtMarked`), stops, and vertical motion
+  (`|vy| > 0.08`) immediately without changing server physics.
+* Adaptive Netty thread scaling (`networkThreadPerPlayer` / `networkThreads`)
+  replaces Netty's round-robin loop chooser with `LeastLoadedChooser` tracking
+  live connections per event loop. In `auto` mode it remains inactive on Windows,
+  integrated servers, high-core hosts, and whenever `-Dio.netty.eventLoopThreads`
+  is explicitly set.
 * The zlib writer uses NIO views when possible. Direct inputs of at least
   8 KiB can use an independent libdeflate stream. Each standard frame still
   carries its original uncompressed length. Small writes stay in Java.
@@ -128,9 +170,12 @@ The inner envelope replaces the zlib body only on the negotiated path.
 | 15 | variable | Independent compressed payload |
 
 Rows contain a canonical VarInt length followed by the exact Minecraft
-packet ID and body. At most 32 chunk/light writes share a group. A single
-record must reach 8 KiB for a native call. Multiple records must reach
-256 bytes together. Oversized packets, non-beneficial encodings and
+packet ID and body. At most 32 chunk/light writes share a group. Small gameplay
+packets (particles, sounds, block updates, entity events, animations, attributes,
+equipment) form `SMALL` row groups that compress whenever at least 2 packets
+reach 128 bytes and compress strictly smaller than raw; other multi-packet groups
+require 256 bytes, and a single record must reach 8 KiB for a native call.
+Oversized packets, non-beneficial encodings and
 unsupported handlers take the ordinary path. Coalesced promises complete
 with the transport write. No gameplay packet is replaced with a synthetic
 entity event. Closing a channel fails and releases pending unflushed writes.
@@ -156,8 +201,10 @@ entity simulation library has a separate lifecycle.
 ## Compatibility and source review
 
 The Mixin plugin yields to known competing networking implementations,
-including Krypton variants, VeloNet, NEB (`nebw`), networkop, sendpacketsrust
-and ViaFabric variants. Tracker replacements such as Moonrise, VMP and
+including Krypton variants, VeloNet, NEB (`nebw`), PulseNet (`pulsenet`),
+networkop, sendpacketsrust and ViaFabric variants. When VMP is installed,
+Nephritis yields `deferWakeups` while keeping its remaining network hooks active.
+Tracker replacements such as Moonrise, VMP and
 ServerCore disable the range shortcut. An existing Netty
 `FlushConsolidationHandler` prevents adding another gate. The startup log
 records the effective flags. A mod that rewrites the pipeline after
@@ -175,4 +222,6 @@ revisions. The choices below apply to those revisions.
 | [networkop](https://www.curseforge.com/minecraft/mc-mods/networkop) and [ZSTD Compresser](https://modrinth.com/plugin/zstd-compresser/version/IeJnb2hx) | Public ideas about grouping and compression only. The envelope and grouping logic are independent. |
 | Supplied sendpacketsrust archive | Static inspection of the bundled classes showed JNI LZ4 entry points and a Java fallback. This overlaps with block compression. No archive code, library or UI is used. |
 | ghast-entity, ghast-protocol, mcproto-codec and Slipstream | Use the Rust crates for their supported packet filter, batched stream decryption and VarInt parser. Resolve adapter handles once. No Paper dependency. |
+| [Pulse](https://github.com/Pulse-MC/Pulse) | GPL-3.0 server core. Adapted `PulseBuffer.java` chunk-level block-update coalescing into opt-in `BlockCoalescer` with an explicit non-block FIFO ordering barrier and fake-block safety across `1.20.1`–`26.1.2`. |
+| [PulseNet](https://github.com/borisshoes/PulseNet) | OSL-3.0 mod (license-incompatible — **zero code copied or read**). Public README ideas motivated clean-room GPL-3.0 implementations of `PhaseFlush`, `ParticleFilter`, opt-in `MobTrafficControl`, `NetworkEventLoops`, and expanded `SMALL` packet batching; binary JAR used locally only for coexistence and head-to-head comparison benchmarks ([NETWORK_PULSE.md](NETWORK_PULSE.md)). |
 | [Pumpkin](https://docs.pumpkinmc.org/about/benchmarks), [Horizon](https://github.com/horizon-rust/horizon/blob/main/docs/performance/server-benchmarks.md) and [Soulshale](https://docs.soulshale.org/benchmarks/players-and-tick-time) | Their full-server experiments inform the choice of metrics. They use different software, worlds and workloads. The [local comparisons](NETWORK_BENCHMARKS.md) use the same Minecraft version and test fixture. |

@@ -10,12 +10,21 @@ import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import net.minecraft.network.CompressionDecoder;
 import net.minecraft.network.CompressionEncoder;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
 import org.slf4j.LoggerFactory;
 
 public final class NetworkPipeline {
@@ -40,10 +49,17 @@ public final class NetworkPipeline {
         if (packet instanceof ClientboundMoveEntityPacket || packet instanceof ClientboundRotateHeadPacket
             || packet instanceof ClientboundSetEntityMotionPacket || packet instanceof ClientboundSetEntityDataPacket)
             return FlushGate.ENTITY;
+        if (packet instanceof ClientboundLevelParticlesPacket || packet instanceof ClientboundSoundPacket
+            || packet instanceof ClientboundSoundEntityPacket || packet instanceof ClientboundBlockUpdatePacket
+            || packet instanceof ClientboundSectionBlocksUpdatePacket || packet instanceof ClientboundEntityEventPacket
+            || packet instanceof ClientboundAnimatePacket || packet instanceof ClientboundUpdateAttributesPacket
+            || packet instanceof ClientboundSetEquipmentPacket)
+            return FlushGate.SMALL;
         return FlushGate.OTHER;
     }
 
     public static TickWindow activate(ChannelHandlerContext ctx) {
+        NetworkEventLoops.onChannelActive(ctx.channel().eventLoop());
         ChannelPipeline p = ctx.pipeline();
         if (!(ctx.channel() instanceof SocketChannel) || p.get(GATE) != null
                 || p.get(FlushConsolidationHandler.class) != null) return null;

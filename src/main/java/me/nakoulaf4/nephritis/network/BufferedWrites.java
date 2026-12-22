@@ -4,18 +4,21 @@ import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.SingleThreadEventExecutor;
 
 /**
- * A server listener already brackets player writes with suspendFlushing and resumeFlushing.
- * Use Netty's ordinary task queue without waking its selector on every buffered movement.
- * There is no secondary queue and a normal flush always goes through the original executor.
+ * When a server listener brackets writes with suspendFlushing / resumeFlushing
+ * (including tick-phase holds), queue non-terminal buffered writes into Netty's
+ * ordinary MPSC task queue via lazyExecute without waking the selector on every
+ * packet. There is no secondary queue and normal flushes always wake via execute().
  */
 public final class BufferedWrites {
     public interface Owner {
         void nephritis$install(BufferedWrites writes);
         void nephritis$buffering(boolean active);
+        boolean nephritis$consumeDirty();
     }
 
     private final SingleThreadEventExecutor executor;
     private volatile Thread producer;
+    private boolean dirty;
 
     BufferedWrites(SingleThreadEventExecutor executor) {
         this.executor = executor;
@@ -33,11 +36,20 @@ public final class BufferedWrites {
 
     public void buffering(boolean active) {
         producer = active ? Thread.currentThread() : null;
+        if (active) dirty = false;
+    }
+
+    public boolean consumeDirty() {
+        boolean was = dirty;
+        dirty = false;
+        return was;
     }
 
     public boolean submit(EventLoop loop, Runnable task) {
         if (executor != loop || producer != Thread.currentThread()) return false;
+        dirty = true;
         executor.lazyExecute(task);
+        NetworkMetrics.recordDeferredWakeup();
         return true;
     }
 }

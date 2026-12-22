@@ -41,6 +41,9 @@ public final class NetworkTest {
         packedLongs();
         bufferedWrites();
         selectorWakeup();
+        phaseFlush();
+        particleFilter();
+        eventLoops();
         zlib(false);
         flush();
         windows();
@@ -52,6 +55,7 @@ public final class NetworkTest {
             cacheKeys();
             for (int codec : new int[]{NetworkOptions.ZSTD, NetworkOptions.LZ4}) {
                 batches(codec);
+                smallPacketBatches(codec);
                 transportFailure(codec);
             }
         }
@@ -68,17 +72,33 @@ public final class NetworkTest {
             Files.writeString(file, "codec=zstd\nencryption=true\nchunkCache=true\ntickFlush=true\n");
             var disabled = NetworkOptions.read(root, "krypton", false);
             check(!disabled.serialization() && !disabled.flush() && !disabled.tickFlush() && !disabled.tracking()
-                && !disabled.packedLongs() && !disabled.deferWakeups()
+                && !disabled.packedLongs() && !disabled.deferWakeups() && !disabled.phaseFlush()
                 && !disabled.compression() && !disabled.nativeZlib() && !disabled.encryption()
                 && !disabled.batching() && disabled.codec() == 0 && !disabled.entityColumns()
-                && !disabled.chunkCache(), "overlapping mod");
+                && !disabled.chunkCache() && !disabled.particleFilter() && !disabled.particleBackpressure()
+                && !disabled.coalesceBlockUpdates() && !disabled.thinMobVelocity() && !disabled.pacePushedMobs()
+                && disabled.networkThreads() == 0, "overlapping mod");
+            check(disabled.equals(NetworkOptions.read(root, "pulsenet", false)), "yields to pulsenet");
+            check(!defaults.thinMobVelocity() && !defaults.pacePushedMobs() && !defaults.coalesceBlockUpdates()
+                && !defaults.particleBackpressure(), "vanilla-safe opt-in defaults");
+            Files.writeString(file, "deferWakeups=true\nphaseFlush=true\n");
+            var withVmp = NetworkOptions.read(root, null, true, true);
+            check(!withVmp.deferWakeups() && !withVmp.tracking(), "yields lazy submit and tracker to vmp");
+            Files.writeString(file, "codec=zstd\nencryption=true\nchunkCache=true\ntickFlush=true\n"
+                + "coalesceBlockUpdates=true\nblockCoalesceThreshold=1024\nthinMobVelocity=true\n"
+                + "mobVelocityInterval=15\npacePushedMobs=true\nparticleBackpressure=true\n"
+                + "backlogShedKilobytes=512\nnetworkThreads=8\n");
             var enabled = NetworkOptions.read(root, null, false);
             check((Runtime.version().feature() >= 22) == (enabled.codec() == NetworkOptions.ZSTD
                 && enabled.encryption() && enabled.chunkCache()), "stable Panama gate");
-            Files.writeString(file, "compression=false\ncodec=zstd\nchunkCache=true\nflush=false\ntickFlush=true\n");
+            check(enabled.coalesceBlockUpdates() && enabled.blockCoalesceThreshold() == 1024
+                && enabled.thinMobVelocity() && enabled.mobVelocityInterval() == 15
+                && enabled.pacePushedMobs() && enabled.particleBackpressure()
+                && enabled.backlogShedKilobytes() == 512 && enabled.networkThreads() == 8, "new network flags");
+            Files.writeString(file, "compression=false\ncodec=zstd\nchunkCache=true\nflush=false\ntickFlush=true\nphaseFlush=true\n");
             var partial = NetworkOptions.read(root, null, false);
             check(partial.codec() == 0 && !partial.chunkCache() && !partial.nativeZlib()
-                && !partial.tickFlush() && !partial.deferWakeups(), "dependent settings");
+                && !partial.tickFlush() && !partial.deferWakeups() && !partial.phaseFlush(), "dependent settings");
             Files.writeString(file, "serialization=false\npackedLongs=true\n");
             check(!NetworkOptions.read(root, null, false).packedLongs(), "serialization master switch");
             Files.writeString(file, "deferWakeups=false\npackedLongs=false\n");
@@ -209,6 +229,7 @@ public final class NetworkTest {
                 BufferedWrites active;
                 @Override public void nephritis$install(BufferedWrites w) { active = w; }
                 @Override public void nephritis$buffering(boolean active) {}
+                @Override public boolean nephritis$consumeDirty() { return active != null && active.consumeDirty(); }
             }
             Owner owner = new Owner();
             gate.attach(owner, writes);
@@ -596,6 +617,131 @@ public final class NetworkTest {
             ChannelFuture promise = outbound.write(abandoned);
             server.close();
             check(promise.isDone() && !promise.isSuccess() && abandoned.refCnt() == 0, "close lifecycle");
+        } finally {
+            server.finishAndReleaseAll();
+            client.finishAndReleaseAll();
+        }
+    }
+
+    private static void phaseFlush() {
+        final class FakeHolder implements PhaseFlush.Holder {
+            boolean suspended;
+            int begins, ends;
+            @Override public boolean nephritis$isSuspended() { return suspended; }
+            @Override public void nephritis$beginPhaseHold() { suspended = true; begins++; }
+            @Override public void nephritis$endPhaseHold() { suspended = false; ends++; }
+        }
+        FakeHolder active = new FakeHolder(), idle = new FakeHolder();
+        // Before-tick hands off to tickChildren without premature endPhaseHold
+        PhaseFlush.beginBeforeTick();
+        check(PhaseFlush.isArmed(), "before-tick armed");
+        PhaseFlush.holdIfArmed(active);
+        check(active.suspended && active.begins == 1 && !idle.suspended, "only active holder suspended");
+        PhaseFlush.handoffToTickChildren();
+        check(!PhaseFlush.isArmed() && active.ends == 0, "handoff clears without flushing");
+        active.suspended = false; // simulate vanilla tickChildren resumeFlushing
+
+        // After-tick holds only active sender and flushes once at tickServer end
+        PhaseFlush.beginAfterTick();
+        PhaseFlush.holdIfArmed(active);
+        PhaseFlush.holdIfArmed(active); // duplicate ignored
+        check(active.begins == 2 && active.suspended, "after-tick single hold");
+        PhaseFlush.endTickServer();
+        check(!active.suspended && active.ends == 1 && idle.begins == 0 && idle.ends == 0, "after-tick flush once");
+
+        // Packet phase holds during burst and flushes when queue empties
+        PhaseFlush.enterWaitPhase();
+        PhaseFlush.beforePollTask();
+        PhaseFlush.holdIfArmed(active);
+        PhaseFlush.afterPollTask(true); // more tasks queued, < 1ms
+        check(active.suspended, "still held mid-burst");
+        PhaseFlush.afterPollTask(false); // queue drained -> flush!
+        check(!active.suspended && active.ends == 2, "flushed when burst drains");
+        PhaseFlush.beforePollTask();
+        PhaseFlush.holdIfArmed(active);
+        PhaseFlush.beforeWaitForTasks(); // never sleep while holding!
+        check(!active.suspended && active.ends == 3, "flushed before parking");
+        PhaseFlush.exitWaitPhase();
+    }
+
+    private static void particleFilter() {
+        check(ParticleFilter.evaluateStatus(0, 0) == 0, "ALL keeps unchanged");
+        check(ParticleFilter.evaluateStatus(2, 1) == 1, "MINIMAL drops");
+        check(ParticleFilter.evaluateStatus(1, 0) == 1, "DECREASED drops 1/3");
+        check(ParticleFilter.evaluateStatus(1, 1) == 2 && ParticleFilter.evaluateStatus(1, 2) == 2,
+            "DECREASED keeps 2/3 marked alwaysShow");
+        var state = new ParticleFilter.BackpressureState();
+        var ch = new EmbeddedChannel();
+        try {
+            // Healthy empty outbound buffer never sheds
+            check(!state.shouldShed(ch, 1024, 1_000_000_000L), "healthy channel");
+            ch.write(Unpooled.wrappedBuffer(new byte[2048]));
+            // First hit starts timer, does not shed yet
+            check(!state.shouldShed(ch, 1024, 1_000_000_000L), "grace window start");
+            check(!state.shouldShed(ch, 1024, 1_200_000_000L), "grace window < 250ms");
+            // After >= 250ms sustained backlog, shed particles
+            check(state.shouldShed(ch, 1024, 1_260_000_000L), "shed after 250ms backlog");
+            // Draining resets immediately
+            ch.flush();
+            check(!state.shouldShed(ch, 1024, 1_300_000_000L), "resume after drain");
+        } finally {
+            ch.finishAndReleaseAll();
+        }
+    }
+
+    private static void eventLoops() {
+        check(NetworkEventLoops.resolveThreadCount(0, 100, true) == 0, "vanilla explicit");
+        check(NetworkEventLoops.resolveThreadCount(12, 20, true) == 12, "explicit count");
+        check(NetworkEventLoops.resolveThreadCount(200, 20, true) == 64, "clamped max 64");
+        check(NetworkEventLoops.resolveThreadCount(-1, 100, false) == 0, "auto off on integrated");
+        check(NetworkEventLoops.resolveThreadCount(-2, 16, true) == 16, "forced per-player");
+        var loops = new DefaultEventLoop[]{new DefaultEventLoop(), new DefaultEventLoop(), new DefaultEventLoop()};
+        try {
+            var chooser = (NetworkEventLoops.LeastLoadedChooser) NetworkEventLoops.chooserFactory().newChooser(loops);
+            chooser.adjust(loops[0], 3);
+            chooser.adjust(loops[1], 1);
+            chooser.adjust(loops[2], 5);
+            check(chooser.next() == loops[1], "least loaded loop chosen");
+            chooser.adjust(loops[1], -1);
+            check(chooser.next() == loops[1], "zero-load loop chosen");
+        } finally {
+            for (var loop : loops) loop.shutdownGracefully(0, 1, TimeUnit.SECONDS);
+        }
+    }
+
+    private static void smallPacketBatches(int codec) {
+        var client = new EmbeddedChannel();
+        var server = new EmbeddedChannel();
+        var gate = new FlushGate(msg -> FlushGate.SMALL, true);
+        var outbound = server.pipeline();
+        var inbound = client.pipeline();
+        inbound.addLast("decompress", new ChannelInboundHandlerAdapter());
+        inbound.addBefore("decompress", "unpack", new BatchDecoder(inbound.context("decompress"), codec));
+        outbound.addLast("compress", new ChannelOutboundHandlerAdapter());
+        outbound.addLast("batch", new BatchEncoder(outbound.context("compress"), gate, codec, true, BatchEncoder.Columns.CLASSIFIED, false));
+        outbound.addLast("gate", gate);
+        try {
+            // 20 identical-pattern small particle/sound packets (~36 bytes each, < 256B vanilla threshold individually)
+            for (int i = 0; i < 20; i++) {
+                ByteBuf p = Unpooled.buffer(36);
+                p.writeByte(0x29).writeBoolean(false).writeDouble(10.0 + i * 0.1).writeDouble(64.0).writeDouble(10.0).writeInt(1);
+                outbound.write(p);
+            }
+            outbound.flush();
+            server.runPendingTasks();
+            ByteBuf frame = server.readOutbound();
+            check(server.readOutbound() == null && frame != null && frame.getInt(4) == BatchEncoder.MAGIC,
+                "small packets compressed together for codec " + codec);
+            check(frame.getByte(14) == 0, "SMALL packets use row layout, not entity columns");
+            check(frame.readableBytes() < 20 * 30, "small packet batch actually shrank payload");
+            client.writeInbound(frame);
+            for (int i = 0; i < 20; i++) {
+                ByteBuf out = client.readInbound();
+                check(out != null && out.readByte() == 0x29 && !out.readBoolean()
+                    && Math.abs(out.readDouble() - (10.0 + i * 0.1)) < 1e-9, "small packet round-trip order " + i);
+                out.release();
+            }
+            check(client.readInbound() == null, "no extra small packets");
         } finally {
             server.finishAndReleaseAll();
             client.finishAndReleaseAll();

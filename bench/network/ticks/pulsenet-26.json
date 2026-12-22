@@ -1,0 +1,3198 @@
+{
+  "mc": "26.1.2",
+  "protocol": 775,
+  "rounds": 8,
+  "seed": 261277,
+  "order": [
+    [
+      "pulsenet",
+      "nephritis_zstd",
+      "vanilla",
+      "nephritis"
+    ],
+    [
+      "nephritis_zstd",
+      "nephritis",
+      "pulsenet",
+      "vanilla"
+    ],
+    [
+      "nephritis",
+      "vanilla",
+      "nephritis_zstd",
+      "pulsenet"
+    ],
+    [
+      "vanilla",
+      "pulsenet",
+      "nephritis",
+      "nephritis_zstd"
+    ],
+    [
+      "nephritis_zstd",
+      "nephritis",
+      "vanilla",
+      "pulsenet"
+    ],
+    [
+      "pulsenet",
+      "vanilla",
+      "nephritis",
+      "nephritis_zstd"
+    ],
+    [
+      "vanilla",
+      "nephritis_zstd",
+      "pulsenet",
+      "nephritis"
+    ],
+    [
+      "nephritis",
+      "pulsenet",
+      "nephritis_zstd",
+      "vanilla"
+    ]
+  ],
+  "pulsenet_jar": "pulsenet-1.1.0+26.1-BETA.jar",
+  "nephritis_jar": "nephritis-1.3.0+mc26.1.2-universal.jar",
+  "nephritis_sha256": "b6fed5792d795f04271cf0874e2b0a812e21072624494e5dd83f5025a42ff1eb",
+  "pulsenet_sha256": "4005e64c44cf2af5a23689863d09d2f914d13c2f63b92bd62d50a7c6870d0c4e",
+  "rows": [
+    {
+      "label": "b1",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.458,
+      "p95": 3.966,
+      "cpu_cores": 0.227,
+      "alloc_MB_s": 46.92,
+      "flush_calls": 28498,
+      "client_cores": 0.028,
+      "other_cores": 1.057,
+      "wire": 5414494,
+      "packets": 423675,
+      "chunks": 8660,
+      "particles": 17071,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171794,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 731364,
+          "packets": 46028,
+          "packet_bytes": 16140348,
+          "chunks": 2165,
+          "particles": 684,
+          "mob_moves": 16133
+        },
+        {
+          "ps": 0,
+          "wire": 731364,
+          "packets": 46028,
+          "packet_bytes": 16140348,
+          "chunks": 2165,
+          "particles": 684,
+          "mob_moves": 16133
+        },
+        {
+          "ps": 0,
+          "wire": 730306,
+          "packets": 45949,
+          "packet_bytes": 16139448,
+          "chunks": 2165,
+          "particles": 671,
+          "mob_moves": 16100
+        },
+        {
+          "ps": 0,
+          "wire": 727528,
+          "packets": 45776,
+          "packet_bytes": 16137016,
+          "chunks": 2165,
+          "particles": 632,
+          "mob_moves": 16033
+        },
+        {
+          "ps": 0,
+          "wire": 623283,
+          "packets": 59970,
+          "packet_bytes": 503342,
+          "particles": 3600,
+          "mob_moves": 26850
+        },
+        {
+          "ps": 0,
+          "wire": 623587,
+          "packets": 59976,
+          "packet_bytes": 503634,
+          "particles": 3600,
+          "mob_moves": 26849
+        },
+        {
+          "ps": 0,
+          "wire": 623351,
+          "packets": 59970,
+          "packet_bytes": 503410,
+          "particles": 3600,
+          "mob_moves": 26848
+        },
+        {
+          "ps": 0,
+          "wire": 623711,
+          "packets": 59978,
+          "packet_bytes": 503754,
+          "particles": 3600,
+          "mob_moves": 26848
+        }
+      ],
+      "network_status": "",
+      "profile": "pulsenet",
+      "block": 1,
+      "position": 1
+    },
+    {
+      "label": "b1",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.352,
+      "p95": 3.747,
+      "cpu_cores": 0.142,
+      "alloc_MB_s": 16.63,
+      "flush_calls": 11400,
+      "client_cores": 0.036,
+      "other_cores": 1.051,
+      "wire": 2391486,
+      "packets": 421890,
+      "chunks": 8884,
+      "particles": 17077,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172052,
+      "mob_velocities": 0,
+      "compressed_frames": 4767,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 348337,
+          "packets": 46266,
+          "packet_bytes": 16551609,
+          "chunks": 2221,
+          "particles": 697,
+          "mob_moves": 16238,
+          "compressed_frames": 551
+        },
+        {
+          "ps": 0,
+          "wire": 348119,
+          "packets": 46206,
+          "packet_bytes": 16551280,
+          "chunks": 2221,
+          "particles": 692,
+          "mob_moves": 16210,
+          "compressed_frames": 545
+        },
+        {
+          "ps": 0,
+          "wire": 346161,
+          "packets": 46029,
+          "packet_bytes": 16549464,
+          "chunks": 2221,
+          "particles": 664,
+          "mob_moves": 16133,
+          "compressed_frames": 525
+        },
+        {
+          "ps": 0,
+          "wire": 345897,
+          "packets": 45821,
+          "packet_bytes": 16546655,
+          "chunks": 2221,
+          "particles": 624,
+          "mob_moves": 16053,
+          "compressed_frames": 522
+        },
+        {
+          "ps": 0,
+          "wire": 251299,
+          "packets": 59397,
+          "packet_bytes": 503845,
+          "particles": 3600,
+          "mob_moves": 26855,
+          "compressed_frames": 656
+        },
+        {
+          "ps": 0,
+          "wire": 250975,
+          "packets": 59393,
+          "packet_bytes": 503625,
+          "particles": 3600,
+          "mob_moves": 26855,
+          "compressed_frames": 656
+        },
+        {
+          "ps": 0,
+          "wire": 251169,
+          "packets": 59389,
+          "packet_bytes": 503423,
+          "particles": 3600,
+          "mob_moves": 26854,
+          "compressed_frames": 656
+        },
+        {
+          "ps": 0,
+          "wire": 249529,
+          "packets": 59389,
+          "packet_bytes": 503423,
+          "particles": 3600,
+          "mob_moves": 26854,
+          "compressed_frames": 656
+        }
+      ],
+      "network_status": "[20:02:15] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554960), phaseFlush=true (holds=4469, flushes=4469), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=5423, netThreads=vanilla",
+      "profile": "nephritis_zstd",
+      "block": 1,
+      "position": 2
+    },
+    {
+      "label": "b1",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.41,
+      "p95": 3.825,
+      "cpu_cores": 0.192,
+      "alloc_MB_s": 41.1,
+      "flush_calls": 41890,
+      "client_cores": 0.035,
+      "other_cores": 0.89,
+      "wire": 5406651,
+      "packets": 420545,
+      "chunks": 8804,
+      "particles": 16958,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171861,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 732490,
+          "packets": 45812,
+          "packet_bytes": 16394471,
+          "chunks": 2198,
+          "particles": 672,
+          "mob_moves": 16089
+        },
+        {
+          "ps": 0,
+          "wire": 732576,
+          "packets": 45887,
+          "packet_bytes": 16423041,
+          "chunks": 2202,
+          "particles": 656,
+          "mob_moves": 16146
+        },
+        {
+          "ps": 0,
+          "wire": 731306,
+          "packets": 45713,
+          "packet_bytes": 16422119,
+          "chunks": 2202,
+          "particles": 638,
+          "mob_moves": 16059
+        },
+        {
+          "ps": 0,
+          "wire": 728272,
+          "packets": 45602,
+          "packet_bytes": 16419307,
+          "chunks": 2202,
+          "particles": 592,
+          "mob_moves": 16033
+        },
+        {
+          "ps": 0,
+          "wire": 620618,
+          "packets": 59385,
+          "packet_bytes": 501847,
+          "particles": 3600,
+          "mob_moves": 26884
+        },
+        {
+          "ps": 0,
+          "wire": 620406,
+          "packets": 59381,
+          "packet_bytes": 501643,
+          "particles": 3600,
+          "mob_moves": 26884
+        },
+        {
+          "ps": 0,
+          "wire": 620424,
+          "packets": 59381,
+          "packet_bytes": 501661,
+          "particles": 3600,
+          "mob_moves": 26883
+        },
+        {
+          "ps": 0,
+          "wire": 620559,
+          "packets": 59384,
+          "packet_bytes": 501790,
+          "particles": 3600,
+          "mob_moves": 26883
+        }
+      ],
+      "network_status": "",
+      "profile": "vanilla",
+      "block": 1,
+      "position": 3
+    },
+    {
+      "label": "b1",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.36,
+      "p95": 3.681,
+      "cpu_cores": 0.204,
+      "alloc_MB_s": 29.41,
+      "flush_calls": 11849,
+      "client_cores": 0.036,
+      "other_cores": 0.866,
+      "wire": 5395776,
+      "packets": 420337,
+      "chunks": 8708,
+      "particles": 16963,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171754,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 730129,
+          "packets": 45798,
+          "packet_bytes": 16241779,
+          "chunks": 2177,
+          "particles": 670,
+          "mob_moves": 16097
+        },
+        {
+          "ps": 0,
+          "wire": 729429,
+          "packets": 45784,
+          "packet_bytes": 16241107,
+          "chunks": 2177,
+          "particles": 656,
+          "mob_moves": 16097
+        },
+        {
+          "ps": 0,
+          "wire": 728403,
+          "packets": 45723,
+          "packet_bytes": 16240203,
+          "chunks": 2177,
+          "particles": 641,
+          "mob_moves": 16074
+        },
+        {
+          "ps": 0,
+          "wire": 725241,
+          "packets": 45526,
+          "packet_bytes": 16237435,
+          "chunks": 2177,
+          "particles": 596,
+          "mob_moves": 15998
+        },
+        {
+          "ps": 0,
+          "wire": 620621,
+          "packets": 59376,
+          "packet_bytes": 501868,
+          "particles": 3600,
+          "mob_moves": 26872
+        },
+        {
+          "ps": 0,
+          "wire": 620621,
+          "packets": 59376,
+          "packet_bytes": 501868,
+          "particles": 3600,
+          "mob_moves": 26872
+        },
+        {
+          "ps": 0,
+          "wire": 620666,
+          "packets": 59377,
+          "packet_bytes": 501911,
+          "particles": 3600,
+          "mob_moves": 26872
+        },
+        {
+          "ps": 0,
+          "wire": 620666,
+          "packets": 59377,
+          "packet_bytes": 501911,
+          "particles": 3600,
+          "mob_moves": 26872
+        }
+      ],
+      "network_status": "[20:03:57] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=553932), phaseFlush=true (holds=5302, flushes=5302), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "nephritis",
+      "block": 1,
+      "position": 4
+    },
+    {
+      "label": "b2",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 601,
+      "mspt": 1.324,
+      "p95": 3.591,
+      "cpu_cores": 0.15,
+      "alloc_MB_s": 26.32,
+      "flush_calls": 10735,
+      "client_cores": 0.026,
+      "other_cores": 0.711,
+      "wire": 2393896,
+      "packets": 420693,
+      "chunks": 8788,
+      "particles": 16927,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171766,
+      "mob_velocities": 0,
+      "compressed_frames": 4764,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 346763,
+          "packets": 45887,
+          "packet_bytes": 16366272,
+          "chunks": 2194,
+          "particles": 655,
+          "mob_moves": 16109,
+          "compressed_frames": 550
+        },
+        {
+          "ps": 0,
+          "wire": 347307,
+          "packets": 45891,
+          "packet_bytes": 16395137,
+          "chunks": 2198,
+          "particles": 644,
+          "mob_moves": 16114,
+          "compressed_frames": 550
+        },
+        {
+          "ps": 0,
+          "wire": 345657,
+          "packets": 45731,
+          "packet_bytes": 16394258,
+          "chunks": 2198,
+          "particles": 632,
+          "mob_moves": 16037,
+          "compressed_frames": 521
+        },
+        {
+          "ps": 0,
+          "wire": 344627,
+          "packets": 45650,
+          "packet_bytes": 16392195,
+          "chunks": 2198,
+          "particles": 596,
+          "mob_moves": 16017,
+          "compressed_frames": 512
+        },
+        {
+          "ps": 0,
+          "wire": 253492,
+          "packets": 59390,
+          "packet_bytes": 502562,
+          "particles": 3600,
+          "mob_moves": 26874,
+          "compressed_frames": 657
+        },
+        {
+          "ps": 0,
+          "wire": 252858,
+          "packets": 59388,
+          "packet_bytes": 502430,
+          "particles": 3600,
+          "mob_moves": 26873,
+          "compressed_frames": 654
+        },
+        {
+          "ps": 0,
+          "wire": 251757,
+          "packets": 59377,
+          "packet_bytes": 501913,
+          "particles": 3600,
+          "mob_moves": 26871,
+          "compressed_frames": 660
+        },
+        {
+          "ps": 0,
+          "wire": 251435,
+          "packets": 59379,
+          "packet_bytes": 501999,
+          "particles": 3600,
+          "mob_moves": 26871,
+          "compressed_frames": 660
+        }
+      ],
+      "network_status": "[20:04:48] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=553878), phaseFlush=true (holds=3768, flushes=3768), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=5408, netThreads=vanilla",
+      "profile": "nephritis_zstd",
+      "block": 2,
+      "position": 1
+    },
+    {
+      "label": "b2",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 601,
+      "mspt": 1.302,
+      "p95": 3.566,
+      "cpu_cores": 0.187,
+      "alloc_MB_s": 28.75,
+      "flush_calls": 10805,
+      "client_cores": 0.029,
+      "other_cores": 0.784,
+      "wire": 5423869,
+      "packets": 421587,
+      "chunks": 8704,
+      "particles": 17090,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172140,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 735505,
+          "packets": 46120,
+          "packet_bytes": 16223062,
+          "chunks": 2176,
+          "particles": 694,
+          "mob_moves": 16219
+        },
+        {
+          "ps": 0,
+          "wire": 735355,
+          "packets": 46118,
+          "packet_bytes": 16222916,
+          "chunks": 2176,
+          "particles": 692,
+          "mob_moves": 16220
+        },
+        {
+          "ps": 0,
+          "wire": 733655,
+          "packets": 45956,
+          "packet_bytes": 16221540,
+          "chunks": 2176,
+          "particles": 676,
+          "mob_moves": 16147
+        },
+        {
+          "ps": 0,
+          "wire": 730643,
+          "packets": 45818,
+          "packet_bytes": 16218804,
+          "chunks": 2176,
+          "particles": 628,
+          "mob_moves": 16102
+        },
+        {
+          "ps": 0,
+          "wire": 622712,
+          "packets": 59407,
+          "packet_bytes": 503897,
+          "particles": 3600,
+          "mob_moves": 26868
+        },
+        {
+          "ps": 0,
+          "wire": 622228,
+          "packets": 59395,
+          "packet_bytes": 503437,
+          "particles": 3600,
+          "mob_moves": 26864
+        },
+        {
+          "ps": 0,
+          "wire": 621728,
+          "packets": 59383,
+          "packet_bytes": 502961,
+          "particles": 3600,
+          "mob_moves": 26860
+        },
+        {
+          "ps": 0,
+          "wire": 622043,
+          "packets": 59390,
+          "packet_bytes": 503262,
+          "particles": 3600,
+          "mob_moves": 26860
+        }
+      ],
+      "network_status": "[20:05:39] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=555129), phaseFlush=true (holds=4540, flushes=4540), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "nephritis",
+      "block": 2,
+      "position": 2
+    },
+    {
+      "label": "b2",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 601,
+      "mspt": 1.339,
+      "p95": 3.696,
+      "cpu_cores": 0.18,
+      "alloc_MB_s": 32.49,
+      "flush_calls": 28603,
+      "client_cores": 0.032,
+      "other_cores": 0.888,
+      "wire": 5411206,
+      "packets": 423172,
+      "chunks": 8736,
+      "particles": 16958,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171734,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 732534,
+          "packets": 45919,
+          "packet_bytes": 16294065,
+          "chunks": 2184,
+          "particles": 670,
+          "mob_moves": 16086
+        },
+        {
+          "ps": 0,
+          "wire": 731834,
+          "packets": 45905,
+          "packet_bytes": 16293393,
+          "chunks": 2184,
+          "particles": 656,
+          "mob_moves": 16086
+        },
+        {
+          "ps": 0,
+          "wire": 730578,
+          "packets": 45813,
+          "packet_bytes": 16292321,
+          "chunks": 2184,
+          "particles": 640,
+          "mob_moves": 16048
+        },
+        {
+          "ps": 0,
+          "wire": 727300,
+          "packets": 45613,
+          "packet_bytes": 16289443,
+          "chunks": 2184,
+          "particles": 592,
+          "mob_moves": 15987
+        },
+        {
+          "ps": 0,
+          "wire": 622520,
+          "packets": 59993,
+          "packet_bytes": 502533,
+          "particles": 3600,
+          "mob_moves": 26893
+        },
+        {
+          "ps": 0,
+          "wire": 622476,
+          "packets": 59987,
+          "packet_bytes": 502501,
+          "particles": 3600,
+          "mob_moves": 26884
+        },
+        {
+          "ps": 0,
+          "wire": 621982,
+          "packets": 59971,
+          "packet_bytes": 502039,
+          "particles": 3600,
+          "mob_moves": 26875
+        },
+        {
+          "ps": 0,
+          "wire": 621982,
+          "packets": 59971,
+          "packet_bytes": 502039,
+          "particles": 3600,
+          "mob_moves": 26875
+        }
+      ],
+      "network_status": "",
+      "profile": "pulsenet",
+      "block": 2,
+      "position": 3
+    },
+    {
+      "label": "b2",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 601,
+      "mspt": 1.4,
+      "p95": 3.682,
+      "cpu_cores": 0.242,
+      "alloc_MB_s": 52.07,
+      "flush_calls": 41914,
+      "client_cores": 0.038,
+      "other_cores": 0.755,
+      "wire": 5419257,
+      "packets": 420819,
+      "chunks": 8784,
+      "particles": 17054,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171809,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 733965,
+          "packets": 45832,
+          "packet_bytes": 16358866,
+          "chunks": 2195,
+          "particles": 685,
+          "mob_moves": 16080
+        },
+        {
+          "ps": 0,
+          "wire": 734273,
+          "packets": 45910,
+          "packet_bytes": 16359018,
+          "chunks": 2195,
+          "particles": 680,
+          "mob_moves": 16122
+        },
+        {
+          "ps": 0,
+          "wire": 733078,
+          "packets": 45786,
+          "packet_bytes": 16386712,
+          "chunks": 2199,
+          "particles": 669,
+          "mob_moves": 16074
+        },
+        {
+          "ps": 0,
+          "wire": 730384,
+          "packets": 45704,
+          "packet_bytes": 16355541,
+          "chunks": 2195,
+          "particles": 620,
+          "mob_moves": 16050
+        },
+        {
+          "ps": 0,
+          "wire": 622408,
+          "packets": 59411,
+          "packet_bytes": 503585,
+          "particles": 3600,
+          "mob_moves": 26878
+        },
+        {
+          "ps": 0,
+          "wire": 622016,
+          "packets": 59401,
+          "packet_bytes": 503213,
+          "particles": 3600,
+          "mob_moves": 26873
+        },
+        {
+          "ps": 0,
+          "wire": 621499,
+          "packets": 59386,
+          "packet_bytes": 502726,
+          "particles": 3600,
+          "mob_moves": 26866
+        },
+        {
+          "ps": 0,
+          "wire": 621634,
+          "packets": 59389,
+          "packet_bytes": 502855,
+          "particles": 3600,
+          "mob_moves": 26866
+        }
+      ],
+      "network_status": "",
+      "profile": "vanilla",
+      "block": 2,
+      "position": 4
+    },
+    {
+      "label": "b3",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.255,
+      "p95": 3.534,
+      "cpu_cores": 0.155,
+      "alloc_MB_s": 21.2,
+      "flush_calls": 10584,
+      "client_cores": 0.031,
+      "other_cores": 0.766,
+      "wire": 5402363,
+      "packets": 421105,
+      "chunks": 8704,
+      "particles": 16999,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172122,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 731595,
+          "packets": 46064,
+          "packet_bytes": 16212119,
+          "chunks": 2175,
+          "particles": 666,
+          "mob_moves": 16222
+        },
+        {
+          "ps": 0,
+          "wire": 730416,
+          "packets": 45929,
+          "packet_bytes": 16211210,
+          "chunks": 2175,
+          "particles": 660,
+          "mob_moves": 16159
+        },
+        {
+          "ps": 0,
+          "wire": 728607,
+          "packets": 45653,
+          "packet_bytes": 16209953,
+          "chunks": 2175,
+          "particles": 653,
+          "mob_moves": 16023
+        },
+        {
+          "ps": 0,
+          "wire": 728443,
+          "packets": 45909,
+          "packet_bytes": 16237911,
+          "chunks": 2179,
+          "particles": 620,
+          "mob_moves": 16188
+        },
+        {
+          "ps": 0,
+          "wire": 621323,
+          "packets": 59402,
+          "packet_bytes": 502518,
+          "particles": 3600,
+          "mob_moves": 26890
+        },
+        {
+          "ps": 0,
+          "wire": 620930,
+          "packets": 59389,
+          "packet_bytes": 502151,
+          "particles": 3600,
+          "mob_moves": 26882
+        },
+        {
+          "ps": 0,
+          "wire": 620547,
+          "packets": 59380,
+          "packet_bytes": 501786,
+          "particles": 3600,
+          "mob_moves": 26879
+        },
+        {
+          "ps": 0,
+          "wire": 620502,
+          "packets": 59379,
+          "packet_bytes": 501743,
+          "particles": 3600,
+          "mob_moves": 26879
+        }
+      ],
+      "network_status": "[20:08:10] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554234), phaseFlush=true (holds=3918, flushes=3918), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "nephritis",
+      "block": 3,
+      "position": 1
+    },
+    {
+      "label": "b3",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.38,
+      "p95": 3.652,
+      "cpu_cores": 0.211,
+      "alloc_MB_s": 63.08,
+      "flush_calls": 41840,
+      "client_cores": 0.03,
+      "other_cores": 0.572,
+      "wire": 5403075,
+      "packets": 421029,
+      "chunks": 8708,
+      "particles": 17061,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172037,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 731612,
+          "packets": 45988,
+          "packet_bytes": 16227302,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16180
+        },
+        {
+          "ps": 0,
+          "wire": 731527,
+          "packets": 45998,
+          "packet_bytes": 16227197,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16189
+        },
+        {
+          "ps": 0,
+          "wire": 729957,
+          "packets": 45847,
+          "packet_bytes": 16225929,
+          "chunks": 2177,
+          "particles": 669,
+          "mob_moves": 16120
+        },
+        {
+          "ps": 0,
+          "wire": 726885,
+          "packets": 45674,
+          "packet_bytes": 16223203,
+          "chunks": 2177,
+          "particles": 624,
+          "mob_moves": 16056
+        },
+        {
+          "ps": 0,
+          "wire": 620706,
+          "packets": 59379,
+          "packet_bytes": 501947,
+          "particles": 3600,
+          "mob_moves": 26873
+        },
+        {
+          "ps": 0,
+          "wire": 620796,
+          "packets": 59381,
+          "packet_bytes": 502033,
+          "particles": 3600,
+          "mob_moves": 26873
+        },
+        {
+          "ps": 0,
+          "wire": 620796,
+          "packets": 59381,
+          "packet_bytes": 502033,
+          "particles": 3600,
+          "mob_moves": 26873
+        },
+        {
+          "ps": 0,
+          "wire": 620796,
+          "packets": 59381,
+          "packet_bytes": 502033,
+          "particles": 3600,
+          "mob_moves": 26873
+        }
+      ],
+      "network_status": "",
+      "profile": "vanilla",
+      "block": 3,
+      "position": 2
+    },
+    {
+      "label": "b3",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.296,
+      "p95": 3.513,
+      "cpu_cores": 0.171,
+      "alloc_MB_s": 26.18,
+      "flush_calls": 11043,
+      "client_cores": 0.026,
+      "other_cores": 0.68,
+      "wire": 2378862,
+      "packets": 420819,
+      "chunks": 8748,
+      "particles": 17025,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171880,
+      "mob_velocities": 0,
+      "compressed_frames": 4813,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 345509,
+          "packets": 45913,
+          "packet_bytes": 16300211,
+          "chunks": 2187,
+          "particles": 684,
+          "mob_moves": 16128,
+          "compressed_frames": 557
+        },
+        {
+          "ps": 0,
+          "wire": 346053,
+          "packets": 45901,
+          "packet_bytes": 16299485,
+          "chunks": 2187,
+          "particles": 672,
+          "mob_moves": 16131,
+          "compressed_frames": 529
+        },
+        {
+          "ps": 0,
+          "wire": 344469,
+          "packets": 45814,
+          "packet_bytes": 16298315,
+          "chunks": 2187,
+          "particles": 657,
+          "mob_moves": 16103,
+          "compressed_frames": 551
+        },
+        {
+          "ps": 0,
+          "wire": 342231,
+          "packets": 45660,
+          "packet_bytes": 16295751,
+          "chunks": 2187,
+          "particles": 612,
+          "mob_moves": 16053,
+          "compressed_frames": 518
+        },
+        {
+          "ps": 0,
+          "wire": 250554,
+          "packets": 59388,
+          "packet_bytes": 502656,
+          "particles": 3600,
+          "mob_moves": 26872,
+          "compressed_frames": 662
+        },
+        {
+          "ps": 0,
+          "wire": 249647,
+          "packets": 59382,
+          "packet_bytes": 502556,
+          "particles": 3600,
+          "mob_moves": 26865,
+          "compressed_frames": 667
+        },
+        {
+          "ps": 0,
+          "wire": 250720,
+          "packets": 59380,
+          "packet_bytes": 502488,
+          "particles": 3600,
+          "mob_moves": 26864,
+          "compressed_frames": 662
+        },
+        {
+          "ps": 0,
+          "wire": 249679,
+          "packets": 59381,
+          "packet_bytes": 502531,
+          "particles": 3600,
+          "mob_moves": 26864,
+          "compressed_frames": 667
+        }
+      ],
+      "network_status": "[20:09:51] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554437), phaseFlush=true (holds=4772, flushes=4772), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=5483, netThreads=vanilla",
+      "profile": "nephritis_zstd",
+      "block": 3,
+      "position": 3
+    },
+    {
+      "label": "b3",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 601,
+      "mspt": 1.322,
+      "p95": 3.493,
+      "cpu_cores": 0.187,
+      "alloc_MB_s": 45.13,
+      "flush_calls": 28565,
+      "client_cores": 0.033,
+      "other_cores": 0.557,
+      "wire": 5417170,
+      "packets": 423831,
+      "chunks": 8708,
+      "particles": 17061,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172053,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 733299,
+          "packets": 46078,
+          "packet_bytes": 16228085,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16176
+        },
+        {
+          "ps": 0,
+          "wire": 733299,
+          "packets": 46078,
+          "packet_bytes": 16228085,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16176
+        },
+        {
+          "ps": 0,
+          "wire": 732009,
+          "packets": 45979,
+          "packet_bytes": 16226993,
+          "chunks": 2177,
+          "particles": 669,
+          "mob_moves": 16134
+        },
+        {
+          "ps": 0,
+          "wire": 729144,
+          "packets": 45781,
+          "packet_bytes": 16224524,
+          "chunks": 2177,
+          "particles": 624,
+          "mob_moves": 16059
+        },
+        {
+          "ps": 0,
+          "wire": 622606,
+          "packets": 59987,
+          "packet_bytes": 502631,
+          "particles": 3600,
+          "mob_moves": 26883
+        },
+        {
+          "ps": 0,
+          "wire": 622181,
+          "packets": 59974,
+          "packet_bytes": 502232,
+          "particles": 3600,
+          "mob_moves": 26875
+        },
+        {
+          "ps": 0,
+          "wire": 622271,
+          "packets": 59976,
+          "packet_bytes": 502318,
+          "particles": 3600,
+          "mob_moves": 26875
+        },
+        {
+          "ps": 0,
+          "wire": 622361,
+          "packets": 59978,
+          "packet_bytes": 502404,
+          "particles": 3600,
+          "mob_moves": 26875
+        }
+      ],
+      "network_status": "",
+      "profile": "pulsenet",
+      "block": 3,
+      "position": 4
+    },
+    {
+      "label": "b4",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.357,
+      "p95": 3.661,
+      "cpu_cores": 0.181,
+      "alloc_MB_s": 47.24,
+      "flush_calls": 41777,
+      "client_cores": 0.033,
+      "other_cores": 0.618,
+      "wire": 5405139,
+      "packets": 420968,
+      "chunks": 8708,
+      "particles": 17061,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172063,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 731950,
+          "packets": 45936,
+          "packet_bytes": 16227744,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16164
+        },
+        {
+          "ps": 0,
+          "wire": 731950,
+          "packets": 45936,
+          "packet_bytes": 16227744,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16164
+        },
+        {
+          "ps": 0,
+          "wire": 730840,
+          "packets": 45867,
+          "packet_bytes": 16226772,
+          "chunks": 2177,
+          "particles": 669,
+          "mob_moves": 16137
+        },
+        {
+          "ps": 0,
+          "wire": 728105,
+          "packets": 45699,
+          "packet_bytes": 16224373,
+          "chunks": 2177,
+          "particles": 624,
+          "mob_moves": 16078
+        },
+        {
+          "ps": 0,
+          "wire": 620971,
+          "packets": 59394,
+          "packet_bytes": 502182,
+          "particles": 3600,
+          "mob_moves": 26886
+        },
+        {
+          "ps": 0,
+          "wire": 620411,
+          "packets": 59378,
+          "packet_bytes": 501654,
+          "particles": 3600,
+          "mob_moves": 26878
+        },
+        {
+          "ps": 0,
+          "wire": 620366,
+          "packets": 59377,
+          "packet_bytes": 501611,
+          "particles": 3600,
+          "mob_moves": 26878
+        },
+        {
+          "ps": 0,
+          "wire": 620546,
+          "packets": 59381,
+          "packet_bytes": 501783,
+          "particles": 3600,
+          "mob_moves": 26878
+        }
+      ],
+      "network_status": "",
+      "profile": "vanilla",
+      "block": 4,
+      "position": 1
+    },
+    {
+      "label": "b4",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.295,
+      "p95": 3.462,
+      "cpu_cores": 0.177,
+      "alloc_MB_s": 32.31,
+      "flush_calls": 28483,
+      "client_cores": 0.032,
+      "other_cores": 0.564,
+      "wire": 5403363,
+      "packets": 423693,
+      "chunks": 8692,
+      "particles": 16932,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172095,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 730184,
+          "packets": 46037,
+          "packet_bytes": 16197135,
+          "chunks": 2173,
+          "particles": 663,
+          "mob_moves": 16173
+        },
+        {
+          "ps": 0,
+          "wire": 729434,
+          "packets": 46022,
+          "packet_bytes": 16196415,
+          "chunks": 2173,
+          "particles": 648,
+          "mob_moves": 16173
+        },
+        {
+          "ps": 0,
+          "wire": 728446,
+          "packets": 45957,
+          "packet_bytes": 16195557,
+          "chunks": 2173,
+          "particles": 633,
+          "mob_moves": 16147
+        },
+        {
+          "ps": 0,
+          "wire": 725228,
+          "packets": 45744,
+          "packet_bytes": 16192765,
+          "chunks": 2173,
+          "particles": 588,
+          "mob_moves": 16079
+        },
+        {
+          "ps": 0,
+          "wire": 623086,
+          "packets": 59999,
+          "packet_bytes": 503087,
+          "particles": 3600,
+          "mob_moves": 26889
+        },
+        {
+          "ps": 0,
+          "wire": 622762,
+          "packets": 59989,
+          "packet_bytes": 502783,
+          "particles": 3600,
+          "mob_moves": 26882
+        },
+        {
+          "ps": 0,
+          "wire": 622224,
+          "packets": 59975,
+          "packet_bytes": 502273,
+          "particles": 3600,
+          "mob_moves": 26876
+        },
+        {
+          "ps": 0,
+          "wire": 621999,
+          "packets": 59970,
+          "packet_bytes": 502058,
+          "particles": 3600,
+          "mob_moves": 26876
+        }
+      ],
+      "network_status": "",
+      "profile": "pulsenet",
+      "block": 4,
+      "position": 2
+    },
+    {
+      "label": "b4",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.369,
+      "p95": 3.44,
+      "cpu_cores": 0.176,
+      "alloc_MB_s": 37.09,
+      "flush_calls": 11449,
+      "client_cores": 0.029,
+      "other_cores": 1.23,
+      "wire": 5397521,
+      "packets": 420359,
+      "chunks": 8752,
+      "particles": 16931,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171795,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 730738,
+          "packets": 45781,
+          "packet_bytes": 16297724,
+          "chunks": 2187,
+          "particles": 663,
+          "mob_moves": 16084
+        },
+        {
+          "ps": 0,
+          "wire": 730049,
+          "packets": 45767,
+          "packet_bytes": 16297063,
+          "chunks": 2187,
+          "particles": 648,
+          "mob_moves": 16084
+        },
+        {
+          "ps": 0,
+          "wire": 729745,
+          "packets": 45740,
+          "packet_bytes": 16325447,
+          "chunks": 2191,
+          "particles": 632,
+          "mob_moves": 16078
+        },
+        {
+          "ps": 0,
+          "wire": 725995,
+          "packets": 45545,
+          "packet_bytes": 16293453,
+          "chunks": 2187,
+          "particles": 588,
+          "mob_moves": 16005
+        },
+        {
+          "ps": 0,
+          "wire": 620181,
+          "packets": 59380,
+          "packet_bytes": 501420,
+          "particles": 3600,
+          "mob_moves": 26886
+        },
+        {
+          "ps": 0,
+          "wire": 620316,
+          "packets": 59383,
+          "packet_bytes": 501549,
+          "particles": 3600,
+          "mob_moves": 26886
+        },
+        {
+          "ps": 0,
+          "wire": 620316,
+          "packets": 59383,
+          "packet_bytes": 501549,
+          "particles": 3600,
+          "mob_moves": 26886
+        },
+        {
+          "ps": 0,
+          "wire": 620181,
+          "packets": 59380,
+          "packet_bytes": 501420,
+          "particles": 3600,
+          "mob_moves": 26886
+        }
+      ],
+      "network_status": "[20:13:11] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=553401), phaseFlush=true (holds=5028, flushes=5028), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "nephritis",
+      "block": 4,
+      "position": 3
+    },
+    {
+      "label": "b4",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.319,
+      "p95": 3.633,
+      "cpu_cores": 0.159,
+      "alloc_MB_s": 26.11,
+      "flush_calls": 11399,
+      "client_cores": 0.03,
+      "other_cores": 1.11,
+      "wire": 2372522,
+      "packets": 420949,
+      "chunks": 8684,
+      "particles": 17011,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172108,
+      "mob_velocities": 0,
+      "compressed_frames": 4759,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 344977,
+          "packets": 45937,
+          "packet_bytes": 16161357,
+          "chunks": 2168,
+          "particles": 679,
+          "mob_moves": 16174,
+          "compressed_frames": 545
+        },
+        {
+          "ps": 0,
+          "wire": 342848,
+          "packets": 45874,
+          "packet_bytes": 16160497,
+          "chunks": 2168,
+          "particles": 668,
+          "mob_moves": 16147,
+          "compressed_frames": 522
+        },
+        {
+          "ps": 0,
+          "wire": 343102,
+          "packets": 45930,
+          "packet_bytes": 16217696,
+          "chunks": 2176,
+          "particles": 656,
+          "mob_moves": 16196,
+          "compressed_frames": 522
+        },
+        {
+          "ps": 0,
+          "wire": 343262,
+          "packets": 45667,
+          "packet_bytes": 16185914,
+          "chunks": 2172,
+          "particles": 608,
+          "mob_moves": 16079,
+          "compressed_frames": 537
+        },
+        {
+          "ps": 0,
+          "wire": 250154,
+          "packets": 59399,
+          "packet_bytes": 502489,
+          "particles": 3600,
+          "mob_moves": 26888,
+          "compressed_frames": 658
+        },
+        {
+          "ps": 0,
+          "wire": 249347,
+          "packets": 59390,
+          "packet_bytes": 502278,
+          "particles": 3600,
+          "mob_moves": 26880,
+          "compressed_frames": 660
+        },
+        {
+          "ps": 0,
+          "wire": 250100,
+          "packets": 59377,
+          "packet_bytes": 501943,
+          "particles": 3600,
+          "mob_moves": 26872,
+          "compressed_frames": 655
+        },
+        {
+          "ps": 0,
+          "wire": 248732,
+          "packets": 59375,
+          "packet_bytes": 501857,
+          "particles": 3600,
+          "mob_moves": 26872,
+          "compressed_frames": 660
+        }
+      ],
+      "network_status": "[20:14:01] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554413), phaseFlush=true (holds=4464, flushes=4464), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=5453, netThreads=vanilla",
+      "profile": "nephritis_zstd",
+      "block": 4,
+      "position": 4
+    },
+    {
+      "label": "b5",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.284,
+      "p95": 3.527,
+      "cpu_cores": 0.161,
+      "alloc_MB_s": 26.94,
+      "flush_calls": 11456,
+      "client_cores": 0.022,
+      "other_cores": 0.974,
+      "wire": 2384907,
+      "packets": 421021,
+      "chunks": 8792,
+      "particles": 16932,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172018,
+      "mob_velocities": 0,
+      "compressed_frames": 4738,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 345964,
+          "packets": 45992,
+          "packet_bytes": 16378720,
+          "chunks": 2198,
+          "particles": 663,
+          "mob_moves": 16173,
+          "compressed_frames": 548
+        },
+        {
+          "ps": 0,
+          "wire": 345892,
+          "packets": 45977,
+          "packet_bytes": 16378050,
+          "chunks": 2198,
+          "particles": 648,
+          "mob_moves": 16172,
+          "compressed_frames": 548
+        },
+        {
+          "ps": 0,
+          "wire": 343845,
+          "packets": 45883,
+          "packet_bytes": 16377024,
+          "chunks": 2198,
+          "particles": 633,
+          "mob_moves": 16134,
+          "compressed_frames": 524
+        },
+        {
+          "ps": 0,
+          "wire": 341902,
+          "packets": 45683,
+          "packet_bytes": 16374234,
+          "chunks": 2198,
+          "particles": 588,
+          "mob_moves": 16055,
+          "compressed_frames": 515
+        },
+        {
+          "ps": 0,
+          "wire": 252237,
+          "packets": 59374,
+          "packet_bytes": 501832,
+          "particles": 3600,
+          "mob_moves": 26871,
+          "compressed_frames": 652
+        },
+        {
+          "ps": 0,
+          "wire": 251784,
+          "packets": 59372,
+          "packet_bytes": 501714,
+          "particles": 3600,
+          "mob_moves": 26871,
+          "compressed_frames": 651
+        },
+        {
+          "ps": 0,
+          "wire": 251987,
+          "packets": 59370,
+          "packet_bytes": 501596,
+          "particles": 3600,
+          "mob_moves": 26871,
+          "compressed_frames": 650
+        },
+        {
+          "ps": 0,
+          "wire": 251296,
+          "packets": 59370,
+          "packet_bytes": 501596,
+          "particles": 3600,
+          "mob_moves": 26871,
+          "compressed_frames": 650
+        }
+      ],
+      "network_status": "[20:14:52] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554520), phaseFlush=true (holds=4969, flushes=4969), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=5381, netThreads=vanilla",
+      "profile": "nephritis_zstd",
+      "block": 5,
+      "position": 1
+    },
+    {
+      "label": "b5",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 601,
+      "mspt": 1.268,
+      "p95": 3.497,
+      "cpu_cores": 0.219,
+      "alloc_MB_s": 18.42,
+      "flush_calls": 11296,
+      "client_cores": 0.042,
+      "other_cores": 0.864,
+      "wire": 5399332,
+      "packets": 420645,
+      "chunks": 8668,
+      "particles": 16939,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171853,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 729814,
+          "packets": 45890,
+          "packet_bytes": 16155378,
+          "chunks": 2165,
+          "particles": 660,
+          "mob_moves": 16144
+        },
+        {
+          "ps": 0,
+          "wire": 729314,
+          "packets": 45878,
+          "packet_bytes": 16154902,
+          "chunks": 2165,
+          "particles": 648,
+          "mob_moves": 16142
+        },
+        {
+          "ps": 0,
+          "wire": 729178,
+          "packets": 45790,
+          "packet_bytes": 16183576,
+          "chunks": 2169,
+          "particles": 635,
+          "mob_moves": 16099
+        },
+        {
+          "ps": 0,
+          "wire": 725280,
+          "packets": 45553,
+          "packet_bytes": 16180152,
+          "chunks": 2169,
+          "particles": 596,
+          "mob_moves": 16008
+        },
+        {
+          "ps": 0,
+          "wire": 621713,
+          "packets": 59392,
+          "packet_bytes": 502928,
+          "particles": 3600,
+          "mob_moves": 26870
+        },
+        {
+          "ps": 0,
+          "wire": 621726,
+          "packets": 59393,
+          "packet_bytes": 502939,
+          "particles": 3600,
+          "mob_moves": 26870
+        },
+        {
+          "ps": 0,
+          "wire": 621086,
+          "packets": 59373,
+          "packet_bytes": 502339,
+          "particles": 3600,
+          "mob_moves": 26860
+        },
+        {
+          "ps": 0,
+          "wire": 621221,
+          "packets": 59376,
+          "packet_bytes": 502468,
+          "particles": 3600,
+          "mob_moves": 26860
+        }
+      ],
+      "network_status": "[20:15:43] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554397), phaseFlush=true (holds=4773, flushes=4773), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "nephritis",
+      "block": 5,
+      "position": 2
+    },
+    {
+      "label": "b5",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.289,
+      "p95": 3.34,
+      "cpu_cores": 0.198,
+      "alloc_MB_s": 32.58,
+      "flush_calls": 41932,
+      "client_cores": 0.037,
+      "other_cores": 0.672,
+      "wire": 5419296,
+      "packets": 421314,
+      "chunks": 8748,
+      "particles": 17023,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172099,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 733419,
+          "packets": 46079,
+          "packet_bytes": 16242547,
+          "chunks": 2179,
+          "particles": 680,
+          "mob_moves": 16217
+        },
+        {
+          "ps": 0,
+          "wire": 734104,
+          "packets": 46011,
+          "packet_bytes": 16300636,
+          "chunks": 2187,
+          "particles": 676,
+          "mob_moves": 16188
+        },
+        {
+          "ps": 0,
+          "wire": 734147,
+          "packets": 46024,
+          "packet_bytes": 16329287,
+          "chunks": 2191,
+          "particles": 659,
+          "mob_moves": 16213
+        },
+        {
+          "ps": 0,
+          "wire": 729536,
+          "packets": 45648,
+          "packet_bytes": 16325428,
+          "chunks": 2191,
+          "particles": 608,
+          "mob_moves": 16044
+        },
+        {
+          "ps": 0,
+          "wire": 621914,
+          "packets": 59385,
+          "packet_bytes": 503143,
+          "particles": 3600,
+          "mob_moves": 26860
+        },
+        {
+          "ps": 0,
+          "wire": 622125,
+          "packets": 59390,
+          "packet_bytes": 503344,
+          "particles": 3600,
+          "mob_moves": 26859
+        },
+        {
+          "ps": 0,
+          "wire": 622048,
+          "packets": 59389,
+          "packet_bytes": 503269,
+          "particles": 3600,
+          "mob_moves": 26859
+        },
+        {
+          "ps": 0,
+          "wire": 622003,
+          "packets": 59388,
+          "packet_bytes": 503226,
+          "particles": 3600,
+          "mob_moves": 26859
+        }
+      ],
+      "network_status": "",
+      "profile": "vanilla",
+      "block": 5,
+      "position": 3
+    },
+    {
+      "label": "b5",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.428,
+      "p95": 3.748,
+      "cpu_cores": 0.207,
+      "alloc_MB_s": 52.46,
+      "flush_calls": 28648,
+      "client_cores": 0.028,
+      "other_cores": 0.783,
+      "wire": 5413749,
+      "packets": 424103,
+      "chunks": 8808,
+      "particles": 16924,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172270,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 733828,
+          "packets": 46129,
+          "packet_bytes": 16408264,
+          "chunks": 2202,
+          "particles": 660,
+          "mob_moves": 16192
+        },
+        {
+          "ps": 0,
+          "wire": 733574,
+          "packets": 46183,
+          "packet_bytes": 16407902,
+          "chunks": 2202,
+          "particles": 648,
+          "mob_moves": 16226
+        },
+        {
+          "ps": 0,
+          "wire": 731726,
+          "packets": 45959,
+          "packet_bytes": 16406502,
+          "chunks": 2202,
+          "particles": 632,
+          "mob_moves": 16118
+        },
+        {
+          "ps": 0,
+          "wire": 729330,
+          "packets": 45907,
+          "packet_bytes": 16404210,
+          "chunks": 2202,
+          "particles": 584,
+          "mob_moves": 16129
+        },
+        {
+          "ps": 0,
+          "wire": 621811,
+          "packets": 59998,
+          "packet_bytes": 501814,
+          "particles": 3600,
+          "mob_moves": 26912
+        },
+        {
+          "ps": 0,
+          "wire": 621362,
+          "packets": 59983,
+          "packet_bytes": 501395,
+          "particles": 3600,
+          "mob_moves": 26903
+        },
+        {
+          "ps": 0,
+          "wire": 621059,
+          "packets": 59972,
+          "packet_bytes": 501114,
+          "particles": 3600,
+          "mob_moves": 26895
+        },
+        {
+          "ps": 0,
+          "wire": 621059,
+          "packets": 59972,
+          "packet_bytes": 501114,
+          "particles": 3600,
+          "mob_moves": 26895
+        }
+      ],
+      "network_status": "",
+      "profile": "pulsenet",
+      "block": 5,
+      "position": 4
+    },
+    {
+      "label": "b6",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.378,
+      "p95": 3.717,
+      "cpu_cores": 0.224,
+      "alloc_MB_s": 46.13,
+      "flush_calls": 28589,
+      "client_cores": 0.041,
+      "other_cores": 0.74,
+      "wire": 5402171,
+      "packets": 423239,
+      "chunks": 8708,
+      "particles": 16932,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171813,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 730161,
+          "packets": 45922,
+          "packet_bytes": 16225259,
+          "chunks": 2177,
+          "particles": 663,
+          "mob_moves": 16100
+        },
+        {
+          "ps": 0,
+          "wire": 729411,
+          "packets": 45907,
+          "packet_bytes": 16224539,
+          "chunks": 2177,
+          "particles": 648,
+          "mob_moves": 16100
+        },
+        {
+          "ps": 0,
+          "wire": 728385,
+          "packets": 45846,
+          "packet_bytes": 16223635,
+          "chunks": 2177,
+          "particles": 633,
+          "mob_moves": 16077
+        },
+        {
+          "ps": 0,
+          "wire": 725331,
+          "packets": 45649,
+          "packet_bytes": 16220975,
+          "chunks": 2177,
+          "particles": 588,
+          "mob_moves": 16016
+        },
+        {
+          "ps": 0,
+          "wire": 622297,
+          "packets": 59980,
+          "packet_bytes": 502336,
+          "particles": 3600,
+          "mob_moves": 26880
+        },
+        {
+          "ps": 0,
+          "wire": 622236,
+          "packets": 59979,
+          "packet_bytes": 502277,
+          "particles": 3600,
+          "mob_moves": 26880
+        },
+        {
+          "ps": 0,
+          "wire": 622175,
+          "packets": 59978,
+          "packet_bytes": 502218,
+          "particles": 3600,
+          "mob_moves": 26880
+        },
+        {
+          "ps": 0,
+          "wire": 622175,
+          "packets": 59978,
+          "packet_bytes": 502218,
+          "particles": 3600,
+          "mob_moves": 26880
+        }
+      ],
+      "network_status": "",
+      "profile": "pulsenet",
+      "block": 6,
+      "position": 1
+    },
+    {
+      "label": "b6",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.336,
+      "p95": 3.768,
+      "cpu_cores": 0.178,
+      "alloc_MB_s": 31.81,
+      "flush_calls": 42019,
+      "client_cores": 0.032,
+      "other_cores": 0.817,
+      "wire": 5414852,
+      "packets": 421025,
+      "chunks": 8768,
+      "particles": 17070,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171976,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 734172,
+          "packets": 45932,
+          "packet_bytes": 16322351,
+          "chunks": 2190,
+          "particles": 687,
+          "mob_moves": 16126
+        },
+        {
+          "ps": 0,
+          "wire": 735014,
+          "packets": 46009,
+          "packet_bytes": 16323039,
+          "chunks": 2190,
+          "particles": 692,
+          "mob_moves": 16161
+        },
+        {
+          "ps": 0,
+          "wire": 733822,
+          "packets": 45830,
+          "packet_bytes": 16379473,
+          "chunks": 2198,
+          "particles": 675,
+          "mob_moves": 16087
+        },
+        {
+          "ps": 0,
+          "wire": 729851,
+          "packets": 45701,
+          "packet_bytes": 16318492,
+          "chunks": 2190,
+          "particles": 616,
+          "mob_moves": 16046
+        },
+        {
+          "ps": 0,
+          "wire": 620881,
+          "packets": 59398,
+          "packet_bytes": 502084,
+          "particles": 3600,
+          "mob_moves": 26893
+        },
+        {
+          "ps": 0,
+          "wire": 620570,
+          "packets": 59391,
+          "packet_bytes": 501787,
+          "particles": 3600,
+          "mob_moves": 26891
+        },
+        {
+          "ps": 0,
+          "wire": 620271,
+          "packets": 59382,
+          "packet_bytes": 501506,
+          "particles": 3600,
+          "mob_moves": 26886
+        },
+        {
+          "ps": 0,
+          "wire": 620271,
+          "packets": 59382,
+          "packet_bytes": 501506,
+          "particles": 3600,
+          "mob_moves": 26886
+        }
+      ],
+      "network_status": "",
+      "profile": "vanilla",
+      "block": 6,
+      "position": 2
+    },
+    {
+      "label": "b6",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.45,
+      "p95": 3.7,
+      "cpu_cores": 0.171,
+      "alloc_MB_s": 34.61,
+      "flush_calls": 10975,
+      "client_cores": 0.032,
+      "other_cores": 1.223,
+      "wire": 5427520,
+      "packets": 421166,
+      "chunks": 8852,
+      "particles": 17056,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171910,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 737266,
+          "packets": 46004,
+          "packet_bytes": 16489960,
+          "chunks": 2213,
+          "particles": 691,
+          "mob_moves": 16146
+        },
+        {
+          "ps": 0,
+          "wire": 736916,
+          "packets": 45993,
+          "packet_bytes": 16489632,
+          "chunks": 2213,
+          "particles": 680,
+          "mob_moves": 16142
+        },
+        {
+          "ps": 0,
+          "wire": 735877,
+          "packets": 45821,
+          "packet_bytes": 16488937,
+          "chunks": 2213,
+          "particles": 665,
+          "mob_moves": 16053
+        },
+        {
+          "ps": 0,
+          "wire": 733840,
+          "packets": 45831,
+          "packet_bytes": 16486880,
+          "chunks": 2213,
+          "particles": 620,
+          "mob_moves": 16085
+        },
+        {
+          "ps": 0,
+          "wire": 621085,
+          "packets": 59382,
+          "packet_bytes": 502320,
+          "particles": 3600,
+          "mob_moves": 26871
+        },
+        {
+          "ps": 0,
+          "wire": 621098,
+          "packets": 59383,
+          "packet_bytes": 502331,
+          "particles": 3600,
+          "mob_moves": 26871
+        },
+        {
+          "ps": 0,
+          "wire": 620539,
+          "packets": 59372,
+          "packet_bytes": 501794,
+          "particles": 3600,
+          "mob_moves": 26871
+        },
+        {
+          "ps": 0,
+          "wire": 620899,
+          "packets": 59380,
+          "packet_bytes": 502138,
+          "particles": 3600,
+          "mob_moves": 26871
+        }
+      ],
+      "network_status": "[20:19:54] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554315), phaseFlush=true (holds=4254, flushes=4254), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "nephritis",
+      "block": 6,
+      "position": 3
+    },
+    {
+      "label": "b6",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 601,
+      "mspt": 1.233,
+      "p95": 3.422,
+      "cpu_cores": 0.158,
+      "alloc_MB_s": 25.94,
+      "flush_calls": 11591,
+      "client_cores": 0.027,
+      "other_cores": 0.644,
+      "wire": 2381469,
+      "packets": 420517,
+      "chunks": 8708,
+      "particles": 16932,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171848,
+      "mob_velocities": 0,
+      "compressed_frames": 4769,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 346860,
+          "packets": 45852,
+          "packet_bytes": 16226776,
+          "chunks": 2177,
+          "particles": 663,
+          "mob_moves": 16126,
+          "compressed_frames": 553
+        },
+        {
+          "ps": 0,
+          "wire": 344760,
+          "packets": 45837,
+          "packet_bytes": 16226056,
+          "chunks": 2177,
+          "particles": 648,
+          "mob_moves": 16126,
+          "compressed_frames": 531
+        },
+        {
+          "ps": 0,
+          "wire": 346740,
+          "packets": 45746,
+          "packet_bytes": 16225032,
+          "chunks": 2177,
+          "particles": 633,
+          "mob_moves": 16088,
+          "compressed_frames": 551
+        },
+        {
+          "ps": 0,
+          "wire": 343211,
+          "packets": 45549,
+          "packet_bytes": 16222264,
+          "chunks": 2177,
+          "particles": 588,
+          "mob_moves": 16012,
+          "compressed_frames": 516
+        },
+        {
+          "ps": 0,
+          "wire": 250487,
+          "packets": 59400,
+          "packet_bytes": 502716,
+          "particles": 3600,
+          "mob_moves": 26884,
+          "compressed_frames": 656
+        },
+        {
+          "ps": 0,
+          "wire": 249762,
+          "packets": 59387,
+          "packet_bytes": 502317,
+          "particles": 3600,
+          "mob_moves": 26876,
+          "compressed_frames": 656
+        },
+        {
+          "ps": 0,
+          "wire": 250260,
+          "packets": 59372,
+          "packet_bytes": 501832,
+          "particles": 3600,
+          "mob_moves": 26868,
+          "compressed_frames": 653
+        },
+        {
+          "ps": 0,
+          "wire": 249389,
+          "packets": 59374,
+          "packet_bytes": 501918,
+          "particles": 3600,
+          "mob_moves": 26868,
+          "compressed_frames": 653
+        }
+      ],
+      "network_status": "[20:20:45] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=553960), phaseFlush=true (holds=5301, flushes=5301), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=5412, netThreads=vanilla",
+      "profile": "nephritis_zstd",
+      "block": 6,
+      "position": 4
+    },
+    {
+      "label": "b7",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.289,
+      "p95": 3.636,
+      "cpu_cores": 0.19,
+      "alloc_MB_s": 41.14,
+      "flush_calls": 41878,
+      "client_cores": 0.026,
+      "other_cores": 0.575,
+      "wire": 5418331,
+      "packets": 421175,
+      "chunks": 8780,
+      "particles": 16993,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172086,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 734069,
+          "packets": 45993,
+          "packet_bytes": 16357905,
+          "chunks": 2195,
+          "particles": 663,
+          "mob_moves": 16190
+        },
+        {
+          "ps": 0,
+          "wire": 733942,
+          "packets": 45992,
+          "packet_bytes": 16357780,
+          "chunks": 2195,
+          "particles": 660,
+          "mob_moves": 16192
+        },
+        {
+          "ps": 0,
+          "wire": 732718,
+          "packets": 45906,
+          "packet_bytes": 16356728,
+          "chunks": 2195,
+          "particles": 650,
+          "mob_moves": 16159
+        },
+        {
+          "ps": 0,
+          "wire": 730410,
+          "packets": 45716,
+          "packet_bytes": 16354800,
+          "chunks": 2195,
+          "particles": 620,
+          "mob_moves": 16075
+        },
+        {
+          "ps": 0,
+          "wire": 622503,
+          "packets": 59406,
+          "packet_bytes": 503690,
+          "particles": 3600,
+          "mob_moves": 26870
+        },
+        {
+          "ps": 0,
+          "wire": 621858,
+          "packets": 59393,
+          "packet_bytes": 503071,
+          "particles": 3600,
+          "mob_moves": 26868
+        },
+        {
+          "ps": 0,
+          "wire": 621483,
+          "packets": 59386,
+          "packet_bytes": 502710,
+          "particles": 3600,
+          "mob_moves": 26866
+        },
+        {
+          "ps": 0,
+          "wire": 621348,
+          "packets": 59383,
+          "packet_bytes": 502581,
+          "particles": 3600,
+          "mob_moves": 26866
+        }
+      ],
+      "network_status": "",
+      "profile": "vanilla",
+      "block": 7,
+      "position": 1
+    },
+    {
+      "label": "b7",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.291,
+      "p95": 3.576,
+      "cpu_cores": 0.171,
+      "alloc_MB_s": 27.01,
+      "flush_calls": 11647,
+      "client_cores": 0.027,
+      "other_cores": 0.571,
+      "wire": 2380904,
+      "packets": 420893,
+      "chunks": 8708,
+      "particles": 17061,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171991,
+      "mob_velocities": 0,
+      "compressed_frames": 4735,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 345911,
+          "packets": 45936,
+          "packet_bytes": 16227956,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16160,
+          "compressed_frames": 519
+        },
+        {
+          "ps": 0,
+          "wire": 344872,
+          "packets": 45936,
+          "packet_bytes": 16227956,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16160,
+          "compressed_frames": 545
+        },
+        {
+          "ps": 0,
+          "wire": 344886,
+          "packets": 45837,
+          "packet_bytes": 16226864,
+          "chunks": 2177,
+          "particles": 669,
+          "mob_moves": 16118,
+          "compressed_frames": 545
+        },
+        {
+          "ps": 0,
+          "wire": 344292,
+          "packets": 45669,
+          "packet_bytes": 16224565,
+          "chunks": 2177,
+          "particles": 624,
+          "mob_moves": 16057,
+          "compressed_frames": 522
+        },
+        {
+          "ps": 0,
+          "wire": 250838,
+          "packets": 59386,
+          "packet_bytes": 502138,
+          "particles": 3600,
+          "mob_moves": 26880,
+          "compressed_frames": 651
+        },
+        {
+          "ps": 0,
+          "wire": 249917,
+          "packets": 59373,
+          "packet_bytes": 501739,
+          "particles": 3600,
+          "mob_moves": 26872,
+          "compressed_frames": 651
+        },
+        {
+          "ps": 0,
+          "wire": 250145,
+          "packets": 59376,
+          "packet_bytes": 501868,
+          "particles": 3600,
+          "mob_moves": 26872,
+          "compressed_frames": 651
+        },
+        {
+          "ps": 0,
+          "wire": 250043,
+          "packets": 59380,
+          "packet_bytes": 502040,
+          "particles": 3600,
+          "mob_moves": 26872,
+          "compressed_frames": 651
+        }
+      ],
+      "network_status": "[20:22:25] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554054), phaseFlush=true (holds=5334, flushes=5334), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=5372, netThreads=vanilla",
+      "profile": "nephritis_zstd",
+      "block": 7,
+      "position": 2
+    },
+    {
+      "label": "b7",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.322,
+      "p95": 3.595,
+      "cpu_cores": 0.182,
+      "alloc_MB_s": 42.28,
+      "flush_calls": 28679,
+      "client_cores": 0.023,
+      "other_cores": 0.675,
+      "wire": 5431921,
+      "packets": 423991,
+      "chunks": 8796,
+      "particles": 17024,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172003,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 735963,
+          "packets": 46088,
+          "packet_bytes": 16404547,
+          "chunks": 2199,
+          "particles": 678,
+          "mob_moves": 16154
+        },
+        {
+          "ps": 0,
+          "wire": 735663,
+          "packets": 46082,
+          "packet_bytes": 16404259,
+          "chunks": 2199,
+          "particles": 672,
+          "mob_moves": 16154
+        },
+        {
+          "ps": 0,
+          "wire": 734507,
+          "packets": 45994,
+          "packet_bytes": 16403279,
+          "chunks": 2199,
+          "particles": 658,
+          "mob_moves": 16117
+        },
+        {
+          "ps": 0,
+          "wire": 731311,
+          "packets": 45824,
+          "packet_bytes": 16400423,
+          "chunks": 2199,
+          "particles": 616,
+          "mob_moves": 16067
+        },
+        {
+          "ps": 0,
+          "wire": 623896,
+          "packets": 60007,
+          "packet_bytes": 503881,
+          "particles": 3600,
+          "mob_moves": 26880
+        },
+        {
+          "ps": 0,
+          "wire": 623908,
+          "packets": 60005,
+          "packet_bytes": 503897,
+          "particles": 3600,
+          "mob_moves": 26877
+        },
+        {
+          "ps": 0,
+          "wire": 623314,
+          "packets": 59995,
+          "packet_bytes": 503323,
+          "particles": 3600,
+          "mob_moves": 26877
+        },
+        {
+          "ps": 0,
+          "wire": 623359,
+          "packets": 59996,
+          "packet_bytes": 503366,
+          "particles": 3600,
+          "mob_moves": 26877
+        }
+      ],
+      "network_status": "",
+      "profile": "pulsenet",
+      "block": 7,
+      "position": 3
+    },
+    {
+      "label": "b7",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.283,
+      "p95": 3.592,
+      "cpu_cores": 0.135,
+      "alloc_MB_s": 28.24,
+      "flush_calls": 11530,
+      "client_cores": 0.023,
+      "other_cores": 0.636,
+      "wire": 5411103,
+      "packets": 420992,
+      "chunks": 8708,
+      "particles": 17061,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172005,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 732731,
+          "packets": 45937,
+          "packet_bytes": 16228523,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16158
+        },
+        {
+          "ps": 0,
+          "wire": 732731,
+          "packets": 45937,
+          "packet_bytes": 16228523,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16158
+        },
+        {
+          "ps": 0,
+          "wire": 731621,
+          "packets": 45868,
+          "packet_bytes": 16227551,
+          "chunks": 2177,
+          "particles": 669,
+          "mob_moves": 16131
+        },
+        {
+          "ps": 0,
+          "wire": 728471,
+          "packets": 45685,
+          "packet_bytes": 16224767,
+          "chunks": 2177,
+          "particles": 624,
+          "mob_moves": 16062
+        },
+        {
+          "ps": 0,
+          "wire": 621896,
+          "packets": 59407,
+          "packet_bytes": 503081,
+          "particles": 3600,
+          "mob_moves": 26884
+        },
+        {
+          "ps": 0,
+          "wire": 621606,
+          "packets": 59397,
+          "packet_bytes": 502811,
+          "particles": 3600,
+          "mob_moves": 26876
+        },
+        {
+          "ps": 0,
+          "wire": 620956,
+          "packets": 59379,
+          "packet_bytes": 502197,
+          "particles": 3600,
+          "mob_moves": 26868
+        },
+        {
+          "ps": 0,
+          "wire": 621091,
+          "packets": 59382,
+          "packet_bytes": 502326,
+          "particles": 3600,
+          "mob_moves": 26868
+        }
+      ],
+      "network_status": "[20:24:05] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554075), phaseFlush=true (holds=5309, flushes=5309), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "nephritis",
+      "block": 7,
+      "position": 4
+    },
+    {
+      "label": "b8",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.286,
+      "p95": 3.579,
+      "cpu_cores": 0.183,
+      "alloc_MB_s": 31.5,
+      "flush_calls": 11458,
+      "client_cores": 0.033,
+      "other_cores": 1.486,
+      "wire": 5412025,
+      "packets": 420996,
+      "chunks": 8708,
+      "particles": 17061,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172044,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 733499,
+          "packets": 45965,
+          "packet_bytes": 16244815,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16175
+        },
+        {
+          "ps": 0,
+          "wire": 733499,
+          "packets": 45965,
+          "packet_bytes": 16244815,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16175
+        },
+        {
+          "ps": 0,
+          "wire": 732209,
+          "packets": 45866,
+          "packet_bytes": 16243723,
+          "chunks": 2177,
+          "particles": 669,
+          "mob_moves": 16133
+        },
+        {
+          "ps": 0,
+          "wire": 728879,
+          "packets": 45653,
+          "packet_bytes": 16240819,
+          "chunks": 2177,
+          "particles": 624,
+          "mob_moves": 16049
+        },
+        {
+          "ps": 0,
+          "wire": 621561,
+          "packets": 59404,
+          "packet_bytes": 502752,
+          "particles": 3600,
+          "mob_moves": 26888
+        },
+        {
+          "ps": 0,
+          "wire": 621181,
+          "packets": 59392,
+          "packet_bytes": 502396,
+          "particles": 3600,
+          "mob_moves": 26880
+        },
+        {
+          "ps": 0,
+          "wire": 620486,
+          "packets": 59373,
+          "packet_bytes": 501739,
+          "particles": 3600,
+          "mob_moves": 26872
+        },
+        {
+          "ps": 0,
+          "wire": 620711,
+          "packets": 59378,
+          "packet_bytes": 501954,
+          "particles": 3600,
+          "mob_moves": 26872
+        }
+      ],
+      "network_status": "[20:24:55] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554151), phaseFlush=true (holds=5313, flushes=5313), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "nephritis",
+      "block": 8,
+      "position": 1
+    },
+    {
+      "label": "b8",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.276,
+      "p95": 3.506,
+      "cpu_cores": 0.193,
+      "alloc_MB_s": 41.82,
+      "flush_calls": 28587,
+      "client_cores": 0.033,
+      "other_cores": 0.572,
+      "wire": 5402225,
+      "packets": 423307,
+      "chunks": 8708,
+      "particles": 16932,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 171821,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 730211,
+          "packets": 45966,
+          "packet_bytes": 16242249,
+          "chunks": 2177,
+          "particles": 663,
+          "mob_moves": 16120
+        },
+        {
+          "ps": 0,
+          "wire": 729461,
+          "packets": 45951,
+          "packet_bytes": 16241529,
+          "chunks": 2177,
+          "particles": 648,
+          "mob_moves": 16120
+        },
+        {
+          "ps": 0,
+          "wire": 728255,
+          "packets": 45860,
+          "packet_bytes": 16240505,
+          "chunks": 2177,
+          "particles": 633,
+          "mob_moves": 16082
+        },
+        {
+          "ps": 0,
+          "wire": 724438,
+          "packets": 45618,
+          "packet_bytes": 16237172,
+          "chunks": 2177,
+          "particles": 588,
+          "mob_moves": 15999
+        },
+        {
+          "ps": 0,
+          "wire": 622655,
+          "packets": 59984,
+          "packet_bytes": 502686,
+          "particles": 3600,
+          "mob_moves": 26879
+        },
+        {
+          "ps": 0,
+          "wire": 622655,
+          "packets": 59984,
+          "packet_bytes": 502686,
+          "particles": 3600,
+          "mob_moves": 26879
+        },
+        {
+          "ps": 0,
+          "wire": 622230,
+          "packets": 59971,
+          "packet_bytes": 502287,
+          "particles": 3600,
+          "mob_moves": 26871
+        },
+        {
+          "ps": 0,
+          "wire": 622320,
+          "packets": 59973,
+          "packet_bytes": 502373,
+          "particles": 3600,
+          "mob_moves": 26871
+        }
+      ],
+      "network_status": "",
+      "profile": "pulsenet",
+      "block": 8,
+      "position": 2
+    },
+    {
+      "label": "b8",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 601,
+      "mspt": 1.244,
+      "p95": 3.457,
+      "cpu_cores": 0.154,
+      "alloc_MB_s": 26.28,
+      "flush_calls": 11793,
+      "client_cores": 0.031,
+      "other_cores": 0.609,
+      "wire": 2389011,
+      "packets": 420982,
+      "chunks": 8708,
+      "particles": 17061,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172033,
+      "mob_velocities": 0,
+      "compressed_frames": 4754,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 343804,
+          "packets": 45937,
+          "packet_bytes": 16228373,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16161,
+          "compressed_frames": 524
+        },
+        {
+          "ps": 0,
+          "wire": 345737,
+          "packets": 45937,
+          "packet_bytes": 16228373,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16161,
+          "compressed_frames": 548
+        },
+        {
+          "ps": 0,
+          "wire": 345938,
+          "packets": 45868,
+          "packet_bytes": 16227419,
+          "chunks": 2177,
+          "particles": 669,
+          "mob_moves": 16134,
+          "compressed_frames": 548
+        },
+        {
+          "ps": 0,
+          "wire": 343785,
+          "packets": 45685,
+          "packet_bytes": 16224635,
+          "chunks": 2177,
+          "particles": 624,
+          "mob_moves": 16065,
+          "compressed_frames": 522
+        },
+        {
+          "ps": 0,
+          "wire": 253138,
+          "packets": 59406,
+          "packet_bytes": 502838,
+          "particles": 3600,
+          "mob_moves": 26888,
+          "compressed_frames": 654
+        },
+        {
+          "ps": 0,
+          "wire": 252382,
+          "packets": 59388,
+          "packet_bytes": 502224,
+          "particles": 3600,
+          "mob_moves": 26880,
+          "compressed_frames": 654
+        },
+        {
+          "ps": 0,
+          "wire": 252216,
+          "packets": 59379,
+          "packet_bytes": 501997,
+          "particles": 3600,
+          "mob_moves": 26872,
+          "compressed_frames": 652
+        },
+        {
+          "ps": 0,
+          "wire": 252011,
+          "packets": 59382,
+          "packet_bytes": 502126,
+          "particles": 3600,
+          "mob_moves": 26872,
+          "compressed_frames": 652
+        }
+      ],
+      "network_status": "[20:26:36] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=554019), phaseFlush=true (holds=5323, flushes=5323), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=5385, netThreads=vanilla",
+      "profile": "nephritis_zstd",
+      "block": 8,
+      "position": 3
+    },
+    {
+      "label": "b8",
+      "scenario": "head2head",
+      "clients": 8,
+      "ticks": 600,
+      "mspt": 1.317,
+      "p95": 3.695,
+      "cpu_cores": 0.135,
+      "alloc_MB_s": 46.43,
+      "flush_calls": 41779,
+      "client_cores": 0.027,
+      "other_cores": 0.5,
+      "wire": 5412440,
+      "packets": 420985,
+      "chunks": 8708,
+      "particles": 17061,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 172031,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 733389,
+          "packets": 45951,
+          "packet_bytes": 16228429,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16168
+        },
+        {
+          "ps": 0,
+          "wire": 733389,
+          "packets": 45951,
+          "packet_bytes": 16228429,
+          "chunks": 2177,
+          "particles": 684,
+          "mob_moves": 16168
+        },
+        {
+          "ps": 0,
+          "wire": 732099,
+          "packets": 45852,
+          "packet_bytes": 16227337,
+          "chunks": 2177,
+          "particles": 669,
+          "mob_moves": 16126
+        },
+        {
+          "ps": 0,
+          "wire": 728949,
+          "packets": 45669,
+          "packet_bytes": 16224553,
+          "chunks": 2177,
+          "particles": 624,
+          "mob_moves": 16057
+        },
+        {
+          "ps": 0,
+          "wire": 621696,
+          "packets": 59407,
+          "packet_bytes": 502881,
+          "particles": 3600,
+          "mob_moves": 26888
+        },
+        {
+          "ps": 0,
+          "wire": 621406,
+          "packets": 59397,
+          "packet_bytes": 502611,
+          "particles": 3600,
+          "mob_moves": 26880
+        },
+        {
+          "ps": 0,
+          "wire": 620756,
+          "packets": 59379,
+          "packet_bytes": 501997,
+          "particles": 3600,
+          "mob_moves": 26872
+        },
+        {
+          "ps": 0,
+          "wire": 620756,
+          "packets": 59379,
+          "packet_bytes": 501997,
+          "particles": 3600,
+          "mob_moves": 26872
+        }
+      ],
+      "network_status": "",
+      "profile": "vanilla",
+      "block": 8,
+      "position": 4
+    }
+  ]
+}

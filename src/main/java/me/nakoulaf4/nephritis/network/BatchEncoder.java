@@ -22,7 +22,7 @@ final class BatchEncoder extends ChannelDuplexHandler {
     private final FlushGate gate;
     private final int codec, normalOp, entityOp, chunkOp;
     private final boolean batch;
-    private int count, bytes, chunks;
+    private int count, bytes, chunks, entities;
     private boolean disabled;
     private boolean forwarding;
     private ArrayDeque<Pending> nested;
@@ -105,6 +105,7 @@ final class BatchEncoder extends ChannelDuplexHandler {
         promises[count++] = promise;
         bytes += added;
         if (kind == FlushGate.CHUNK) chunks++;
+        else if (kind == FlushGate.ENTITY) entities++;
         if (!batch || count == MAX_PACKETS || chunks == 32) drain(ctx);
     }
 
@@ -112,11 +113,12 @@ final class BatchEncoder extends ChannelDuplexHandler {
         int size = count;
         if (size == 0) return;
         ByteBuf frame = null;
-        if (!disabled && !compressor.isRemoved() && (size > 1 ? bytes >= 256 : bytes >= ZlibEncoder.LARGE)) {
+        if (!disabled && !compressor.isRemoved() && (size > 1 ? bytes >= 128 : bytes >= ZlibEncoder.LARGE)) {
             // A mod may insert its own byte handler after negotiation. Never bypass it.
             if (adjacent(compressor, ctx)) {
                 try {
                     frame = encode(ctx);
+                    if (frame != null && size > 1 && chunks == 0) NetworkMetrics.recordSmallBatch();
                 } catch (RuntimeException failure) {
                     disabled = true;
                     LoggerFactory.getLogger("NephritisNetwork").warn(
@@ -175,7 +177,7 @@ final class BatchEncoder extends ChannelDuplexHandler {
             int capacity = bytes + (codec == NetworkOptions.LZ4 ? bytes / 10 : bytes >>> 6) + 128;
             result = ctx.alloc().directBuffer(HEADER + capacity);
             result.writeInt(-1).writeInt(MAGIC).writeByte(codec).writeByte(count).writeInt(bytes);
-            int op = chunks == count ? chunkOp : chunks == 0 && count >= 16 ? entityOp : normalOp;
+            int op = chunks == count ? chunkOp : entities == count && count >= 16 ? entityOp : normalOp;
             int written = NetworkNative.invoke(op, BufferViews.view(raw, 0, bytes),
                 BufferViews.view(result, HEADER, capacity), null);
             if (written <= 0 || HEADER + written >= bytes) return null;
@@ -192,7 +194,7 @@ final class BatchEncoder extends ChannelDuplexHandler {
     private void clear(int n) {
         Arrays.fill(buffers, 0, n, null);
         Arrays.fill(promises, 0, n, null);
-        count = chunks = bytes = 0;
+        count = chunks = entities = bytes = 0;
     }
 
     private void abandon() {
