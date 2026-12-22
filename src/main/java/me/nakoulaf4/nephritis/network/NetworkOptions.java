@@ -11,18 +11,26 @@ import java.util.Locale;
 import java.util.Properties;
 
 /** Restart-scoped so that a connection never changes protocol under a pending write. */
-public record NetworkOptions(boolean serialization, boolean tracking, boolean flush, boolean tickFlush,
+public record NetworkOptions(boolean serialization, boolean packedLongs, boolean tracking,
+                             boolean flush, boolean tickFlush, boolean deferWakeups,
                              boolean compression, boolean nativeZlib, boolean encryption,
                              boolean batching, int codec, boolean entityColumns, boolean chunkCache) {
     private static final Logger LOG = LoggerFactory.getLogger("NephritisNetwork");
+    //? if >=1.21 {
+    /*private static final boolean BUFFERED_SENDS = true;
+    *///? } else {
+    private static final boolean BUFFERED_SENDS = false;
+    //? }
     public static final int ZSTD = 1, LZ4 = 2;
     private static final String DEFAULTS = """
         # Restart after editing. See docs/NETWORK.md.
         enabled=true
         serialization=true
+        packedLongs=true
         tracking=true
         flush=true
         tickFlush=false
+        deferWakeups=true
         compression=true
         nativeZlib=true
         encryption=false
@@ -60,10 +68,12 @@ public record NetworkOptions(boolean serialization, boolean tracking, boolean fl
         boolean compression = enabled && flag(props, "compression", true);
         boolean nativeZlib = nativeAccess && compression && flag(props, "nativeZlib", true);
         boolean flush = enabled && flag(props, "flush", true);
-        return new NetworkOptions(enabled && flag(props, "serialization", true),
+        boolean serialization = enabled && flag(props, "serialization", true);
+        return new NetworkOptions(serialization, serialization && flag(props, "packedLongs", true),
             enabled && !otherTracker && flag(props, "tracking", true),
-            flush, flush && flag(props, "tickFlush", false), compression,
-            nativeZlib,
+            flush, flush && flag(props, "tickFlush", false),
+            BUFFERED_SENDS && flush && flag(props, "deferWakeups", true),
+            compression, nativeZlib,
             nativeAccess && flag(props, "encryption", false),
             enabled && flag(props, "batching", true), compression ? codec : 0,
             enabled && flag(props, "entityColumns", true),

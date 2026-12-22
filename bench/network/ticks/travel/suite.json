@@ -1,0 +1,95 @@
+{
+  "order": [
+    [
+      "previous",
+      "off",
+      "default",
+      "zstd"
+    ],
+    [
+      "off",
+      "zstd",
+      "previous",
+      "default"
+    ],
+    [
+      "zstd",
+      "default",
+      "off",
+      "previous"
+    ],
+    [
+      "default",
+      "previous",
+      "zstd",
+      "off"
+    ],
+    [
+      "previous",
+      "default",
+      "zstd",
+      "off"
+    ],
+    [
+      "default",
+      "off",
+      "previous",
+      "zstd"
+    ],
+    [
+      "zstd",
+      "previous",
+      "off",
+      "default"
+    ],
+    [
+      "off",
+      "zstd",
+      "default",
+      "previous"
+    ],
+    [
+      "default",
+      "zstd",
+      "previous",
+      "off"
+    ],
+    [
+      "off",
+      "previous",
+      "zstd",
+      "default"
+    ],
+    [
+      "previous",
+      "default",
+      "off",
+      "zstd"
+    ],
+    [
+      "zstd",
+      "off",
+      "default",
+      "previous"
+    ]
+  ],
+  "seed": 146784,
+  "max_other_cores": 1.5,
+  "rounds": 12,
+  "preset": "minecraft:normal",
+  "world_seed": 203003,
+  "stands": 128,
+  "teleports": 30,
+  "forced_chunks": 208,
+  "sha256": {
+    "nephritis": "597d70d95aa4e177305dfe8a3d02e0991d9fa8335d5df25f32c5e132a46e03e2",
+    "previous": "c868817018bcc0c8bfcb642676d3137668f077a47989d6c091dac69a218f4df9",
+    "client": "7ca940444e66a3f7547345dd563784e55fe70db9a7e636bdcd0bea3dba2b057a",
+    "series": "6aa6695811df3a6dd6327d7ff4e5749dc4bfefbab6e3144f97ed217207dfeb42",
+    "preparation": "176cfaf69458225d0bf0086c9bd5b6b131f478c3e0fd7ba03403d0196e0cec77",
+    "meter": "83079fd0ab9995444d6695cf1ace19acd1dd4ffde68f9123a58a2cefde06e6c5",
+    "snapshot_manifest": "e7228b3873f0ba21b5ba790ca5955eb6e3a7e8510f290cdd9b24aac87eb63b04",
+    "guard": "b0e85b096ab705d3bc6e2f429d667bd7360bf11ce694a44b0a67671c7b75453f",
+    "paired.py": "3c20d45539e84b937e934210026d8ca3eba76ccbbaf465786d70506250dbd0e1"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "minecraft": "1.20.1",
+  "jar_sha256": "597d70d95aa4e177305dfe8a3d02e0991d9fa8335d5df25f32c5e132a46e03e2",
+  "archive_sha256": "de045906199af4819e3b6eb3d48154e48dd7b601adbe531d38c5f376a7497cce",
+  "pack_jars": 571,
+  "probe_sha256": "3c0b75af01d45b0d94d560b0df562b65c4b47b3bbb6d1b7017535b15ee31e846",
+  "client_sha256": "038f83ccd0b2c9af24dc6e2d97f97697e6443cc4542207f055cb484f801afa3b",
+  "framing": "SHA-256 of the ordered concatenation of each 4-byte big-endian body length and packet body, including ID, after the begin marker through the close marker inclusive.",
+  "runs": [
+    {
+      "profile": "off",
+      "label": "handoff2-off",
+      "ticks": 600,
+      "channels": 99,
+      "packets": 59528,
+      "packet_bytes": 585078,
+      "wire": 704736,
+      "compressed_frames": 0,
+      "columns": 0,
+      "stand_heads": 25600,
+      "stand_updates": 25600,
+      "poses_sha256": "d3a7bb8679ec9e9a2bb2951b7a59de430e86d25fedbe5b1e653e14a990cddcef",
+      "server_sha256": "c6c4f255b594f63558c707ba786d9bed0120bb83dec79b2548481b2093623fde",
+      "client_sha256": "c6c4f255b594f63558c707ba786d9bed0120bb83dec79b2548481b2093623fde"
+    },
+    {
+      "profile": "default",
+      "label": "handoff2-default",
+      "ticks": 600,
+      "channels": 99,
+      "packets": 59499,
+      "packet_bytes": 585005,
+      "wire": 704605,
+      "compressed_frames": 0,
+      "columns": 0,
+      "stand_heads": 25600,
+      "stand_updates": 25600,
+      "poses_sha256": "d3a7bb8679ec9e9a2bb2951b7a59de430e86d25fedbe5b1e653e14a990cddcef",
+      "server_sha256": "490b5d274ddf783829c80de84ee8c2023af1214abb8f9e554c0d4a102e2822ff",
+      "client_sha256": "490b5d274ddf783829c80de84ee8c2023af1214abb8f9e554c0d4a102e2822ff"
+    },
+    {
+      "profile": "zstd",
+      "label": "handoff2-zstd",
+      "ticks": 600,
+      "channels": 99,
+      "packets": 59633,
+      "packet_bytes": 585963,
+      "wire": 511182,
+      "compressed_frames": 462,
+      "columns": 462,
+      "stand_heads": 25600,
+      "stand_updates": 25600,
+      "poses_sha256": "d3a7bb8679ec9e9a2bb2951b7a59de430e86d25fedbe5b1e653e14a990cddcef",
+      "server_sha256": "cb317f794477f6c77a56a9421b1016b7f73e64fa974c9b04b0f598beb3990635",
+      "client_sha256": "cb317f794477f6c77a56a9421b1016b7f73e64fa974c9b04b0f598beb3990635"
+    }
+  ]
+}

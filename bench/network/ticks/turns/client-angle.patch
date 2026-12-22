@@ -1,0 +1,11 @@
+--- a/bench/network/load.py
++++ b/bench/network/load.py
+@@ -461,7 +461,7 @@
+                 for k, p in enumerate(players):
+                     if tasks[k].done():
+                         tasks[k].result()
+-                    p.send(0x1C, struct.pack(">ff?", (i + k) % 360, 0.0, False))
++                    p.send(0x1C, struct.pack(">ff?", (6 * i + k) % 360, 0.0, False))
+                 deadline += 0.05
+                 await asyncio.sleep(max(0, deadline - clock.time()))
+             else:

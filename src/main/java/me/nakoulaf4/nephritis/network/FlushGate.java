@@ -17,6 +17,7 @@ final class FlushGate extends ChannelDuplexHandler implements Runnable {
     private final ToIntFunction<Object> classify;
     private final boolean consolidate;
     private ChannelHandlerContext context;
+    private BufferedWrites.Owner sender;
     private boolean queued, requested, eligible;
     private boolean inTick;
     private ScheduledFuture<?> deadline;
@@ -29,6 +30,11 @@ final class FlushGate extends ChannelDuplexHandler implements Runnable {
     }
 
     @Override public void handlerAdded(ChannelHandlerContext ctx) { context = ctx; }
+
+    void attach(BufferedWrites.Owner owner, BufferedWrites writes) {
+        sender = owner;
+        owner.nephritis$install(writes);
+    }
 
     void startTick() {
         endTick();
@@ -116,6 +122,10 @@ final class FlushGate extends ChannelDuplexHandler implements Runnable {
     }
 
     @Override public void handlerRemoved(ChannelHandlerContext ctx) {
+        if (sender != null) {
+            sender.nephritis$install(null);
+            sender = null;
+        }
         drain(ctx);
         context = null;
     }

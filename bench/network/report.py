@@ -17,7 +17,8 @@ def check(row):
         raise ValueError("Expected complete, real-time samples in multiples of 300 ticks")
     if row["chunks"] != (players // 2) * (ticks // 100) * 120:
         raise ValueError("Chunk count mismatch")
-    if row["stand_updates"] != (players - players // 2) * 128 * (ticks // 3):
+    stands = row.get("stands", 128)
+    if stands not in (128, 512) or row["stand_updates"] != (players - players // 2) * stands * (ticks // 3):
         raise ValueError("Entity update count mismatch")
     if not all(math.isfinite(row[k]) and row[k] > 0 for k in (
             "mspt", "p95", "cpu_cores", "alloc_MB_s", "flush_calls", "wire", "pose_gap_ms", "pose_gap_p95_ms")):
@@ -63,7 +64,7 @@ def summarize(rows, strict=False):
         if key in seen:
             raise ValueError(f"Duplicate measurement {key}")
         seen.add(key)
-        fixture.add((row["clients"], row["ticks"]))
+        fixture.add((row["clients"], row["ticks"], row.get("stands", 128)))
         groups[row["profile"]].append(row)
     if len(fixture) != 1:
         raise ValueError("Provide one consistent workload")

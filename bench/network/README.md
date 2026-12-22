@@ -7,6 +7,15 @@ Keep tunnels, public proxies, external web maps and port forwarding disabled.
 Read and accept the Minecraft EULA yourself before running a dedicated server.
 These scripts do not edit the EULA file.
 
+## Audit the current release
+
+Run `python -B bench/network/audit_ticks.py` in the source tree for the
+[paired comparisons](../../docs/NETWORK_TICKS.md). To check the individual
+tick counters as well, extract the accompanying evidence archive and pass
+the directory containing its `plan.json` as the positional argument, followed
+by `--ticks`. The original data files outside `ticks/` refer to revision
+`2cfc3ad`. They remain available for comparison.
+
 ## Reproduce the measurements
 
 Use Python 3.14+ with `compression.zstd`, Java 25, ASM 9.9.1 and fresh Minecraft
@@ -131,6 +140,106 @@ in the suite command above with the following options.
 Keep this separate from the full matrix. To check these measurements use
 `python -B "$bench/report.py" ./quiet/results.json --strict --ticks ./quiet`.
 
+## Comparing tick time across revisions
+
+Use the same inputs as above with `paired.py`. Add the previous universal JAR
+from commit `2cfc3ad` as a control. Keep both revisions in separate folders.
+The `off` profile uses the current JAR with only its network module disabled.
+This keeps unrelated Nephritis code and the loader identical.
+
+```powershell
+python -B "$bench/paired.py" --vanilla ./vanilla --fabric ./fabric --neo ./neo `
+  --terrain $env:NEPH_BENCH_TERRAIN --meter "$meter/meter.jar" `
+  --api ./mods/fabric-api-0.116.19+1.21.1.jar --krypton ./mods/krypton-0.2.8.jar `
+  --neb ./mods/NotEnoughBandwidth-0.3.18+prototype+teacon.jar `
+  --nephritis ./current/nephritis-1.3.0+mc1.21.1-universal.jar `
+  --previous ./previous/nephritis-1.3.0+mc1.21.1-universal.jar `
+  --out ./paired --max-other-cores 1.5 --profiles off previous neph `
+  --rounds 24 --seed 146773 --stands 128
+python -B "$bench/paired_report.py" ./paired neph --ticks --json ./paired/effect.json
+python -B "$bench/test_paired.py"
+```
+
+Each block uses one new JVM per profile. The randomized Williams design
+balances positions and immediate predecessors within blocks. For an even
+number of profiles use a multiple of that number of rounds. For an odd
+number use a multiple of twice that number. Each run waits 400 server ticks
+after setup and measures 1,200 ticks with twelve clients. `--stands 512`
+increases the tracked population fourfold without changing cadence. Always
+start a new output directory when changing the profile list or workload.
+
+The report checks the order, per-client workload totals and signatures before
+comparing runs. With `--ticks`, it recomputes MSPT, p95, CPU, allocations and
+flush counts from the retained tick windows. It reports both the change of
+profile medians and the median of within-block percentage changes. The
+two-sided sign test omits ties. Its unit is a whole block. The interval for
+the median percentage change uses binomial order statistics with at least
+95% nominal coverage under independent blocks. Very short series omit it.
+One machine and one route cannot establish a general performance guarantee.
+
+The armor stand and travel events run on the server's tick clock. Client
+look input runs at 20 Hz on the client clock. Several inputs can arrive in
+one tick, so the number of spectator rotation packets can vary. The
+primary comparison retains **all** accepted blocks. A separate sensitivity
+check compares pairs with identical decoded packet, movement, head rotation,
+chunk and stand counts. The order probe checks each actual stream against
+the server before compression, independently of the timing runs.
+
+The separate `turns` sensitivity series retains 20 look inputs per second
+and increases each synthetic yaw increment from 1° to 6°. This makes consecutive
+angles distinct even after Minecraft quantizes them. To reproduce, run the
+copy of `paired.py` in the evidence archive's `turns-input/` directory with
+`--seed 146781 --rounds 12 --stands 128 --profiles off previous neph` and a
+fresh output directory. The [single-line input difference](ticks/turns/client-angle.patch)
+is confined to the benchmark client. Server JARs and settings are identical.
+
+To reproduce the `portable` control, use the main driver with
+`--java <path-to-java-21> --seed 146783 --rounds 12 --stands 128 --profiles off previous neph`.
+Use a fresh output directory. The Java 21 processes take the Java fallback
+automatically. Compare profiles within this series.
+
+### Checking the cost of the load client's decoder
+
+The reference reader in `load.py` uses Python's Zstandard module and an
+independent LZ4 implementation written in Python. Its CPU usage can affect
+arrival timestamps even when the JVM sends updates on schedule.
+The separate [decoder control](ticks/decoders/plan.json) changes the reader
+only. The two LZ4 profiles share the same server configuration, as do the
+two Zstd profiles. Each native profile decodes an entire batch, including
+reversing the entity layout, using the actual Nephritis library.
+
+Use `decoders-input/paired.py` from the benchmark archive with the same
+paths as in the main series, a new output directory and these arguments
+in place of the profile, seed and round settings.
+
+```powershell
+  --profiles lz4 lz4rust zstd zstdrust --seed 146782 --rounds 8 --stands 128 `
+  --decoder-library <absolute-path-to-the-trusted-network-library>
+```
+
+The driver checks the library against the nested Fabric JAR before loading
+it. The [isolated driver changes](ticks/decoders/client-native.patch) can
+also be applied to a disposable checkout with `git apply --unidiff-zero`.
+Only this synthetic Python client uses ctypes. Minecraft calls into Rust
+via FFM. Client CPU covers all twelve connections in one process, including
+packet parsing and the scripted workload. These timings do not measure a
+rendering Minecraft client.
+
+### Optional phase diagnostics
+
+The additional Java agent in `phase/` is for Fabric 1.21.1 intermediary names.
+Build it separately with `& "$bench/phase/build.ps1" -Asm "$meter/asm.jar" -Destination ./phases`.
+Add `-javaagent:<absolute-path-to-phases>/probe.jar` before the normal meter
+in an individual launch. Keep the adjacent `asm.jar` and `phases.jar`.
+Run in a fresh directory and align `phases.csv` to the same `first_tick`
+and `ticks` as the tick CSV. The durations are inclusive, in nanoseconds,
+so parent and child phases overlap. The `buffered`, `immediate`, `wake`,
+`selector` and `packed` columns count calls or successful bulk writes.
+Only calls from the server thread during the tick count. A Netty wakeup
+request may skip the actual selector call. Run
+`python -B "$bench/phase/breakdown.py" ./run/label.json` to summarize the
+window. Exclude diagnostic runs from all timing comparisons.
+
 ## Separate functional checks
 
 On a Fabric 1.21.1 installation that has already populated its intermediary
@@ -203,9 +312,19 @@ take the Java path, for example if the memory is non-contiguous.
 The 1.20.1 pack test is a separate single-observer workload. Its source
 manifest, exclusions and schema helper are described in the
 [large modpack section](../../docs/NETWORK_BENCHMARKS.md#large-modpack).
+The current [paired DSIW records](ticks/dsiw/results.json) include the previous
+JAR as a fourth profile. The current evidence archive includes the dedicated
+harness in `dsiw-fixture/`. Recompute the current measurements from the
+extracted evidence archive with the following command.
+
+```powershell
+python -B bench/network/pack_report.py ticks/dsiw/results.json --paired --ticks ticks/dsiw --order ticks/dsiw/wire.json
+```
+
+For the original three-profile study, use the older records and scripts.
 Run `python -B "$bench/pack_report.py" --order "$bench/modpack-verification.json"`
 to validate the published counters and paired digests. The separate results
-archive includes the raw per-tick CSV files, the single-observer harness
+archive inside `previous/` includes the raw per-tick CSV files, the single-observer harness
 and the extra server probe in `pack/fixture`. From the extracted archive run
 `python -B pack_report.py modpack-results.json --ticks pack --order modpack-verification.json`
 to recompute the JVM metrics and compare the digests. Each server digest

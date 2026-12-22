@@ -67,7 +67,7 @@ def fingerprint(args):
     version = subprocess.check_output([args.java, "-version"], stderr=subprocess.STDOUT, text=True)
     return dict(sha256=checksums, profiles=PROFILES, java=next(s for s in version.splitlines() if 'version "' in s),
                 server_cpus=os.environ.get("NEPH_BENCH_SERVER_CPUS"), client_cpus=os.environ.get("NEPH_BENCH_CLIENT_CPUS"),
-                max_other_cores=args.max_other_cores)
+                stands=int(os.environ.get("NEPH_BENCH_STANDS", "128")), max_other_cores=args.max_other_cores)
 
 
 def prepare(args, name):

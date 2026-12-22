@@ -32,10 +32,10 @@ STEPS = [
 base_workload = load.workload
 
 
-def workload(world, clients, seconds, terrain):
+def workload(world, clients, seconds, terrain, stands=128):
     if not terrain:
         raise ValueError("Requires the normal pre-generated terrain")
-    base_workload(world, clients, seconds, terrain)
+    base_workload(world, clients, seconds, terrain, stands)
     folder = world / "datapacks/nephritis_bench/data/netbench/function"
     with (folder / "begin.mcfunction").open("a", encoding="ascii") as out:
         for k, (_, commands) in enumerate(STEPS):

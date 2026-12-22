@@ -5,6 +5,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.flush.FlushConsolidationHandler;
+import io.netty.util.concurrent.SingleThreadEventExecutor;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import net.minecraft.network.CompressionDecoder;
 import net.minecraft.network.CompressionEncoder;
@@ -48,6 +49,12 @@ public final class NetworkPipeline {
                 || p.get(FlushConsolidationHandler.class) != null) return null;
         FlushGate gate = new FlushGate(NetworkPipeline::classify, OPTIONS.flush());
         p.addBefore(ctx.name(), GATE, gate);
+        if (OPTIONS.deferWakeups() && ctx.handler().getClass() == Connection.class
+                && ctx.handler() instanceof BufferedWrites.Owner owner
+                && ctx.channel().eventLoop() instanceof SingleThreadEventExecutor executor
+                && BufferedWrites.supported(executor)) {
+            gate.attach(owner, new BufferedWrites(executor));
+        }
         return OPTIONS.tickFlush() ? new TickWindow(ctx.channel().eventLoop(), gate) : null;
     }
 

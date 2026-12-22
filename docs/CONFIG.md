@@ -10,6 +10,8 @@ and `/nephritis` commands leave existing connections alone. Each setting can
 also be supplied as `-Dnephritis.network.<name>=<value>`.
 
 Use `-Dnephritis.network.enabled=false` to disable every new network hook.
+Set `packedLongs=false` to use Minecraft's long array writes, or
+`deferWakeups=false` to wake Netty normally during buffered movement on 1.21+.
 The default protocol works with an unmodified peer. Only use `codec=zstd` or
 `codec=lz4` on direct connections where both ends have the same codec and the
 Panama library available. See [network settings and fallbacks](NETWORK.md).

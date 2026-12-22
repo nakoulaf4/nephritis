@@ -1,0 +1,14 @@
+{
+  "name": "portable",
+  "profiles": [
+    "off",
+    "previous",
+    "neph"
+  ],
+  "rounds": 12,
+  "seed": 146783,
+  "stands": 128,
+  "max_other_cores": 1.5,
+  "java": 21,
+  "purpose": "1.21.1 on Java 21 without stable FFM. Same inputs and server options as the primary study, default settings and no native dependency. Paired comparisons within this JVM version."
+}

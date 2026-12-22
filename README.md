@@ -17,8 +17,9 @@ This branch adds a network module with independent [settings](docs/NETWORK.md).
 The default wire format works with vanilla peers. On Java 22 or newer, the
 optional Rust library uses Panama for large buffers and packet groups. Direct
 connections can opt into Zstd or LZ4 on both ends. The server keeps Minecraft's
-entity update rates and packet ordering. See the [measurements](docs/NETWORK_BENCHMARKS.md)
-and [build instructions](docs/BUILDING.md). [Установка и настройка сети](docs/NETWORK_RU.md).
+entity update rates and packet ordering. See the [current tick measurements](docs/NETWORK_TICKS.md),
+[earlier benchmarks](docs/NETWORK_BENCHMARKS.md) and [build instructions](docs/BUILDING.md).
+[Установка и настройка сети](docs/NETWORK_RU.md).
 
 ## Supported Versions
 

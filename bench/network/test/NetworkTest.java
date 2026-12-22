@@ -8,13 +8,17 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
+import io.netty.channel.DefaultEventLoop;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.handler.codec.DecoderException;
+import io.netty.util.concurrent.SingleThreadEventExecutor;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
@@ -34,6 +38,9 @@ public final class NetworkTest {
         check(args.length == 0 || nativeCode, "Expected a working Panama library");
         options();
         integers();
+        packedLongs();
+        bufferedWrites();
+        selectorWakeup();
         zlib(false);
         flush();
         windows();
@@ -61,6 +68,7 @@ public final class NetworkTest {
             Files.writeString(file, "codec=zstd\nencryption=true\nchunkCache=true\ntickFlush=true\n");
             var disabled = NetworkOptions.read(root, "krypton", false);
             check(!disabled.serialization() && !disabled.flush() && !disabled.tickFlush() && !disabled.tracking()
+                && !disabled.packedLongs() && !disabled.deferWakeups()
                 && !disabled.compression() && !disabled.nativeZlib() && !disabled.encryption()
                 && !disabled.batching() && disabled.codec() == 0 && !disabled.entityColumns()
                 && !disabled.chunkCache(), "overlapping mod");
@@ -70,7 +78,13 @@ public final class NetworkTest {
             Files.writeString(file, "compression=false\ncodec=zstd\nchunkCache=true\nflush=false\ntickFlush=true\n");
             var partial = NetworkOptions.read(root, null, false);
             check(partial.codec() == 0 && !partial.chunkCache() && !partial.nativeZlib()
-                && !partial.tickFlush(), "dependent settings");
+                && !partial.tickFlush() && !partial.deferWakeups(), "dependent settings");
+            Files.writeString(file, "serialization=false\npackedLongs=true\n");
+            check(!NetworkOptions.read(root, null, false).packedLongs(), "serialization master switch");
+            Files.writeString(file, "deferWakeups=false\npackedLongs=false\n");
+            var plain = NetworkOptions.read(root, null, false);
+            check(plain.flush() && plain.serialization() && !plain.deferWakeups() && !plain.packedLongs(),
+                "independent write switches");
             Files.writeString(file, "enabled=false\n");
             check(disabled.equals(NetworkOptions.read(root, null, false)), "kill switch");
             String override = System.setProperty("nephritis.network.enabled", "true");
@@ -110,6 +124,118 @@ public final class NetworkTest {
             deflater.end();
             in.release();
             out.release();
+        }
+    }
+
+    private static void packedLongs() {
+        Random random = new Random(402857);
+        for (int count : new int[]{32, 63, 127, 128, 256, 342, 410, 512, 1024, 16384}) {
+            long[] values = random.longs(count).toArray();
+            values[0] = Long.MIN_VALUE;
+            values[1] = Long.MAX_VALUE;
+            for (boolean prefix : new boolean[]{true, false}) {
+                for (int offset = 0; offset < 8; offset++) {
+                    int size = offset + (prefix ? WireIntegers.size(count) : 0) + count * Long.BYTES;
+                    ByteBuf expected = Unpooled.buffer(size, size).writeZero(offset);
+                    ByteBuf actual = Unpooled.wrappedBuffer(new byte[size]).writerIndex(offset);
+                    try {
+                        if (prefix) WireIntegers.write(expected, count);
+                        for (long value : values) expected.writeLong(value);
+                        check(WireLongs.write(actual, values, prefix), "chunk array should use packed writes");
+                        check(expected.equals(actual) && actual.writerIndex() == size, "packed long bytes");
+                    } finally {
+                        expected.release();
+                        actual.release();
+                    }
+                }
+            }
+        }
+        for (ByteBuf out : new ByteBuf[]{Unpooled.directBuffer(512), Unpooled.wrappedBuffer(new byte[256]).clear(),
+                Unpooled.buffer(600).slice(1, 512).clear(), Unpooled.buffer(512).asReadOnly()}) {
+            try {
+                int index = out.writerIndex();
+                check(!WireLongs.write(out, new long[32], true) && index == out.writerIndex(), "array fallback");
+            } finally {
+                out.release();
+            }
+        }
+        ByteBuf small = Unpooled.wrappedBuffer(new byte[256]).clear();
+        try {
+            check(!WireLongs.write(small, new long[31], false) && small.writerIndex() == 0,
+                "short arrays use Minecraft");
+            check(WireLongs.write(small, new long[32], false) && small.writerIndex() == 256,
+                "fixed-size array exact capacity");
+        } finally {
+            small.release();
+        }
+    }
+
+    @SuppressWarnings("deprecation") // NioEventLoopGroup is available on both Netty 4.1 and 4.2.
+    private static void selectorWakeup() throws Exception {
+        NioEventLoopGroup group = new NioEventLoopGroup(1);
+        try {
+            var loop = group.next();
+            var executor = (SingleThreadEventExecutor) loop;
+            check(BufferedWrites.supported(executor), "ordinary NIO selector");
+            var writes = new BufferedWrites(executor);
+            var order = new ArrayList<Integer>();
+            loop.submit(() -> order.add(0)).get(5, TimeUnit.SECONDS);
+            for (int round = 0; round < 16; round++) {
+                writes.buffering(true);
+                for (int index = 1; index <= 64; index++) {
+                    int sequence = 65 * round + index;
+                    check(writes.submit(loop, () -> order.add(sequence)), "NIO buffered write");
+                }
+                writes.buffering(false);
+                int barrier = 65 * (round + 1);
+                loop.submit(() -> order.add(barrier)).get(5, TimeUnit.SECONDS);
+                check(order.size() == barrier + 1, "normal submission must wake and drain buffered writes");
+            }
+            for (int i = 0; i < order.size(); i++) check(order.get(i) == i, "NIO FIFO order");
+        } finally {
+            group.shutdownGracefully(0, 5, TimeUnit.SECONDS).sync();
+        }
+    }
+
+    private static void bufferedWrites() throws Exception {
+        DefaultEventLoop loop = new DefaultEventLoop();
+        EmbeddedChannel other = new EmbeddedChannel();
+        try {
+            BufferedWrites writes = new BufferedWrites(loop);
+            check(!BufferedWrites.supported(loop), "unknown loop must not receive the optimization");
+            var gate = new FlushGate(obj -> FlushGate.OTHER, true);
+            other.pipeline().addLast(gate);
+            class Owner implements BufferedWrites.Owner {
+                BufferedWrites active;
+                @Override public void nephritis$install(BufferedWrites w) { active = w; }
+                @Override public void nephritis$buffering(boolean active) {}
+            }
+            Owner owner = new Owner();
+            gate.attach(owner, writes);
+            check(owner.active == writes, "active gate");
+            other.pipeline().remove(gate);
+            check(owner.active == null, "restore normal submissions when gate is removed");
+            ArrayList<Integer> order = new ArrayList<>();
+            Runnable unexpected = () -> order.add(-1);
+            check(!writes.submit(loop, unexpected), "outside flush suspension");
+            writes.buffering(true);
+            check(!writes.submit(other.eventLoop(), unexpected), "different event loop");
+            check(!loop.submit(() -> writes.submit(loop, unexpected)).get(5, TimeUnit.SECONDS),
+                "different producer");
+            for (int i = 0; i < 2048; i++) {
+                int value = i;
+                Runnable send = () -> order.add(value);
+                if (i % 131 == 0) loop.execute(send);
+                else check(writes.submit(loop, send), "buffered submission");
+            }
+            writes.buffering(false);
+            check(!writes.submit(loop, unexpected), "suspension ended");
+            loop.submit(() -> order.add(2048)).get(5, TimeUnit.SECONDS);
+            check(order.size() == 2049, "each send executed once");
+            for (int i = 0; i < order.size(); i++) check(order.get(i) == i, "Netty FIFO order");
+        } finally {
+            other.finishAndReleaseAll();
+            loop.shutdownGracefully(0, 5, TimeUnit.SECONDS).sync();
         }
     }
 

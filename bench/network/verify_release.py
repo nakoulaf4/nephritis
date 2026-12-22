@@ -89,6 +89,9 @@ def check(directory, targets, distribution=None):
                         require(bundled == (ROOT / notice).read_bytes().replace(b"\r\n", b"\n"), f"{name} {notice}")
                     mixins = json.loads(jar.read("nephritis.mixins.json"))["mixins"]
                     require("network.ConnectionMixin" in mixins, f"Network Mixins absent from {name}")
+                    if distribution:
+                        for hook in distribution.get("required_network_mixins", []):
+                            require(hook in mixins, f"{name} is missing {hook}")
                     for cls in mixins:
                         if cls.startswith("network."):
                             jar.getinfo(PACKAGE + "mixin/" + cls.replace(".", "/") + ".class")

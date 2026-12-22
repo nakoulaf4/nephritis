@@ -14,6 +14,7 @@ import net.minecraft.network.CipherDecoder;
 import net.minecraft.network.CipherEncoder;
 import net.minecraft.network.CompressionDecoder;
 import net.minecraft.network.CompressionEncoder;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.PacketDecoder;
 import net.minecraft.network.PacketEncoder;
 import net.minecraft.network.ProtocolInfo;
@@ -46,6 +47,7 @@ public final class MinecraftCodecTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         compareIntegers();
+        compareLongArrays();
         var protocol = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(RegistryAccess.EMPTY));
         wire(protocol, 0, false);
         if (NetworkNative.available()) {
@@ -73,6 +75,32 @@ public final class MinecraftCodecTest {
         } finally {
             actual.release();
             expected.release();
+        }
+    }
+
+    private static void compareLongArrays() {
+        var random = new Random(4072);
+        for (int n : new int[]{32, 127, 128, 256, 342, 512, 1024, 16384}) {
+            long[] values = random.longs(n).toArray();
+            for (boolean lengthPrefix : new boolean[]{false, true}) {
+                FriendlyByteBuf expected = new FriendlyByteBuf(Unpooled.buffer());
+                ByteBuf actual = Unpooled.wrappedBuffer(new byte[8 * n + 16]).clear();
+                try {
+                    expected.writeByte(7);
+                    actual.writeByte(7);
+                    if (lengthPrefix) expected.writeLongArray(values);
+                    else expected.writeFixedSizeLongArray(values);
+                    check(WireLongs.write(actual, values, lengthPrefix), "eligible heap array");
+                    check(ByteBufUtil.equals(expected, actual), "Minecraft packed long encoding");
+                    var input = new FriendlyByteBuf(actual);
+                    check(input.readByte() == 7, "existing prefix");
+                    long[] decoded = lengthPrefix ? input.readLongArray() : input.readFixedSizeLongArray(new long[n]);
+                    check(Arrays.equals(values, decoded) && !input.isReadable(), "Minecraft packed long decode");
+                } finally {
+                    actual.release();
+                    expected.release();
+                }
+            }
         }
     }
 

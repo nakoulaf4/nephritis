@@ -48,11 +48,14 @@ extracted directory containing the eight universal JARs and their checksum
 file.
 
 ```bash
-python3 bench/network/verify_release.py --directory /path/to/build/releases --distribution bench/network/distribution.json
+python3 bench/network/verify_release.py --directory /path/to/build/releases --distribution bench/network/ticks/distribution.json
+python3 bench/network/audit_ticks.py
 ```
 
-This checks the exact distribution against its manifest, including the
-Windows executable section shared with the timed build. Omit
+These checks verify the release JARs and compare their hashes with the
+recorded server installations. The same universal JARs were used for
+measurement and delivery. The manifest at `bench/network/distribution.json`
+describes the preceding revision `2cfc3ad`. Omit
 `--distribution` when checking a new build. Timestamps, compiler paths,
 linker metadata and library versions can change the file hashes.
 

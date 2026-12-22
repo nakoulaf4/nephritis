@@ -166,11 +166,13 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             NetworkOptions settings = network();
             return switch (simpleName) {
                 case "IntegerMixin", "LongMixin" -> settings.serialization();
+                case "LongArrayMixin" -> settings.packedLongs();
                 case "TrackingMixin" -> settings.tracking();
                 case "CompressionMixin" -> settings.compression();
                 case "CryptMixin", "CipherMixin" -> settings.encryption();
                 case "ConnectionMixin" -> settings.flush() || settings.codec() != 0 || settings.chunkCache();
                 case "ServerTickMixin" -> settings.tickFlush();
+                case "BufferedSendMixin", "FlushScopeMixin" -> settings.deferWakeups();
                 //? if fabric {
                 /*case "ListenerAccess" -> settings.codec() != 0;
                 *///? }

@@ -356,8 +356,10 @@ def affinity(pid, cores):
         os.sched_setaffinity(pid, cpus)
 
 
-def workload(world, clients, seconds, terrain):
+def workload(world, clients, seconds, terrain, stands=128):
     """Schedule the identical input using server ticks, independent of host scheduling."""
+    if stands not in (128, 512):
+        raise ValueError("Use 128 or 512 armor stands")
     pack = world / "datapacks/nephritis_bench"
     root = pack / "data" / "netbench" / "function"
     root.mkdir(parents=True)
@@ -380,9 +382,10 @@ def workload(world, clients, seconds, terrain):
     commands.extend(f"tag NetTest{i} add traveller" for i in range(clients // 2))
     commands.append(f"tp @a[tag=!traveller] 0 {y} 0")
     commands.append(f"tp @a[tag=traveller] 288 {y} 0")
-    # One stand per grid cell, 128 total. All are created on the same tick.
+    # One stand per grid cell, all created on the same tick. Scale the number
+    # of subjects without changing the update schedule or observer cohort.
     commands.extend(f"summon minecraft:armor_stand {x * 2} {y-2} {z * 2} {{NoGravity:1b}}"
-                    for x in range(-4, 4) for z in range(-8, 8))
+                    for x in range(-(stands // 32), stands // 32) for z in range(-8, 8))
     # Offset the measured interval from teleport boundaries by 20 ticks.
     function("start", commands + ["schedule function netbench:spin 2t",
                                   "schedule function netbench:out 20t",
@@ -399,7 +402,8 @@ async def run(args, label, clients=6, seconds=60, codec=0):
         raise ValueError("Choose an unused label and a fresh world")
     if config != properties(label, flat=not terrain).strip():
         raise ValueError("Generate local settings with settings.py and use the same run label")
-    workload(world, clients, seconds, bool(terrain))
+    stands = int(os.environ.get("NEPH_BENCH_STANDS", "128"))
+    workload(world, clients, seconds, bool(terrain), stands)
     if terrain:
         base = Path(terrain)
         shutil.copyfile(base / "level.dat", world / "level.dat")
@@ -505,11 +509,11 @@ async def run(args, label, clients=6, seconds=60, codec=0):
     # For the 60 second fixture these are 12 trips and 400 pose updates per stand.
     complete = ((seconds % 5 != 0 or all(d['chunks'] == seconds // 5 * 120
                                          for d in deltas[:clients // 2]))
-                and (seconds % 3 != 0 or all(d['stand_updates'] == 128 * (seconds * 20 // 3)
+                and (seconds % 3 != 0 or all(d['stand_updates'] == stands * (seconds * 20 // 3)
                                             for d in deltas[clients // 2:]))
-                and all(len(p.pose_times) == d['stand_updates'] // 128
+                and all(len(p.pose_times) == d['stand_updates'] // stands
                         for p, d in zip(observers, deltas[clients // 2:])))
-    result = dict(label=label, clients=clients, ticks=len(times), first_tick=first, seconds=(end - start) / 1000,
+    result = dict(label=label, clients=clients, stands=stands, ticks=len(times), first_tick=first, seconds=(end - start) / 1000,
                   mspt=statistics.mean(times), p95=times[math.ceil(.95 * len(times)) - 1],
                   complete=complete, pose_gap_ms=statistics.mean(gaps),
                   pose_gap_p95_ms=gaps[math.ceil(.95 * len(gaps)) - 1],

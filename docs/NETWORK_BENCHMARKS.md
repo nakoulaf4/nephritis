@@ -1,4 +1,8 @@
-# Network measurements
+# Network measurements for revision 2cfc3ad
+
+This report preserves the original measurements, including the Fabric slowdown.
+See [the follow-up comparison](NETWORK_TICKS.md) for the current JARs, the previous
+release and the disabled network module on matching workloads.
 
 The most repeatable gains in this workload were lower Java allocation
 and lower server CPU use compared with turning off the network module.

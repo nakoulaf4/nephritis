@@ -1,0 +1,38 @@
+{
+  "order": [
+    [
+      "zstd",
+      "off",
+      "previous",
+      "default"
+    ],
+    [
+      "default",
+      "previous",
+      "off",
+      "zstd"
+    ],
+    [
+      "previous",
+      "zstd",
+      "default",
+      "off"
+    ],
+    [
+      "off",
+      "default",
+      "zstd",
+      "previous"
+    ]
+  ],
+  "seed": 146780,
+  "max_other_cores": 1.5,
+  "rounds": 4,
+  "sha256": {
+    "nephritis": "597d70d95aa4e177305dfe8a3d02e0991d9fa8335d5df25f32c5e132a46e03e2",
+    "previous": "c868817018bcc0c8bfcb642676d3137668f077a47989d6c091dac69a218f4df9",
+    "client": "54ebf06447fac2943d8f69f167186d82842d60188876640e3cefcc303cb5604f",
+    "series": "b0904ba693d8230aa45162607d89dc70a25af8996b4d2c76f65471563c713b28",
+    "meter": "83079fd0ab9995444d6695cf1ace19acd1dd4ffde68f9123a58a2cefde06e6c5"
+  }
+}

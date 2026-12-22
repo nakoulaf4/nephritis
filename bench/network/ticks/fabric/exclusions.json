@@ -1,0 +1,35 @@
+{
+  "over_limit": [
+    {
+      "profile": "neph",
+      "label": "r4",
+      "clients": 12,
+      "stands": 128,
+      "ticks": 1200,
+      "first_tick": 478,
+      "seconds": 59.997,
+      "mspt": 1.1026746666666667,
+      "p95": 1.9522,
+      "complete": true,
+      "pose_gap_ms": 150.01973479532163,
+      "pose_gap_p95_ms": 159.1687,
+      "cpu_cores": 0.12109778659288643,
+      "alloc_MB_s": 14.141992466415546,
+      "flush_calls": 18921,
+      "wire": 50256243,
+      "chunks": 8640,
+      "movement": 339295,
+      "packets": 698575,
+      "packet_bytes": 297754465,
+      "head": 339180,
+      "stand_updates": 307200,
+      "client_cores": 0.04375191363579532,
+      "host_cores": 1.7443471281699827,
+      "other_cores": 1.579497427941301,
+      "ordered_sha256": "5debe0c15a8a940044c5df33cc8e39dc92f5cd9cad1f6c7711296d050ab14723",
+      "poses_sha256": "c612b61fea63e91b8566830157e25f1f54d65da67ffcf06b12e352645c7742b2",
+      "terrain_sha256": "868f736ca42b2765d2679d951d1086bdbdc01025e89ea12a87c63394cdf5e4fc"
+    }
+  ],
+  "interrupted": []
+}

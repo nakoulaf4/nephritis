@@ -1,0 +1,290 @@
+{
+  "sha256": {
+    "server": "e3bc55693e93cda0188f2e60aea28113fc647c5e85a15fa3d1b347349231b4bb",
+    "launcher": "de2468edd82a9bbabe135b0cc43ee6f8648bd7a33d30f11d540dfdcd1b7ca7cb",
+    "neoforge_args": "85c7ec52e0ff70f940a029defc9b1f8e4eaa74c40a23767b6fee179e94b382cf",
+    "neoforge": "e6fcccbf378ebe0c8a400292f92f5308429ec18b620a024e5eb3a8801f5e43d5",
+    "level": "2a01015764f2b27fea6051f4a68a4a720db7b3c8246b67e2781dd25dcdf69d8f",
+    "meter": "83079fd0ab9995444d6695cf1ace19acd1dd4ffde68f9123a58a2cefde06e6c5",
+    "asm": "6f3828a215c920059a5efa2fb55c233d6c54ec5cadca99ce1b1bdd10077c7ddd",
+    "counters": "e02fc3f141a68e683c87904087a48cdc95dd0531066edc0f8c32c8af73db95f4",
+    "api": "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d",
+    "nephritis": "676c4946e6e8f88b731fb119cd7318e2a256879b1890968fd63ed2c94a976d90",
+    "neb": "57ed896dfe20e3bd8001fa79fba5838971d0df883023f409e670564d7d954f54",
+    "krypton": "94f195819b24e5da64effdc9da15cdd84836cc75e8ff0fd098bab6bc2f49e3fe",
+    "load.py": "221b38185d63dd3cc4cf77972a2b1861f590b8e34719656e7db3fbb02a650194",
+    "report.py": "228b90c9bbbe0e75186f99fe1e03fe16986390914244c1405d944413f81ddf85",
+    "settings.py": "d753d399a1757fe7b7edc44be1b135f918b93006928b648cf8f7c88bb6722bc6",
+    "suite.py": "2a28ad60b640bd5fa3fd8b8b5a696940875387adbbbd8c1dcce3bc334eb7bf2f",
+    "r.-1.-1.mca": "3e4bd2b738d022f9aaa8a726eaaf012f592e1a73c94eca8f1eb72e4c42f03ee8",
+    "r.-1.0.mca": "82b13e3135aeca13e0011b02fae72db1c01915fd0f82e2cae77e70eaceee3896",
+    "r.0.-1.mca": "7aa3131edbb167229bf20a24aaa2540b78401b433c515a29e9a13b2cdba40e92",
+    "r.0.0.mca": "15c06cc1b23c6d0bc48f73ecc85df29f547089910909c3c19221174467f17132",
+    "r.1.-1.mca": "1dfc29e234d8457b9d26d0629e60b329c478cf996ae4522eb1a248a3d5efe25a",
+    "r.1.0.mca": "05bf2284433f9057552374facec4f25117ccd6517ba42e8b1c6eddb9cfdc343b",
+    "previous": "aca6f883a32bd7706a5c162575dbae6181f3ff75dac36989e12458909ec31e2e",
+    "paired.py": "3c20d45539e84b937e934210026d8ca3eba76ccbbaf465786d70506250dbd0e1"
+  },
+  "profiles": {
+    "vanilla": [
+      "vanilla",
+      null,
+      0,
+      []
+    ],
+    "fabric": [
+      "fabric",
+      null,
+      0,
+      []
+    ],
+    "krypton": [
+      "fabric",
+      "krypton",
+      0,
+      []
+    ],
+    "neo": [
+      "neo",
+      null,
+      0,
+      []
+    ],
+    "neb": [
+      "neo",
+      "neb",
+      -1,
+      []
+    ],
+    "off": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "enabled=false"
+      ]
+    ],
+    "neph": [
+      "fabric",
+      "nephritis",
+      0,
+      []
+    ],
+    "cache": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "chunkCache=true"
+      ]
+    ],
+    "zstd": [
+      "fabric",
+      "nephritis",
+      1,
+      [
+        "codec=zstd"
+      ]
+    ],
+    "zcache": [
+      "fabric",
+      "nephritis",
+      1,
+      [
+        "codec=zstd",
+        "chunkCache=true"
+      ]
+    ],
+    "tick": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "tickFlush=true"
+      ]
+    ],
+    "neooff": [
+      "neo",
+      "nephritis",
+      0,
+      [
+        "enabled=false"
+      ]
+    ],
+    "neoneph": [
+      "neo",
+      "nephritis",
+      0,
+      []
+    ],
+    "neozcache": [
+      "neo",
+      "nephritis",
+      1,
+      [
+        "codec=zstd",
+        "chunkCache=true"
+      ]
+    ],
+    "noffm": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "nativeZlib=false"
+      ]
+    ],
+    "nozlib": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "compression=false"
+      ]
+    ],
+    "noflush": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "flush=false"
+      ]
+    ],
+    "notrack": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "tracking=false"
+      ]
+    ],
+    "noserial": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "serialization=false"
+      ]
+    ],
+    "rows": [
+      "fabric",
+      "nephritis",
+      1,
+      [
+        "codec=zstd",
+        "entityColumns=false"
+      ]
+    ],
+    "single": [
+      "fabric",
+      "nephritis",
+      1,
+      [
+        "codec=zstd",
+        "batching=false"
+      ]
+    ],
+    "lz4": [
+      "fabric",
+      "nephritis",
+      2,
+      [
+        "codec=lz4"
+      ]
+    ],
+    "previous": [
+      "fabric",
+      "previous",
+      0,
+      []
+    ],
+    "neoprevious": [
+      "neo",
+      "previous",
+      0,
+      []
+    ],
+    "eager": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "deferWakeups=false"
+      ]
+    ],
+    "scalar": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "packedLongs=false"
+      ]
+    ],
+    "oldwrites": [
+      "fabric",
+      "nephritis",
+      0,
+      [
+        "deferWakeups=false",
+        "packedLongs=false"
+      ]
+    ]
+  },
+  "java": "openjdk version \"25.0.5.1\" 2026-11-17 LTS",
+  "server_cpus": "4,6,8,10",
+  "client_cpus": "0,2",
+  "stands": 128,
+  "max_other_cores": 1.5,
+  "order": [
+    [
+      "vanilla",
+      "fabric",
+      "krypton",
+      "neph"
+    ],
+    [
+      "fabric",
+      "neph",
+      "vanilla",
+      "krypton"
+    ],
+    [
+      "krypton",
+      "vanilla",
+      "neph",
+      "fabric"
+    ],
+    [
+      "neph",
+      "krypton",
+      "fabric",
+      "vanilla"
+    ],
+    [
+      "fabric",
+      "krypton",
+      "vanilla",
+      "neph"
+    ],
+    [
+      "neph",
+      "vanilla",
+      "krypton",
+      "fabric"
+    ],
+    [
+      "vanilla",
+      "fabric",
+      "neph",
+      "krypton"
+    ],
+    [
+      "krypton",
+      "neph",
+      "fabric",
+      "vanilla"
+    ]
+  ],
+  "seed": 146776,
+  "rounds": 8
+}

@@ -27,8 +27,10 @@ of the pre-existing mod from the network module when measuring performance.
 |---|---|---|
 | `enabled` | true | Master switch for network Mixins and negotiation |
 | `serialization` | true | VarInt and VarLong size and packed writes |
+| `packedLongs` | true | Write long arrays into pre-sized heap buffers in network byte order. Requires `serialization` |
 | `tracking` | true | Avoid the indirect passenger traversal on empty vanilla vehicles |
 | `flush` | true | Consolidate consecutive eligible flush requests on the socket event loop |
+| `deferWakeups` | true | Submit buffered movement writes without a selector wakeup per packet. Requires `flush` and Minecraft 1.21+ |
 | `tickFlush` | false | Also group eligible writes within a server tick, with a 2 ms scheduled escape |
 | `compression` | true | Enable the buffer-based zlib path and allow optional codecs |
 | `nativeZlib` | true | Use libdeflate on eligible large direct buffers |
@@ -43,7 +45,7 @@ Minecraft still negotiates compression according to server.properties.
 Disabling `encryption` leaves the original cipher active on encrypted sessions.
 The mod never changes online mode, authentication, keys or the cipher suite.
 Disabling `batching` still permits single large negotiated operations.
-Disabling `flush` also turns off tick grouping. Compression and flush control
+Disabling `flush` also turns off tick grouping and deferred wakeups. Compression and flush control
 do not require each other.
 
 ## Hot paths and ordering
@@ -52,6 +54,13 @@ do not require each other.
   up to four bytes in a little-endian store, including continuation bits.
   Negative values still take five or ten bytes. Decoding of standard packets
   remains in Minecraft.
+* For at least 32 longs, an ordinary FriendlyByteBuf wrapping exactly an
+  UnpooledHeapByteBuf can write directly into its backing byte array. A
+  big-endian Java VarHandle supports unaligned fields. The fast path requires
+  space for the entire write including its VarInt prefix on older protocols.
+  Newer fixed-length fields have no prefix. A short array, custom wrapper,
+  read-only view, slice, direct buffer or required resize keeps the original
+  implementation. This code does not cache mutable world or chunk objects.
 * For a vanilla entity with an empty passenger list, the tracked range is
   the original scaled range. Passenger chains, custom classes, visibility,
   distance tests, tracking pairs, removal, metadata and pairing events stay
@@ -64,6 +73,14 @@ do not require each other.
   backpressure, 128 requests, handler removal or disconnect. The optional
   tick window uses markers on the same event loop. Its scheduled escape
   depends on the loop being runnable. No timer controls the update rate.
+* On supported Netty socket loops, `deferWakeups` uses `lazyExecute` for
+  vanilla movement, head rotation and velocity tasks that the server thread
+  already sends with flushing suspended. The very same Runnable goes into
+  the same FIFO. The next regular task, including vanilla's flush at the end
+  of the interval, can wake the selector. Flush requests, listener callbacks,
+  other threads, unknown loops and custom packet classes use ordinary
+  submission. Removing the gate detaches the optimization. Minecraft 1.20.1
+  has no such suspension scope. This setting is independent of `tickFlush`.
 * The zlib writer uses NIO views when possible. Direct inputs of at least
   8 KiB can use an independent libdeflate stream. Each standard frame still
   carries its original uncompressed length. Small writes stay in Java.

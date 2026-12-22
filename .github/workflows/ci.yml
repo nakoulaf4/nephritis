@@ -32,6 +32,8 @@ jobs:
           python3 bench/network/report.py bench/network/quiet-results.json --strict
           python3 bench/network/report.py bench/network/encrypted-results.json --strict
           python3 bench/network/report.py bench/network/encrypted-verification.json --strict
+          python3 bench/network/test_paired.py
+          python3 bench/network/audit_ticks.py
 
   build-mod:
     runs-on: ubuntu-latest
