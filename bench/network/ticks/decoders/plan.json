@@ -1,0 +1,19 @@
+{
+  "name": "decoders",
+  "profiles": [
+    "lz4",
+    "lz4rust",
+    "zstd",
+    "zstdrust"
+  ],
+  "rounds": 8,
+  "seed": 146782,
+  "stands": 128,
+  "max_other_cores": 1.5,
+  "purpose": "Follow-up for high LZ4 pose interval p95. Compare the independent driver to the shipped batch decoder. Server profiles identical within codec. Same scripted yaw as the primary series.",
+  "sha256": {
+    "load.py": "dc78419dc4011a4f1fd06606c274c7182492a923d3fd74f83772a4d868b951c6",
+    "suite.py": "2578739f0a7198b1e144083b855d038aa063d445ac73bea8a74f2bf4682750cb",
+    "paired.py": "61683391e0ecf62b88049e76d3384ada11e51e4176f0063b55fbcd973f2a1ecf"
+  }
+}

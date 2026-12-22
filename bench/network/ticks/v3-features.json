@@ -1,0 +1,515 @@
+{
+  "particles_filter": {
+    "off": {
+      "label": "r1",
+      "scenario": "particles_filter",
+      "clients": 6,
+      "ticks": 300,
+      "mspt": 0.797,
+      "p95": 1.347,
+      "cpu_cores": 0.114,
+      "alloc_MB_s": 3.68,
+      "flush_calls": 2262,
+      "client_cores": 0.01,
+      "other_cores": 0.857,
+      "wire": 2306136,
+      "packets": 54102,
+      "chunks": 0,
+      "particles": 45000,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 4500,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 384356,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750
+        },
+        {
+          "ps": 0,
+          "wire": 384356,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750
+        },
+        {
+          "ps": 1,
+          "wire": 384356,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750
+        },
+        {
+          "ps": 1,
+          "wire": 384356,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750
+        },
+        {
+          "ps": 2,
+          "wire": 384356,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750
+        },
+        {
+          "ps": 2,
+          "wire": 384356,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750
+        }
+      ],
+      "network_status": "[19:54:05] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=69413), phaseFlush=true (holds=20, flushes=20), particleFilter=false (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla"
+    },
+    "on": {
+      "label": "r1",
+      "scenario": "particles_filter",
+      "clients": 6,
+      "ticks": 301,
+      "mspt": 0.852,
+      "p95": 1.369,
+      "cpu_cores": 0.078,
+      "alloc_MB_s": 2.56,
+      "flush_calls": 2463,
+      "client_cores": 0.007,
+      "other_cores": 0.873,
+      "wire": 1304186,
+      "packets": 34063,
+      "chunks": 0,
+      "particles": 24961,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 4500,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 384356,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750
+        },
+        {
+          "ps": 0,
+          "wire": 384356,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750
+        },
+        {
+          "ps": 1,
+          "wire": 258956,
+          "packets": 6509,
+          "packet_bytes": 245938,
+          "particles": 4992,
+          "mob_moves": 750
+        },
+        {
+          "ps": 1,
+          "wire": 257806,
+          "packets": 6486,
+          "packet_bytes": 244834,
+          "particles": 4969,
+          "mob_moves": 750
+        },
+        {
+          "ps": 2,
+          "wire": 9356,
+          "packets": 1517,
+          "packet_bytes": 6322,
+          "mob_moves": 750
+        },
+        {
+          "ps": 2,
+          "wire": 9356,
+          "packets": 1517,
+          "packet_bytes": 6322,
+          "mob_moves": 750
+        }
+      ],
+      "network_status": "[19:54:34] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=43800), phaseFlush=true (holds=20, flushes=20), particleFilter=true (filtered=25389), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla"
+    },
+    "zstd": {
+      "label": "r1",
+      "scenario": "particles_filter",
+      "clients": 6,
+      "ticks": 300,
+      "mspt": 0.889,
+      "p95": 1.417,
+      "cpu_cores": 0.113,
+      "alloc_MB_s": 2.92,
+      "flush_calls": 2671,
+      "client_cores": 0.011,
+      "other_cores": 1.205,
+      "wire": 383655,
+      "packets": 54102,
+      "chunks": 0,
+      "particles": 45000,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 4500,
+      "mob_velocities": 0,
+      "compressed_frames": 1800,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 64055,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750,
+          "compressed_frames": 300
+        },
+        {
+          "ps": 0,
+          "wire": 63959,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750,
+          "compressed_frames": 300
+        },
+        {
+          "ps": 0,
+          "wire": 64142,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750,
+          "compressed_frames": 300
+        },
+        {
+          "ps": 0,
+          "wire": 64027,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750,
+          "compressed_frames": 300
+        },
+        {
+          "ps": 0,
+          "wire": 63520,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750,
+          "compressed_frames": 300
+        },
+        {
+          "ps": 0,
+          "wire": 63952,
+          "packets": 9017,
+          "packet_bytes": 366322,
+          "particles": 7500,
+          "mob_moves": 750,
+          "compressed_frames": 300
+        }
+      ],
+      "network_status": "[19:55:04] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=69092), phaseFlush=true (holds=18, flushes=18), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=2280, netThreads=vanilla"
+    }
+  },
+  "block_coalesce": {
+    "off": {
+      "label": "r1",
+      "scenario": "block_coalesce",
+      "clients": 2,
+      "ticks": 300,
+      "mspt": 1.347,
+      "p95": 5.908,
+      "cpu_cores": 0.13,
+      "alloc_MB_s": 16.47,
+      "flush_calls": 999,
+      "client_cores": 0.008,
+      "other_cores": 0.765,
+      "wire": 409702,
+      "packets": 754,
+      "chunks": 0,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 120,
+      "mob_moves": 300,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 204851,
+          "packets": 377,
+          "packet_bytes": 245902,
+          "section_updates": 60,
+          "mob_moves": 150
+        },
+        {
+          "ps": 0,
+          "wire": 204851,
+          "packets": 377,
+          "packet_bytes": 245902,
+          "section_updates": 60,
+          "mob_moves": 150
+        }
+      ],
+      "network_status": "[19:55:33] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=1476), phaseFlush=true (holds=3, flushes=3), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla"
+    },
+    "on": {
+      "label": "r1",
+      "scenario": "block_coalesce",
+      "clients": 2,
+      "ticks": 300,
+      "mspt": 1.363,
+      "p95": 6.158,
+      "cpu_cores": 0.157,
+      "alloc_MB_s": 16.55,
+      "flush_calls": 1027,
+      "client_cores": 0.007,
+      "other_cores": 0.953,
+      "wire": 20724,
+      "packets": 694,
+      "chunks": 60,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 300,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 10362,
+          "packets": 347,
+          "packet_bytes": 564232,
+          "chunks": 30,
+          "mob_moves": 150
+        },
+        {
+          "ps": 0,
+          "wire": 10362,
+          "packets": 347,
+          "packet_bytes": 564232,
+          "chunks": 30,
+          "mob_moves": 150
+        }
+      ],
+      "network_status": "[19:56:03] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=1390), phaseFlush=true (holds=3, flushes=3), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=true (chunks=76, blocks=311296), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla"
+    }
+  },
+  "mob_pen": {
+    "off": {
+      "label": "r1",
+      "scenario": "mob_pen",
+      "clients": 2,
+      "ticks": 400,
+      "mspt": 0.938,
+      "p95": 1.543,
+      "cpu_cores": 0.129,
+      "alloc_MB_s": 4.76,
+      "flush_calls": 1021,
+      "client_cores": 0.008,
+      "other_cores": 0.723,
+      "wire": 40772,
+      "packets": 4588,
+      "chunks": 0,
+      "particles": 0,
+      "block_updates": 4,
+      "section_updates": 0,
+      "mob_moves": 1398,
+      "mob_velocities": 168,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 20386,
+          "packets": 2294,
+          "packet_bytes": 15798,
+          "block_updates": 2,
+          "mob_moves": 699,
+          "mob_velocities": 84
+        },
+        {
+          "ps": 0,
+          "wire": 20386,
+          "packets": 2294,
+          "packet_bytes": 15798,
+          "block_updates": 2,
+          "mob_moves": 699,
+          "mob_velocities": 84
+        }
+      ],
+      "network_status": "[19:59:38] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=7310), phaseFlush=true (holds=3, flushes=3), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla"
+    },
+    "on": {
+      "label": "r1",
+      "scenario": "mob_pen",
+      "clients": 2,
+      "ticks": 400,
+      "mspt": 1.023,
+      "p95": 1.575,
+      "cpu_cores": 0.125,
+      "alloc_MB_s": 5.2,
+      "flush_calls": 995,
+      "client_cores": 0.007,
+      "other_cores": 0.886,
+      "wire": 36914,
+      "packets": 3964,
+      "chunks": 0,
+      "particles": 0,
+      "block_updates": 2,
+      "section_updates": 0,
+      "mob_moves": 1360,
+      "mob_velocities": 32,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 18457,
+          "packets": 1982,
+          "packet_bytes": 14493,
+          "block_updates": 1,
+          "mob_moves": 680,
+          "mob_velocities": 16
+        },
+        {
+          "ps": 0,
+          "wire": 18457,
+          "packets": 1982,
+          "packet_bytes": 14493,
+          "block_updates": 1,
+          "mob_moves": 680,
+          "mob_velocities": 16
+        }
+      ],
+      "network_status": "[20:00:13] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=6230), phaseFlush=true (holds=3, flushes=3), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=true(54), push=true(4765)], smallBatches=0, netThreads=vanilla"
+    }
+  },
+  "phase_flush": {
+    "off": {
+      "label": "r1",
+      "scenario": "phase_flush",
+      "clients": 4,
+      "ticks": 301,
+      "mspt": 1.958,
+      "p95": 4.618,
+      "cpu_cores": 0.308,
+      "alloc_MB_s": 50.04,
+      "flush_calls": 10506,
+      "client_cores": 0.012,
+      "other_cores": 1.231,
+      "wire": 806404,
+      "packets": 15396,
+      "chunks": 4284,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 801,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 201728,
+          "packets": 3852,
+          "packet_bytes": 7876936,
+          "chunks": 1073,
+          "mob_moves": 201
+        },
+        {
+          "ps": 0,
+          "wire": 201418,
+          "packets": 3851,
+          "packet_bytes": 7847987,
+          "chunks": 1069,
+          "mob_moves": 201
+        },
+        {
+          "ps": 0,
+          "wire": 201911,
+          "packets": 3845,
+          "packet_bytes": 7877133,
+          "chunks": 1073,
+          "mob_moves": 198
+        },
+        {
+          "ps": 0,
+          "wire": 201347,
+          "packets": 3848,
+          "packet_bytes": 7847922,
+          "chunks": 1069,
+          "mob_moves": 201
+        }
+      ],
+      "network_status": "[19:57:43] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=8437), phaseFlush=false (holds=0, flushes=0), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla"
+    },
+    "on": {
+      "label": "r1",
+      "scenario": "phase_flush",
+      "clients": 4,
+      "ticks": 301,
+      "mspt": 2.093,
+      "p95": 4.784,
+      "cpu_cores": 0.375,
+      "alloc_MB_s": 68.59,
+      "flush_calls": 3550,
+      "client_cores": 0.009,
+      "other_cores": 0.962,
+      "wire": 805320,
+      "packets": 15436,
+      "chunks": 4264,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 786,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 201305,
+          "packets": 3859,
+          "packet_bytes": 7826033,
+          "chunks": 1066,
+          "mob_moves": 197
+        },
+        {
+          "ps": 0,
+          "wire": 201305,
+          "packets": 3859,
+          "packet_bytes": 7826033,
+          "chunks": 1066,
+          "mob_moves": 197
+        },
+        {
+          "ps": 0,
+          "wire": 201355,
+          "packets": 3859,
+          "packet_bytes": 7826083,
+          "chunks": 1066,
+          "mob_moves": 196
+        },
+        {
+          "ps": 0,
+          "wire": 201355,
+          "packets": 3859,
+          "packet_bytes": 7826083,
+          "chunks": 1066,
+          "mob_moves": 196
+        }
+      ],
+      "network_status": "[19:58:12] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=16888), phaseFlush=true (holds=1279, flushes=1279), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla"
+    }
+  }
+}

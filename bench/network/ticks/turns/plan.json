@@ -1,0 +1,14 @@
+{
+  "name": "turns",
+  "profiles": [
+    "off",
+    "previous",
+    "neph"
+  ],
+  "rounds": 12,
+  "seed": 146781,
+  "stands": 128,
+  "max_other_cores": 1.5,
+  "purpose": "Follow-up sensitivity to client look timing. Every client still sends 20 rotations per second. Only the scripted yaw increment changes, from 1 to 6 degrees, so two successive quantized angles are distinct.",
+  "load_sha256": "0f0a8fd8e769ea53c18237fea37c9830c88fcfc4434383c88dad052f3b0cb2d0"
+}

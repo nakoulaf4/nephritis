@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "nephritis_wire_probe",
+  "version": "1.0.0",
+  "name": "Nephritis packet order probe (test only)",
+  "environment": "server",
+  "entrypoints": { "main": ["netbench.WireProbe"] },
+  "depends": { "minecraft": "1.21.1", "fabric-networking-api-v1": "*" }
+}

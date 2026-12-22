@@ -1,5 +1,6 @@
 package me.nakoulaf4.nephritis.mixin;
 
+import me.nakoulaf4.nephritis.network.NetworkOptions;
 import org.objectweb.asm.tree.ClassNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -123,6 +124,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     private static volatile String detectedEagerYieldEntityQuery;
     private static volatile String detectedMoonrise;
     private static volatile String detectedSectionFlow;
+    private static volatile NetworkOptions network;
     private static final Set<String> SKIPPED_MIXINS = Collections.synchronizedSet(new LinkedHashSet<>());
 
     @Override
@@ -137,7 +139,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             );
         }
         if (detectedSublevelPhysics != null) {
-            LOGGER.info("Nephritis detected sub-level physics mod ({}): yielding fluid and cube collision mixins.", detectedSublevelPhysics);
+            LOGGER.info("Nephritis detected sub-level physics mod ({}): yielding fluid, cube collision, and entity tracking mixins.", detectedSublevelPhysics);
         }
         if (detectedGa2 != null) {
             LOGGER.info("Nephritis detected Generator Accelerator 2 ({}): yielding LevelChunkSectionFluidMixin (FluidCheckSkip will use maybeHas).", detectedGa2);
@@ -168,6 +170,32 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         String simpleName = simpleName(mixinClassName);
+        if (mixinClassName.contains(".mixin.network.")) {
+            NetworkOptions settings = network();
+            return switch (simpleName) {
+                case "IntegerMixin", "LongMixin" -> settings.serialization();
+                case "LongArrayMixin" -> settings.packedLongs();
+                case "TrackingMixin" -> settings.tracking();
+                case "ChunkMapMixin" -> settings.bitsetTracking();
+                //? if >=1.21 {
+                /*case "PlayerChunkSenderMixin" -> settings.bitsetTracking();
+                *///? }
+                case "CompressionMixin" -> settings.compression();
+                case "CryptMixin", "CipherMixin" -> settings.encryption();
+                case "ConnectionMixin" -> settings.flush() || settings.codec() != 0 || settings.chunkCache()
+                    || settings.particleBackpressure() || settings.networkThreads() != 0;
+                case "ServerTickMixin", "ServerTickEndMixin" -> settings.tickFlush() || settings.phaseFlush();
+                case "BufferedSendMixin" -> settings.deferWakeups();
+                case "FlushScopeMixin" -> settings.deferWakeups() || settings.phaseFlush() || settings.coalesceBlockUpdates();
+                case "ParticleFilterMixin" -> settings.particleFilter() || settings.particleBackpressure();
+                case "BlockCoalesceMixin", "SectionBlocksAccess" -> settings.coalesceBlockUpdates();
+                case "MobVelocityMixin" -> settings.thinMobVelocity();
+                case "MobPushMixin" -> settings.pacePushedMobs();
+                case "EventLoopMixin", "EventLoopHolderAccess" -> settings.networkThreads() != 0;
+                case "ListenerAccess" -> settings.codec() != 0 || settings.particleBackpressure();
+                default -> false;
+            };
+        }
         //? if !forge {
         /*if ("ForgeHopperExtractHintMixin".equals(simpleName)) {
             return false;
@@ -351,15 +379,24 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         return fromToml != null ? fromToml : "auto";
     }
 
+    public static NetworkOptions network() {
+        ensureDetected();
+        return network;
+    }
+
+    private static Path configDirectory() {
+        //? if forge {
+        return net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get();
+        //? } else if neoforge {
+        /*return net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get();
+        *///? } else {
+        /*return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir();
+        *///? }
+    }
+
     private static String readTomlLithiumCompat() {
         try {
-            //? if forge {
-            Path configDir = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get();
-            //? } else if neoforge {
-            /*Path configDir = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get();
-            *///? } else {
-            /*Path configDir = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir();
-            *///? }
+            Path configDir = configDirectory();
             if (configDir == null) return null;
             Path file = configDir.resolve("nephritis-common.toml");
             if (!Files.isRegularFile(file)) return null;
@@ -417,6 +454,16 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                 : detectAnyMod(ASYNC_ENTITY_MOD_IDS);
             detectedMoonrise = detectAnyMod(MOONRISE_MOD_IDS);
             detectedSectionFlow = detectAnyMod(SECTIONFLOW_MOD_IDS);
+            String conflict = detectAnyMod(Set.of("krypton", "krypton_fnp", "krypton_hybrid",
+                "kryptonhybrid", "krypton_reprocessing", "velonet", "kryptonplus", "neb", "nebw",
+                "notenoughbandwidth", "networkop", "zstd_compresser", "zstdcompresser",
+                "sendpacketsrust", "viafabric", "viafabricplus", "viaforge", "connectivity", "pulsenet"));
+            boolean otherLazySubmit = detectAnyMod(Set.of("vmp")) != null;
+            boolean otherTracker = detectedMoonrise != null || detectedAsyncEntity != null
+                || detectedSublevelPhysics != null
+                || detectAnyMod(Set.of("vmp", "servercore", "c2me-opts-entity-tracking")) != null;
+            network = NetworkOptions.read(configDirectory(), conflict, otherTracker, otherLazySubmit);
+            LOGGER.info("Nephritis network configuration {}", network);
             initialized = true;
         }
     }

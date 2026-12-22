@@ -1,0 +1,349 @@
+{
+  "launches": [
+    {
+      "target": "1.20.1-fabric",
+      "java": 17,
+      "protocol": 763,
+      "loader": "0.20.1",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.20.1",
+      "jar_sha256": "2f1eafae1fe29b2ccc3e01b826bd4bdd352d89e210e4e4d01f45026184aad53a",
+      "fabric_api": "0.92.13+1.20.1",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.20.1-forge",
+      "java": 17,
+      "protocol": 763,
+      "loader": "1.20.1-47.4.10",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.20.1",
+      "jar_sha256": "2f1eafae1fe29b2ccc3e01b826bd4bdd352d89e210e4e4d01f45026184aad53a",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.1-fabric",
+      "java": 21,
+      "protocol": 767,
+      "loader": "0.20.1",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.1",
+      "jar_sha256": "47af58f190932d79f7490600a554ef6e2bb7357d24616d1c5fc01435ede1fbee",
+      "fabric_api": "0.116.19+1.21.1",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.1-neoforge",
+      "java": 21,
+      "protocol": 767,
+      "loader": "21.1.268",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.1",
+      "jar_sha256": "47af58f190932d79f7490600a554ef6e2bb7357d24616d1c5fc01435ede1fbee",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.10-fabric",
+      "java": 21,
+      "protocol": 773,
+      "loader": "0.20.1",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.10",
+      "jar_sha256": "3c70d3d1089b5e30296400122f82b128533a28bf10187ba3ac93dae5e384a691",
+      "fabric_api": "0.138.4+1.21.10",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.10-neoforge",
+      "java": 21,
+      "protocol": 773,
+      "loader": "21.10.64",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.10",
+      "jar_sha256": "3c70d3d1089b5e30296400122f82b128533a28bf10187ba3ac93dae5e384a691",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.11-fabric",
+      "java": 21,
+      "protocol": 774,
+      "loader": "0.20.1",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.11",
+      "jar_sha256": "35fe9ecc9ab6bae74ad5deef40b7b3ea276bb599787b57639413eaeb057d50a4",
+      "fabric_api": "0.141.7+1.21.11",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.11-neoforge",
+      "java": 21,
+      "protocol": 774,
+      "loader": "21.11.48",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.11",
+      "jar_sha256": "35fe9ecc9ab6bae74ad5deef40b7b3ea276bb599787b57639413eaeb057d50a4",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.4-fabric",
+      "java": 21,
+      "protocol": 769,
+      "loader": "0.20.1",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.4",
+      "jar_sha256": "28bbec06f74f18596077f05e85c5179421d789be2f498d6c65b7b08f0650223a",
+      "fabric_api": "0.119.4+1.21.4",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.4-neoforge",
+      "java": 21,
+      "protocol": 769,
+      "loader": "21.4.161",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.4",
+      "jar_sha256": "28bbec06f74f18596077f05e85c5179421d789be2f498d6c65b7b08f0650223a",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.5-fabric",
+      "java": 21,
+      "protocol": 770,
+      "loader": "0.20.1",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.5",
+      "jar_sha256": "532061d7e88543091aefdcc07b6bce735bef27d0002bca43be9c97389b482b13",
+      "fabric_api": "0.128.2+1.21.5",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.5-neoforge",
+      "java": 21,
+      "protocol": 770,
+      "loader": "21.5.101",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.5",
+      "jar_sha256": "532061d7e88543091aefdcc07b6bce735bef27d0002bca43be9c97389b482b13",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.8-fabric",
+      "java": 21,
+      "protocol": 772,
+      "loader": "0.20.1",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.8",
+      "jar_sha256": "4d48adf8a0ac0899ff534d28136debfcab98cc0dd16c9d684de21dd5227bf444",
+      "fabric_api": "0.136.1+1.21.8",
+      "ping_after_list": true
+    },
+    {
+      "target": "1.21.8-neoforge",
+      "java": 21,
+      "protocol": 772,
+      "loader": "21.8.57",
+      "replies": 3,
+      "ffm": false,
+      "disabled": false,
+      "reported": "1.21.8",
+      "jar_sha256": "4d48adf8a0ac0899ff534d28136debfcab98cc0dd16c9d684de21dd5227bf444",
+      "ping_after_list": true
+    },
+    {
+      "target": "26.1.2-fabric",
+      "java": 25,
+      "protocol": 775,
+      "loader": "0.20.1",
+      "replies": 3,
+      "ffm": true,
+      "disabled": false,
+      "reported": "26.1.2",
+      "jar_sha256": "d5055ec29914203b7fcc0db2a4ca1e66df18d90a90f03b4c3e5b1371790e539a",
+      "fabric_api": "0.155.5+26.1.2",
+      "ping_after_list": true
+    },
+    {
+      "target": "26.1.2-neoforge",
+      "java": 25,
+      "protocol": 775,
+      "loader": "26.1.2.130",
+      "replies": 3,
+      "ffm": true,
+      "disabled": false,
+      "reported": "26.1.2",
+      "jar_sha256": "d5055ec29914203b7fcc0db2a4ca1e66df18d90a90f03b4c3e5b1371790e539a",
+      "ping_after_list": true
+    }
+  ],
+  "wire": [
+    {
+      "profile": "verifyoff",
+      "clients": 12,
+      "ticks": 300,
+      "stand_updates": 76800,
+      "packets": 176420,
+      "chunks": 2160,
+      "packet_bytes": 75523520,
+      "verified_streams": 12,
+      "streams_sha256": "13c179a421d60bee39d4bc8090de0b99dde31da9c56822d85d5d3537d389c60c",
+      "ordered_sha256": "6af35771c10674468fd43367c4e3c1d70f46dfa357755f6c642e473da6649355",
+      "terrain_sha256": "d6190620edf1b4ea69c402e1530c1b39e1e26c19a7f419d44cc44e9df16113ba",
+      "compressed_frames": 0,
+      "columns": 0
+    },
+    {
+      "profile": "verify",
+      "clients": 12,
+      "ticks": 300,
+      "stand_updates": 76800,
+      "packets": 176460,
+      "chunks": 2160,
+      "packet_bytes": 75524010,
+      "verified_streams": 12,
+      "streams_sha256": "48654911c12a8091a9eedc6e8b70ddadf881e57bd916ecb3613e299b79327698",
+      "ordered_sha256": "6af35771c10674468fd43367c4e3c1d70f46dfa357755f6c642e473da6649355",
+      "terrain_sha256": "d6190620edf1b4ea69c402e1530c1b39e1e26c19a7f419d44cc44e9df16113ba",
+      "compressed_frames": 0,
+      "columns": 0
+    },
+    {
+      "profile": "verifyz",
+      "clients": 12,
+      "ticks": 300,
+      "stand_updates": 76800,
+      "packets": 175265,
+      "chunks": 2160,
+      "packet_bytes": 75518885,
+      "verified_streams": 12,
+      "streams_sha256": "2ddfb903d505b78a2166030671b93920620b18d41391b83307424d210215d1e3",
+      "ordered_sha256": "6af35771c10674468fd43367c4e3c1d70f46dfa357755f6c642e473da6649355",
+      "terrain_sha256": "d6190620edf1b4ea69c402e1530c1b39e1e26c19a7f419d44cc44e9df16113ba",
+      "compressed_frames": 1434,
+      "columns": 1200
+    },
+    {
+      "profile": "verifylz",
+      "clients": 12,
+      "ticks": 300,
+      "stand_updates": 76800,
+      "packets": 175865,
+      "chunks": 2160,
+      "packet_bytes": 75521795,
+      "verified_streams": 12,
+      "streams_sha256": "96215ec7443c91c7f6fba561df05d4046e1c65a3a7caa09c4d5f31971d33d687",
+      "ordered_sha256": "6af35771c10674468fd43367c4e3c1d70f46dfa357755f6c642e473da6649355",
+      "terrain_sha256": "d6190620edf1b4ea69c402e1530c1b39e1e26c19a7f419d44cc44e9df16113ba",
+      "compressed_frames": 1434,
+      "columns": 1200
+    }
+  ],
+  "compatibility": [
+    {
+      "profile": "crypto",
+      "settings": "serialization=true, tracking=true, flush=true, tickFlush=false, compression=true, nativeZlib=true, encryption=true, batching=true, codec=0, entityColumns=true, chunkCache=false",
+      "clients": 2,
+      "chunks": 360,
+      "stand_updates": 12800,
+      "verified": true
+    },
+    {
+      "profile": "mismatch",
+      "settings": "serialization=true, tracking=true, flush=true, tickFlush=false, compression=true, nativeZlib=true, encryption=false, batching=true, codec=1, entityColumns=true, chunkCache=false",
+      "clients": 2,
+      "chunks": 360,
+      "stand_updates": 12800,
+      "verified": true
+    },
+    {
+      "profile": "compat",
+      "settings": "serialization=false, tracking=false, flush=false, tickFlush=false, compression=false, nativeZlib=false, encryption=false, batching=false, codec=0, entityColumns=false, chunkCache=false",
+      "clients": 2,
+      "chunks": 360,
+      "stand_updates": 12800,
+      "verified": true
+    },
+    {
+      "profile": "neocompat",
+      "settings": "serialization=false, tracking=false, flush=false, tickFlush=false, compression=false, nativeZlib=false, encryption=false, batching=false, codec=0, entityColumns=false, chunkCache=false",
+      "clients": 2,
+      "chunks": 360,
+      "stand_updates": 12800,
+      "verified": true
+    }
+  ],
+  "pack": {
+    "name": "Didn’t say it worked WIP",
+    "version": "1.0.0",
+    "archive_sha256": "de045906199af4819e3b6eb3d48154e48dd7b601adbe531d38c5f376a7497cce",
+    "server_eligible": 579,
+    "pack_jars": 571,
+    "additional_jars": [
+      "nephritis-1.3.0+mc1.20.1-universal.jar",
+      "netbench_channels.jar"
+    ],
+    "disabled": [
+      "Cluttered-2.1.0-1.20.1[Fabric].jar",
+      "allthetrims-3.4.3-fabric+1.20.1.jar",
+      "another_furniture-fabric-1.20.1-3.0.1.jar",
+      "chickensshed-fabric-1.6.0+mc1.20.1.jar",
+      "e4mc_minecraft-fabric-5.4.1.jar",
+      "handcrafted-fabric-1.20.1-3.0.6.jar",
+      "liquidburner-1.20.1-0.5.jar",
+      "sawmill-1.20-1.4.8-fabric.jar"
+    ],
+    "loader": "0.20.1",
+    "java": "22.0.2",
+    "tests": [
+      {
+        "packets": 3356,
+        "channels": 99,
+        "chunks": 77,
+        "rotations": 720,
+        "head": 909,
+        "recipe_packets": 1,
+        "frames": 19,
+        "columns": 19,
+        "network_enabled": true,
+        "registered_mods": 693
+      },
+      {
+        "packets": 3060,
+        "channels": 99,
+        "chunks": 77,
+        "rotations": 672,
+        "head": 806,
+        "recipe_packets": 1,
+        "frames": 0,
+        "columns": 0,
+        "network_enabled": false,
+        "registered_mods": 693
+      }
+    ]
+  }
+}

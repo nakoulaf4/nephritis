@@ -10,7 +10,7 @@ displayName="Nephritis"
 logoFile="logo.png"
 logoBlur=false
 authors="nakoulaf4"
-description='''Entity-focused server and client performance mod with weighted JPS + async GoalField pathfinding, native Rust SIMD entity cramming, fast line-of-sight DDA & sensing cache, fluid section skip, supporting-block fast-path, spatial entity query acceleration, and optional Dynamic AI Activation (DAB).'''
+description='''Entity and network performance mod with 3-Tier BitsetSoA entity tracking, native Rust JNI Netty compression/batching and tick-phase flush holds, weighted JPS + async GoalField pathfinding, native Rust SIMD entity cramming, fast line-of-sight DDA & sensing cache, fluid section skip, supporting-block fast-path, spatial entity query acceleration, and optional Dynamic AI Activation (DAB).'''
 
 [[dependencies.nephritis]]
 modId="forge"

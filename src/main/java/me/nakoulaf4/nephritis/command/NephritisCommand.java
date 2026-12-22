@@ -12,9 +12,11 @@ import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
 import me.nakoulaf4.nephritis.entity.ItemMergeFastPath;
 import me.nakoulaf4.nephritis.entity.SensingCache;
 import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
+import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
 import me.nakoulaf4.nephritis.monitor.StatusReport;
 import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
+import me.nakoulaf4.nephritis.network.NetworkMetrics;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -86,6 +88,10 @@ public final class NephritisCommand {
                     .then(Commands.argument("ticks", IntegerArgumentType.integer(2, 40))
                         .executes(ctx -> dabMaxFreq(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "ticks"))))))
             .then(PathingCommand.node())
+            .then(Commands.literal("network")
+                .executes(ctx -> networkStatus(ctx.getSource()))
+                .then(Commands.literal("status").executes(ctx -> networkStatus(ctx.getSource())))
+                .then(Commands.literal("reset").executes(ctx -> networkReset(ctx.getSource()))))
             .then(Commands.literal("log")
                 .then(Commands.literal("monitors")
                     .then(Commands.literal("on").executes(ctx -> monitorToggle(ctx.getSource(), true)))
@@ -98,6 +104,17 @@ public final class NephritisCommand {
         for (String line : StatusReport.lines()) {
             source.sendSuccess(() -> Component.literal(line), false);
         }
+        return 1;
+    }
+
+    private static int networkStatus(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal(NetworkMetrics.summary(NephritisMixinPlugin.network())), false);
+        return 1;
+    }
+
+    private static int networkReset(CommandSourceStack source) {
+        NetworkMetrics.reset();
+        source.sendSuccess(() -> Component.literal("Nephritis network counters reset."), true);
         return 1;
     }
 

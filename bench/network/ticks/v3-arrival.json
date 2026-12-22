@@ -1,0 +1,37 @@
+{
+  "note": "Diagnostic one-way movement packet delivery latency v2 vs v3 on Fabric 1.21.1 (12 clients, 128 stands, 60s).",
+  "v2_sha256": "676c4946e6e8f88b731fb119cd7318e2a256879b1890968fd63ed2c94a976d90",
+  "v3_sha256": "2732388fd69e0e1a02b1d891e7283ac3864c6e28baac957d58daae8ee9d17387",
+  "runs": [
+    {
+      "label": "r1",
+      "matched": 307200,
+      "unmatched": 0,
+      "before_rtt_us": 35.5,
+      "after_rtt_us": 30.1,
+      "drift_us": -4.4,
+      "min_ms": 0.764,
+      "p50_ms": 3.558,
+      "p95_ms": 6.51,
+      "p99_ms": 8.676,
+      "max_ms": 13.018,
+      "mean_ms": 3.683,
+      "profile": "v2"
+    },
+    {
+      "label": "r1",
+      "matched": 307200,
+      "unmatched": 0,
+      "before_rtt_us": 35.7,
+      "after_rtt_us": 29.5,
+      "drift_us": -3.27,
+      "min_ms": 1.261,
+      "p50_ms": 3.599,
+      "p95_ms": 7.848,
+      "p99_ms": 9.95,
+      "max_ms": 16.948,
+      "mean_ms": 3.852,
+      "profile": "v3"
+    }
+  ]
+}

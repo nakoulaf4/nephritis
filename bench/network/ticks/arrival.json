@@ -1,0 +1,66 @@
+{
+  "note": "Diagnostic one-way movement packet delivery latency on Fabric 1.21.1 (12 clients, 128 stands, 60s). Excluded from MSPT timing comparisons.",
+  "jar_sha256": "676c4946e6e8f88b731fb119cd7318e2a256879b1890968fd63ed2c94a976d90",
+  "runs": [
+    {
+      "label": "r1",
+      "matched": 307200,
+      "unmatched": 0,
+      "before_rtt_us": 34.8,
+      "after_rtt_us": 24.6,
+      "drift_us": -0.95,
+      "min_ms": 0.794,
+      "p50_ms": 2.645,
+      "p95_ms": 4.058,
+      "p99_ms": 4.722,
+      "max_ms": 15.983,
+      "mean_ms": 2.643,
+      "profile": "off"
+    },
+    {
+      "label": "r1",
+      "matched": 307200,
+      "unmatched": 0,
+      "before_rtt_us": 33.3,
+      "after_rtt_us": 27.5,
+      "drift_us": -1.02,
+      "min_ms": 0.806,
+      "p50_ms": 2.655,
+      "p95_ms": 4.075,
+      "p99_ms": 4.954,
+      "max_ms": 13.042,
+      "mean_ms": 2.651,
+      "profile": "previous"
+    },
+    {
+      "label": "r1",
+      "matched": 307200,
+      "unmatched": 0,
+      "before_rtt_us": 37.3,
+      "after_rtt_us": 24.7,
+      "drift_us": -1.9,
+      "min_ms": 0.77,
+      "p50_ms": 2.645,
+      "p95_ms": 4.053,
+      "p99_ms": 4.807,
+      "max_ms": 10.381,
+      "mean_ms": 2.638,
+      "profile": "eager"
+    },
+    {
+      "label": "r1",
+      "matched": 307200,
+      "unmatched": 0,
+      "before_rtt_us": 35.2,
+      "after_rtt_us": 28.8,
+      "drift_us": -3.38,
+      "min_ms": 0.905,
+      "p50_ms": 3.302,
+      "p95_ms": 7.159,
+      "p99_ms": 8.753,
+      "max_ms": 18.584,
+      "mean_ms": 3.526,
+      "profile": "neph"
+    }
+  ]
+}

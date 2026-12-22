@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "nephritis_cipher_probe",
+  "version": "1.0.0",
+  "name": "Nephritis cipher probe (test only)",
+  "environment": "server",
+  "entrypoints": { "main": ["netbench.CipherProbe"] },
+  "depends": { "minecraft": "1.21.1", "nephritis": "*", "fabric-lifecycle-events-v1": "*" }
+}

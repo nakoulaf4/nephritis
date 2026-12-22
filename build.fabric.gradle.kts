@@ -43,6 +43,40 @@ tasks.withType<JavaCompile>().configureEach {
     options.release.set(javaVer)
 }
 
+val compileNetworkTest = tasks.register<JavaCompile>("compileNetworkTest") {
+    source(rootProject.fileTree("bench/network/test") { include("*.java") })
+    source(rootProject.fileTree("bench/network/minecraft") { include("*.java") })
+    classpath = sourceSets.main.get().runtimeClasspath
+    destinationDirectory.set(layout.buildDirectory.dir("networkTests"))
+}
+
+val minecraftCodecTest = tasks.register<JavaExec>("minecraftCodecTest") {
+    group = "verification"
+    description = "Check packet interoperability with the real Minecraft network handlers."
+    classpath = files(compileNetworkTest) + sourceSets.main.get().runtimeClasspath
+    mainClass.set("me.nakoulaf4.nephritis.network.MinecraftCodecTest")
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dio.netty.leakDetection.level=paranoid")
+}
+
+tasks.register<JavaExec>("networkTest") {
+    group = "verification"
+    dependsOn(minecraftCodecTest)
+    description = "Run deterministic network codec and Netty lifecycle tests."
+    classpath = files(compileNetworkTest) + sourceSets.main.get().runtimeClasspath
+    mainClass.set("me.nakoulaf4.nephritis.network.NetworkTest")
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dio.netty.leakDetection.level=paranoid")
+    if (providers.gradleProperty("withNetworkNative").isPresent) args("native")
+}
+
+tasks.register<JavaExec>("codecBench") {
+    group = "verification"
+    description = "Run the standalone codec CPU and allocation measurements with -PwithNetworkNative."
+    classpath = files(compileNetworkTest) + sourceSets.main.get().runtimeClasspath
+    mainClass.set("me.nakoulaf4.nephritis.network.CodecBench")
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Xms256m", "-Xmx256m")
+    providers.gradleProperty("networkTrace").orNull?.let { args(rootProject.file(it).absolutePath) }
+}
+
 tasks.named<ProcessResources>("processResources") {
     val props = mapOf(
         "version" to modVersion,

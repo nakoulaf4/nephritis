@@ -1,0 +1,96 @@
+{
+  "primary": "fabric",
+  "measure": "MSPT",
+  "comparison": "neph vs off and previous",
+  "order": "Williams design with new JVMs and accepted workload signatures",
+  "series": [
+    {
+      "name": "fabric",
+      "profiles": [
+        "off",
+        "previous",
+        "neph"
+      ],
+      "rounds": 24,
+      "seed": 146773,
+      "stands": 128,
+      "max_other_cores": 1.5
+    },
+    {
+      "name": "neo",
+      "profiles": [
+        "neooff",
+        "neoprevious",
+        "neoneph"
+      ],
+      "rounds": 12,
+      "seed": 146774,
+      "stands": 128,
+      "max_other_cores": 1.5
+    },
+    {
+      "name": "entities",
+      "profiles": [
+        "off",
+        "previous",
+        "neph"
+      ],
+      "rounds": 12,
+      "seed": 146775,
+      "stands": 512,
+      "max_other_cores": 1.5
+    },
+    {
+      "name": "controls",
+      "profiles": [
+        "vanilla",
+        "fabric",
+        "krypton",
+        "neph"
+      ],
+      "rounds": 8,
+      "seed": 146776,
+      "stands": 128,
+      "max_other_cores": 1.5
+    },
+    {
+      "name": "neocontrols",
+      "profiles": [
+        "neo",
+        "neb",
+        "neoneph",
+        "neozcache"
+      ],
+      "rounds": 8,
+      "seed": 146777,
+      "stands": 128,
+      "max_other_cores": 1.5
+    },
+    {
+      "name": "codecs",
+      "profiles": [
+        "neph",
+        "zstd",
+        "lz4",
+        "cache"
+      ],
+      "rounds": 4,
+      "seed": 146778,
+      "stands": 128,
+      "max_other_cores": 1.5
+    },
+    {
+      "name": "options",
+      "profiles": [
+        "oldwrites",
+        "eager",
+        "scalar",
+        "neph"
+      ],
+      "rounds": 8,
+      "seed": 146779,
+      "stands": 128,
+      "max_other_cores": 1.5
+    }
+  ]
+}

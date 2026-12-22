@@ -9,6 +9,7 @@ import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
 import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
+import me.nakoulaf4.nephritis.network.NetworkHello;
 import me.nakoulaf4.nephritis.pathfinding.JpsPathEngine;
 import me.nakoulaf4.nephritis.pathfinding.PathingEvents;
 import net.minecraft.server.level.ServerLevel;
@@ -79,6 +80,7 @@ public final class Nephritis {
     //? if forge {
     public Nephritis() {
         bootstrap(FMLPaths.CONFIGDIR.get(), "Forge");
+        NetworkHello.register();
         if (FMLEnvironment.dist == Dist.CLIENT) {
             NephritisClient.register();
         }
@@ -119,6 +121,7 @@ public final class Nephritis {
     //? } else if neoforge {
     /*public Nephritis(ModContainer container) {
         bootstrap(FMLPaths.CONFIGDIR.get(), "NeoForge");
+        container.getEventBus().addListener(NetworkHello::register);
         if (isNeoForgeClient()) {
             NephritisClient.register(container);
         }
@@ -157,6 +160,7 @@ public final class Nephritis {
     /*@Override
     public void onInitialize() {
         bootstrap(FabricLoader.getInstance().getConfigDir(), "Fabric");
+        NetworkHello.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> NephritisCommand.register(dispatcher));
         ServerTickEvents.START_SERVER_TICK.register(server -> {
             MonitorManager.onServerTickStart();

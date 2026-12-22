@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "nephritis_session_probe",
+  "version": "1.0.0",
+  "name": "Nephritis loopback session fixture (test only)",
+  "environment": "server",
+  "entrypoints": { "main": ["netbench.SessionProbe"] },
+  "depends": { "minecraft": "1.21.1", "fabric-networking-api-v1": "*" }
+}

@@ -1,0 +1,2677 @@
+{
+  "mc": "26.1.2",
+  "protocol": 775,
+  "scenario": "tracking_heavy (24 moving players, 900 tracked armor stands, 20s)",
+  "rounds": 6,
+  "seed": 261299,
+  "order": [
+    [
+      "bitset_on",
+      "bitset_off"
+    ],
+    [
+      "bitset_off",
+      "bitset_on"
+    ],
+    [
+      "bitset_on",
+      "bitset_off"
+    ],
+    [
+      "bitset_off",
+      "bitset_on"
+    ],
+    [
+      "bitset_off",
+      "bitset_on"
+    ],
+    [
+      "bitset_on",
+      "bitset_off"
+    ]
+  ],
+  "nephritis_jar": "nephritis-1.3.0+mc26.1.2-universal.jar",
+  "nephritis_sha256": "3955ba700ab01f53d1482339864f48b5e3e97c4ef4eb84e8b4f309fa881dca41",
+  "rows": [
+    {
+      "label": "b1",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 401,
+      "mspt": 7.022,
+      "p95": 17.489,
+      "cpu_cores": 0.415,
+      "alloc_MB_s": 44.98,
+      "flush_calls": 22318,
+      "client_cores": 0.067,
+      "other_cores": 9.81,
+      "wire": 7183399,
+      "packets": 246223,
+      "chunks": 13310,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 54549,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 243599,
+          "packets": 8365,
+          "packet_bytes": 4163781,
+          "chunks": 550,
+          "mob_moves": 1752
+        },
+        {
+          "ps": 0,
+          "wire": 313694,
+          "packets": 11334,
+          "packet_bytes": 4228418,
+          "chunks": 550,
+          "mob_moves": 2365
+        },
+        {
+          "ps": 0,
+          "wire": 314812,
+          "packets": 11492,
+          "packet_bytes": 4229210,
+          "chunks": 550,
+          "mob_moves": 2401
+        },
+        {
+          "ps": 0,
+          "wire": 312935,
+          "packets": 11477,
+          "packet_bytes": 4227143,
+          "chunks": 550,
+          "mob_moves": 2413
+        },
+        {
+          "ps": 0,
+          "wire": 275195,
+          "packets": 9118,
+          "packet_bytes": 4194591,
+          "chunks": 550,
+          "mob_moves": 2136
+        },
+        {
+          "ps": 0,
+          "wire": 214175,
+          "packets": 6644,
+          "packet_bytes": 4217396,
+          "chunks": 561,
+          "mob_moves": 1174
+        },
+        {
+          "ps": 0,
+          "wire": 280497,
+          "packets": 9274,
+          "packet_bytes": 4199191,
+          "chunks": 550,
+          "mob_moves": 2142
+        },
+        {
+          "ps": 0,
+          "wire": 375945,
+          "packets": 13181,
+          "packet_bytes": 4287335,
+          "chunks": 550,
+          "mob_moves": 2979
+        },
+        {
+          "ps": 0,
+          "wire": 373191,
+          "packets": 13202,
+          "packet_bytes": 4284624,
+          "chunks": 550,
+          "mob_moves": 3006
+        },
+        {
+          "ps": 0,
+          "wire": 365684,
+          "packets": 12922,
+          "packet_bytes": 4277592,
+          "chunks": 550,
+          "mob_moves": 3025
+        },
+        {
+          "ps": 0,
+          "wire": 333271,
+          "packets": 10918,
+          "packet_bytes": 4249437,
+          "chunks": 550,
+          "mob_moves": 2771
+        },
+        {
+          "ps": 0,
+          "wire": 254053,
+          "packets": 7850,
+          "packet_bytes": 4255214,
+          "chunks": 561,
+          "mob_moves": 1578
+        },
+        {
+          "ps": 0,
+          "wire": 282247,
+          "packets": 9510,
+          "packet_bytes": 4200904,
+          "chunks": 550,
+          "mob_moves": 2163
+        },
+        {
+          "ps": 0,
+          "wire": 374417,
+          "packets": 13280,
+          "packet_bytes": 4285819,
+          "chunks": 550,
+          "mob_moves": 2992
+        },
+        {
+          "ps": 0,
+          "wire": 371074,
+          "packets": 13278,
+          "packet_bytes": 4282685,
+          "chunks": 550,
+          "mob_moves": 3016
+        },
+        {
+          "ps": 0,
+          "wire": 366450,
+          "packets": 13188,
+          "packet_bytes": 4278261,
+          "chunks": 550,
+          "mob_moves": 3048
+        },
+        {
+          "ps": 0,
+          "wire": 332386,
+          "packets": 11065,
+          "packet_bytes": 4248668,
+          "chunks": 550,
+          "mob_moves": 2732
+        },
+        {
+          "ps": 0,
+          "wire": 253137,
+          "packets": 7839,
+          "packet_bytes": 4254621,
+          "chunks": 561,
+          "mob_moves": 1570
+        },
+        {
+          "ps": 0,
+          "wire": 220261,
+          "packets": 7071,
+          "packet_bytes": 4222302,
+          "chunks": 561,
+          "mob_moves": 1602
+        },
+        {
+          "ps": 0,
+          "wire": 288665,
+          "packets": 10111,
+          "packet_bytes": 4284914,
+          "chunks": 561,
+          "mob_moves": 2207
+        },
+        {
+          "ps": 0,
+          "wire": 289199,
+          "packets": 10266,
+          "packet_bytes": 4285463,
+          "chunks": 561,
+          "mob_moves": 2215
+        },
+        {
+          "ps": 0,
+          "wire": 284049,
+          "packets": 10068,
+          "packet_bytes": 4281002,
+          "chunks": 561,
+          "mob_moves": 2204
+        },
+        {
+          "ps": 0,
+          "wire": 254874,
+          "packets": 8269,
+          "packet_bytes": 4256023,
+          "chunks": 561,
+          "mob_moves": 1962
+        },
+        {
+          "ps": 0,
+          "wire": 209589,
+          "packets": 6501,
+          "packet_bytes": 4292985,
+          "chunks": 572,
+          "mob_moves": 1096
+        }
+      ],
+      "network_status": "[22:12:22] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=261673), phaseFlush=true (holds=9079, flushes=9079), bitsetTracking=true (ticks=1872, spawns=27752, despawns=23731), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_on",
+      "block": 1,
+      "position": 1
+    },
+    {
+      "label": "b1",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 400,
+      "mspt": 4.421,
+      "p95": 12.315,
+      "cpu_cores": 0.32,
+      "alloc_MB_s": 39.46,
+      "flush_calls": 27959,
+      "client_cores": 0.06,
+      "other_cores": 7.147,
+      "wire": 7166386,
+      "packets": 245324,
+      "chunks": 13200,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 53901,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 243528,
+          "packets": 8347,
+          "packet_bytes": 4173936,
+          "chunks": 550,
+          "mob_moves": 1744
+        },
+        {
+          "ps": 0,
+          "wire": 313967,
+          "packets": 11338,
+          "packet_bytes": 4228683,
+          "chunks": 550,
+          "mob_moves": 2375
+        },
+        {
+          "ps": 0,
+          "wire": 314931,
+          "packets": 11488,
+          "packet_bytes": 4229337,
+          "chunks": 550,
+          "mob_moves": 2404
+        },
+        {
+          "ps": 0,
+          "wire": 312803,
+          "packets": 11451,
+          "packet_bytes": 4227063,
+          "chunks": 550,
+          "mob_moves": 2398
+        },
+        {
+          "ps": 0,
+          "wire": 275111,
+          "packets": 9090,
+          "packet_bytes": 4204753,
+          "chunks": 550,
+          "mob_moves": 2107
+        },
+        {
+          "ps": 0,
+          "wire": 212534,
+          "packets": 6594,
+          "packet_bytes": 4137123,
+          "chunks": 550,
+          "mob_moves": 1141
+        },
+        {
+          "ps": 0,
+          "wire": 280471,
+          "packets": 9253,
+          "packet_bytes": 4209397,
+          "chunks": 550,
+          "mob_moves": 2130
+        },
+        {
+          "ps": 0,
+          "wire": 376118,
+          "packets": 13174,
+          "packet_bytes": 4287522,
+          "chunks": 550,
+          "mob_moves": 2981
+        },
+        {
+          "ps": 0,
+          "wire": 373055,
+          "packets": 13167,
+          "packet_bytes": 4284558,
+          "chunks": 550,
+          "mob_moves": 2974
+        },
+        {
+          "ps": 0,
+          "wire": 365149,
+          "packets": 12854,
+          "packet_bytes": 4277193,
+          "chunks": 550,
+          "mob_moves": 2961
+        },
+        {
+          "ps": 0,
+          "wire": 332984,
+          "packets": 10864,
+          "packet_bytes": 4259448,
+          "chunks": 550,
+          "mob_moves": 2711
+        },
+        {
+          "ps": 0,
+          "wire": 252378,
+          "packets": 7786,
+          "packet_bytes": 4174913,
+          "chunks": 550,
+          "mob_moves": 1533
+        },
+        {
+          "ps": 0,
+          "wire": 281886,
+          "packets": 9463,
+          "packet_bytes": 4210827,
+          "chunks": 550,
+          "mob_moves": 2130
+        },
+        {
+          "ps": 0,
+          "wire": 374140,
+          "packets": 13231,
+          "packet_bytes": 4285640,
+          "chunks": 550,
+          "mob_moves": 2948
+        },
+        {
+          "ps": 0,
+          "wire": 370519,
+          "packets": 13209,
+          "packet_bytes": 4282268,
+          "chunks": 550,
+          "mob_moves": 2956
+        },
+        {
+          "ps": 0,
+          "wire": 365852,
+          "packets": 13118,
+          "packet_bytes": 4277803,
+          "chunks": 550,
+          "mob_moves": 2985
+        },
+        {
+          "ps": 0,
+          "wire": 332234,
+          "packets": 11024,
+          "packet_bytes": 4258788,
+          "chunks": 550,
+          "mob_moves": 2691
+        },
+        {
+          "ps": 0,
+          "wire": 251595,
+          "packets": 7787,
+          "packet_bytes": 4174408,
+          "chunks": 550,
+          "mob_moves": 1534
+        },
+        {
+          "ps": 0,
+          "wire": 218886,
+          "packets": 7046,
+          "packet_bytes": 4142271,
+          "chunks": 550,
+          "mob_moves": 1593
+        },
+        {
+          "ps": 0,
+          "wire": 287385,
+          "packets": 10087,
+          "packet_bytes": 4204953,
+          "chunks": 550,
+          "mob_moves": 2204
+        },
+        {
+          "ps": 0,
+          "wire": 287899,
+          "packets": 10239,
+          "packet_bytes": 4205463,
+          "chunks": 550,
+          "mob_moves": 2206
+        },
+        {
+          "ps": 0,
+          "wire": 282703,
+          "packets": 10036,
+          "packet_bytes": 4200943,
+          "chunks": 550,
+          "mob_moves": 2183
+        },
+        {
+          "ps": 0,
+          "wire": 253366,
+          "packets": 8220,
+          "packet_bytes": 4186028,
+          "chunks": 550,
+          "mob_moves": 1927
+        },
+        {
+          "ps": 0,
+          "wire": 206892,
+          "packets": 6458,
+          "packet_bytes": 4132823,
+          "chunks": 550,
+          "mob_moves": 1085
+        }
+      ],
+      "network_status": "[22:13:17] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=255397), phaseFlush=true (holds=12875, flushes=12875), bitsetTracking=false (ticks=0, spawns=0, despawns=0), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_off",
+      "block": 1,
+      "position": 2
+    },
+    {
+      "label": "b2",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 400,
+      "mspt": 3.715,
+      "p95": 10.8,
+      "cpu_cores": 0.313,
+      "alloc_MB_s": 42.11,
+      "flush_calls": 24899,
+      "client_cores": 0.043,
+      "other_cores": 5.249,
+      "wire": 7167153,
+      "packets": 245778,
+      "chunks": 13200,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 54350,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 242822,
+          "packets": 8359,
+          "packet_bytes": 4163831,
+          "chunks": 550,
+          "mob_moves": 1755
+        },
+        {
+          "ps": 0,
+          "wire": 313588,
+          "packets": 11334,
+          "packet_bytes": 4228637,
+          "chunks": 550,
+          "mob_moves": 2370
+        },
+        {
+          "ps": 0,
+          "wire": 314443,
+          "packets": 11488,
+          "packet_bytes": 4229339,
+          "chunks": 550,
+          "mob_moves": 2404
+        },
+        {
+          "ps": 0,
+          "wire": 312036,
+          "packets": 11447,
+          "packet_bytes": 4227024,
+          "chunks": 550,
+          "mob_moves": 2393
+        },
+        {
+          "ps": 0,
+          "wire": 274905,
+          "packets": 9103,
+          "packet_bytes": 4194656,
+          "chunks": 550,
+          "mob_moves": 2119
+        },
+        {
+          "ps": 0,
+          "wire": 212356,
+          "packets": 6611,
+          "packet_bytes": 4137276,
+          "chunks": 550,
+          "mob_moves": 1157
+        },
+        {
+          "ps": 0,
+          "wire": 280208,
+          "packets": 9275,
+          "packet_bytes": 4199385,
+          "chunks": 550,
+          "mob_moves": 2152
+        },
+        {
+          "ps": 0,
+          "wire": 376045,
+          "packets": 13182,
+          "packet_bytes": 4287588,
+          "chunks": 550,
+          "mob_moves": 2989
+        },
+        {
+          "ps": 0,
+          "wire": 373167,
+          "packets": 13198,
+          "packet_bytes": 4284848,
+          "chunks": 550,
+          "mob_moves": 3005
+        },
+        {
+          "ps": 0,
+          "wire": 364941,
+          "packets": 12871,
+          "packet_bytes": 4277351,
+          "chunks": 550,
+          "mob_moves": 2978
+        },
+        {
+          "ps": 0,
+          "wire": 333098,
+          "packets": 10886,
+          "packet_bytes": 4249438,
+          "chunks": 550,
+          "mob_moves": 2733
+        },
+        {
+          "ps": 0,
+          "wire": 252431,
+          "packets": 7809,
+          "packet_bytes": 4175125,
+          "chunks": 550,
+          "mob_moves": 1556
+        },
+        {
+          "ps": 0,
+          "wire": 282254,
+          "packets": 9505,
+          "packet_bytes": 4201001,
+          "chunks": 550,
+          "mob_moves": 2172
+        },
+        {
+          "ps": 0,
+          "wire": 374556,
+          "packets": 13272,
+          "packet_bytes": 4286014,
+          "chunks": 550,
+          "mob_moves": 2989
+        },
+        {
+          "ps": 0,
+          "wire": 370920,
+          "packets": 13247,
+          "packet_bytes": 4282608,
+          "chunks": 550,
+          "mob_moves": 2994
+        },
+        {
+          "ps": 0,
+          "wire": 366147,
+          "packets": 13146,
+          "packet_bytes": 4278057,
+          "chunks": 550,
+          "mob_moves": 3013
+        },
+        {
+          "ps": 0,
+          "wire": 332614,
+          "packets": 11049,
+          "packet_bytes": 4248798,
+          "chunks": 550,
+          "mob_moves": 2716
+        },
+        {
+          "ps": 0,
+          "wire": 251713,
+          "packets": 7800,
+          "packet_bytes": 4174520,
+          "chunks": 550,
+          "mob_moves": 1547
+        },
+        {
+          "ps": 0,
+          "wire": 218990,
+          "packets": 7074,
+          "packet_bytes": 4142529,
+          "chunks": 550,
+          "mob_moves": 1621
+        },
+        {
+          "ps": 0,
+          "wire": 287454,
+          "packets": 10103,
+          "packet_bytes": 4205085,
+          "chunks": 550,
+          "mob_moves": 2220
+        },
+        {
+          "ps": 0,
+          "wire": 288196,
+          "packets": 10267,
+          "packet_bytes": 4205709,
+          "chunks": 550,
+          "mob_moves": 2234
+        },
+        {
+          "ps": 0,
+          "wire": 283066,
+          "packets": 10050,
+          "packet_bytes": 4201063,
+          "chunks": 550,
+          "mob_moves": 2197
+        },
+        {
+          "ps": 0,
+          "wire": 253977,
+          "packets": 8243,
+          "packet_bytes": 4176028,
+          "chunks": 550,
+          "mob_moves": 1950
+        },
+        {
+          "ps": 0,
+          "wire": 207226,
+          "packets": 6459,
+          "packet_bytes": 4132825,
+          "chunks": 550,
+          "mob_moves": 1086
+        }
+      ],
+      "network_status": "[22:14:01] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=255112), phaseFlush=true (holds=8816, flushes=8816), bitsetTracking=false (ticks=0, spawns=0, despawns=0), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_off",
+      "block": 2,
+      "position": 1
+    },
+    {
+      "label": "b2",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 401,
+      "mspt": 6.62,
+      "p95": 17.82,
+      "cpu_cores": 0.411,
+      "alloc_MB_s": 44.27,
+      "flush_calls": 24000,
+      "client_cores": 0.065,
+      "other_cores": 8.471,
+      "wire": 7174957,
+      "packets": 245701,
+      "chunks": 13244,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 54195,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 243713,
+          "packets": 8366,
+          "packet_bytes": 4163893,
+          "chunks": 550,
+          "mob_moves": 1763
+        },
+        {
+          "ps": 0,
+          "wire": 313776,
+          "packets": 11322,
+          "packet_bytes": 4228524,
+          "chunks": 550,
+          "mob_moves": 2357
+        },
+        {
+          "ps": 0,
+          "wire": 314913,
+          "packets": 11487,
+          "packet_bytes": 4229321,
+          "chunks": 550,
+          "mob_moves": 2402
+        },
+        {
+          "ps": 0,
+          "wire": 312654,
+          "packets": 11440,
+          "packet_bytes": 4226936,
+          "chunks": 550,
+          "mob_moves": 2385
+        },
+        {
+          "ps": 0,
+          "wire": 275244,
+          "packets": 9105,
+          "packet_bytes": 4194666,
+          "chunks": 550,
+          "mob_moves": 2120
+        },
+        {
+          "ps": 0,
+          "wire": 213936,
+          "packets": 6617,
+          "packet_bytes": 4217256,
+          "chunks": 561,
+          "mob_moves": 1145
+        },
+        {
+          "ps": 0,
+          "wire": 280713,
+          "packets": 9278,
+          "packet_bytes": 4199399,
+          "chunks": 550,
+          "mob_moves": 2153
+        },
+        {
+          "ps": 0,
+          "wire": 376210,
+          "packets": 13183,
+          "packet_bytes": 4287596,
+          "chunks": 550,
+          "mob_moves": 2990
+        },
+        {
+          "ps": 0,
+          "wire": 373553,
+          "packets": 13211,
+          "packet_bytes": 4284968,
+          "chunks": 550,
+          "mob_moves": 3018
+        },
+        {
+          "ps": 0,
+          "wire": 365453,
+          "packets": 12881,
+          "packet_bytes": 4277443,
+          "chunks": 550,
+          "mob_moves": 2988
+        },
+        {
+          "ps": 0,
+          "wire": 333086,
+          "packets": 10875,
+          "packet_bytes": 4249338,
+          "chunks": 550,
+          "mob_moves": 2722
+        },
+        {
+          "ps": 0,
+          "wire": 253693,
+          "packets": 7802,
+          "packet_bytes": 4254976,
+          "chunks": 561,
+          "mob_moves": 1530
+        },
+        {
+          "ps": 0,
+          "wire": 282039,
+          "packets": 9480,
+          "packet_bytes": 4200756,
+          "chunks": 550,
+          "mob_moves": 2145
+        },
+        {
+          "ps": 0,
+          "wire": 374235,
+          "packets": 13239,
+          "packet_bytes": 4285719,
+          "chunks": 550,
+          "mob_moves": 2956
+        },
+        {
+          "ps": 0,
+          "wire": 370967,
+          "packets": 13248,
+          "packet_bytes": 4282638,
+          "chunks": 550,
+          "mob_moves": 2995
+        },
+        {
+          "ps": 0,
+          "wire": 366120,
+          "packets": 13142,
+          "packet_bytes": 4278023,
+          "chunks": 550,
+          "mob_moves": 3009
+        },
+        {
+          "ps": 0,
+          "wire": 332348,
+          "packets": 11036,
+          "packet_bytes": 4248688,
+          "chunks": 550,
+          "mob_moves": 2703
+        },
+        {
+          "ps": 0,
+          "wire": 252892,
+          "packets": 7798,
+          "packet_bytes": 4254465,
+          "chunks": 561,
+          "mob_moves": 1530
+        },
+        {
+          "ps": 0,
+          "wire": 219094,
+          "packets": 7066,
+          "packet_bytes": 4142439,
+          "chunks": 550,
+          "mob_moves": 1611
+        },
+        {
+          "ps": 0,
+          "wire": 287522,
+          "packets": 10100,
+          "packet_bytes": 4205064,
+          "chunks": 550,
+          "mob_moves": 2217
+        },
+        {
+          "ps": 0,
+          "wire": 288133,
+          "packets": 10261,
+          "packet_bytes": 4205653,
+          "chunks": 550,
+          "mob_moves": 2228
+        },
+        {
+          "ps": 0,
+          "wire": 283069,
+          "packets": 10069,
+          "packet_bytes": 4201243,
+          "chunks": 550,
+          "mob_moves": 2216
+        },
+        {
+          "ps": 0,
+          "wire": 253382,
+          "packets": 8223,
+          "packet_bytes": 4175848,
+          "chunks": 550,
+          "mob_moves": 1930
+        },
+        {
+          "ps": 0,
+          "wire": 208212,
+          "packets": 6472,
+          "packet_bytes": 4212893,
+          "chunks": 561,
+          "mob_moves": 1082
+        }
+      ],
+      "network_status": "[22:14:44] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=263674), phaseFlush=true (holds=12636, flushes=12636), bitsetTracking=true (ticks=1896, spawns=28062, despawns=24190), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_on",
+      "block": 2,
+      "position": 2
+    },
+    {
+      "label": "b3",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 400,
+      "mspt": 6.798,
+      "p95": 16.994,
+      "cpu_cores": 0.369,
+      "alloc_MB_s": 39.44,
+      "flush_calls": 24979,
+      "client_cores": 0.07,
+      "other_cores": 9.316,
+      "wire": 7167382,
+      "packets": 245236,
+      "chunks": 13221,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 53785,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 243633,
+          "packets": 8359,
+          "packet_bytes": 4163827,
+          "chunks": 550,
+          "mob_moves": 1756
+        },
+        {
+          "ps": 0,
+          "wire": 313731,
+          "packets": 11317,
+          "packet_bytes": 4228489,
+          "chunks": 550,
+          "mob_moves": 2354
+        },
+        {
+          "ps": 0,
+          "wire": 314619,
+          "packets": 11459,
+          "packet_bytes": 4229083,
+          "chunks": 550,
+          "mob_moves": 2376
+        },
+        {
+          "ps": 0,
+          "wire": 312409,
+          "packets": 11416,
+          "packet_bytes": 4226739,
+          "chunks": 550,
+          "mob_moves": 2363
+        },
+        {
+          "ps": 0,
+          "wire": 275161,
+          "packets": 9096,
+          "packet_bytes": 4194601,
+          "chunks": 550,
+          "mob_moves": 2113
+        },
+        {
+          "ps": 0,
+          "wire": 213079,
+          "packets": 6596,
+          "packet_bytes": 4173470,
+          "chunks": 555,
+          "mob_moves": 1136
+        },
+        {
+          "ps": 0,
+          "wire": 280418,
+          "packets": 9250,
+          "packet_bytes": 4199160,
+          "chunks": 550,
+          "mob_moves": 2127
+        },
+        {
+          "ps": 0,
+          "wire": 375783,
+          "packets": 13144,
+          "packet_bytes": 4287247,
+          "chunks": 550,
+          "mob_moves": 2951
+        },
+        {
+          "ps": 0,
+          "wire": 372982,
+          "packets": 13159,
+          "packet_bytes": 4284501,
+          "chunks": 550,
+          "mob_moves": 2966
+        },
+        {
+          "ps": 0,
+          "wire": 365178,
+          "packets": 12856,
+          "packet_bytes": 4277218,
+          "chunks": 550,
+          "mob_moves": 2963
+        },
+        {
+          "ps": 0,
+          "wire": 333095,
+          "packets": 10876,
+          "packet_bytes": 4249345,
+          "chunks": 550,
+          "mob_moves": 2723
+        },
+        {
+          "ps": 0,
+          "wire": 253116,
+          "packets": 7805,
+          "packet_bytes": 4211420,
+          "chunks": 555,
+          "mob_moves": 1545
+        },
+        {
+          "ps": 0,
+          "wire": 282061,
+          "packets": 9480,
+          "packet_bytes": 4200778,
+          "chunks": 550,
+          "mob_moves": 2147
+        },
+        {
+          "ps": 0,
+          "wire": 373998,
+          "packets": 13218,
+          "packet_bytes": 4285524,
+          "chunks": 550,
+          "mob_moves": 2935
+        },
+        {
+          "ps": 0,
+          "wire": 370546,
+          "packets": 13211,
+          "packet_bytes": 4282291,
+          "chunks": 550,
+          "mob_moves": 2958
+        },
+        {
+          "ps": 0,
+          "wire": 365547,
+          "packets": 13093,
+          "packet_bytes": 4277548,
+          "chunks": 550,
+          "mob_moves": 2960
+        },
+        {
+          "ps": 0,
+          "wire": 332359,
+          "packets": 11038,
+          "packet_bytes": 4248695,
+          "chunks": 550,
+          "mob_moves": 2705
+        },
+        {
+          "ps": 0,
+          "wire": 252427,
+          "packets": 7814,
+          "packet_bytes": 4210995,
+          "chunks": 555,
+          "mob_moves": 1554
+        },
+        {
+          "ps": 0,
+          "wire": 218708,
+          "packets": 7031,
+          "packet_bytes": 4142123,
+          "chunks": 550,
+          "mob_moves": 1578
+        },
+        {
+          "ps": 0,
+          "wire": 286879,
+          "packets": 10044,
+          "packet_bytes": 4204533,
+          "chunks": 550,
+          "mob_moves": 2161
+        },
+        {
+          "ps": 0,
+          "wire": 287549,
+          "packets": 10211,
+          "packet_bytes": 4205169,
+          "chunks": 550,
+          "mob_moves": 2178
+        },
+        {
+          "ps": 0,
+          "wire": 282729,
+          "packets": 10040,
+          "packet_bytes": 4200961,
+          "chunks": 550,
+          "mob_moves": 2187
+        },
+        {
+          "ps": 0,
+          "wire": 253600,
+          "packets": 8243,
+          "packet_bytes": 4176026,
+          "chunks": 550,
+          "mob_moves": 1950
+        },
+        {
+          "ps": 0,
+          "wire": 207775,
+          "packets": 6480,
+          "packet_bytes": 4176632,
+          "chunks": 556,
+          "mob_moves": 1099
+        }
+      ],
+      "network_status": "[22:15:34] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=266038), phaseFlush=true (holds=12179, flushes=12179), bitsetTracking=true (ticks=1893, spawns=28301, despawns=24410), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_on",
+      "block": 3,
+      "position": 1
+    },
+    {
+      "label": "b3",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 400,
+      "mspt": 5.552,
+      "p95": 15.628,
+      "cpu_cores": 0.369,
+      "alloc_MB_s": 41.31,
+      "flush_calls": 27919,
+      "client_cores": 0.062,
+      "other_cores": 8.639,
+      "wire": 7169713,
+      "packets": 245207,
+      "chunks": 13244,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 53709,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 243622,
+          "packets": 8356,
+          "packet_bytes": 4174012,
+          "chunks": 550,
+          "mob_moves": 1753
+        },
+        {
+          "ps": 0,
+          "wire": 313550,
+          "packets": 11300,
+          "packet_bytes": 4228342,
+          "chunks": 550,
+          "mob_moves": 2337
+        },
+        {
+          "ps": 0,
+          "wire": 314711,
+          "packets": 11467,
+          "packet_bytes": 4229159,
+          "chunks": 550,
+          "mob_moves": 2384
+        },
+        {
+          "ps": 0,
+          "wire": 312474,
+          "packets": 11423,
+          "packet_bytes": 4226790,
+          "chunks": 550,
+          "mob_moves": 2368
+        },
+        {
+          "ps": 0,
+          "wire": 275065,
+          "packets": 9087,
+          "packet_bytes": 4204713,
+          "chunks": 550,
+          "mob_moves": 2102
+        },
+        {
+          "ps": 0,
+          "wire": 213938,
+          "packets": 6616,
+          "packet_bytes": 4217260,
+          "chunks": 561,
+          "mob_moves": 1146
+        },
+        {
+          "ps": 0,
+          "wire": 280359,
+          "packets": 9244,
+          "packet_bytes": 4209303,
+          "chunks": 550,
+          "mob_moves": 2119
+        },
+        {
+          "ps": 0,
+          "wire": 375486,
+          "packets": 13117,
+          "packet_bytes": 4287004,
+          "chunks": 550,
+          "mob_moves": 2924
+        },
+        {
+          "ps": 0,
+          "wire": 372927,
+          "packets": 13154,
+          "packet_bytes": 4284456,
+          "chunks": 550,
+          "mob_moves": 2961
+        },
+        {
+          "ps": 0,
+          "wire": 365014,
+          "packets": 12841,
+          "packet_bytes": 4277084,
+          "chunks": 550,
+          "mob_moves": 2948
+        },
+        {
+          "ps": 0,
+          "wire": 332720,
+          "packets": 10840,
+          "packet_bytes": 4259232,
+          "chunks": 550,
+          "mob_moves": 2687
+        },
+        {
+          "ps": 0,
+          "wire": 253571,
+          "packets": 7789,
+          "packet_bytes": 4254880,
+          "chunks": 561,
+          "mob_moves": 1519
+        },
+        {
+          "ps": 0,
+          "wire": 282029,
+          "packets": 9477,
+          "packet_bytes": 4210942,
+          "chunks": 550,
+          "mob_moves": 2142
+        },
+        {
+          "ps": 0,
+          "wire": 373939,
+          "packets": 13212,
+          "packet_bytes": 4285477,
+          "chunks": 550,
+          "mob_moves": 2929
+        },
+        {
+          "ps": 0,
+          "wire": 370694,
+          "packets": 13223,
+          "packet_bytes": 4282415,
+          "chunks": 550,
+          "mob_moves": 2970
+        },
+        {
+          "ps": 0,
+          "wire": 365780,
+          "packets": 13112,
+          "packet_bytes": 4277743,
+          "chunks": 550,
+          "mob_moves": 2979
+        },
+        {
+          "ps": 0,
+          "wire": 332370,
+          "packets": 11037,
+          "packet_bytes": 4258898,
+          "chunks": 550,
+          "mob_moves": 2704
+        },
+        {
+          "ps": 0,
+          "wire": 253124,
+          "packets": 7819,
+          "packet_bytes": 4254655,
+          "chunks": 561,
+          "mob_moves": 1551
+        },
+        {
+          "ps": 0,
+          "wire": 218908,
+          "packets": 7049,
+          "packet_bytes": 4142287,
+          "chunks": 550,
+          "mob_moves": 1594
+        },
+        {
+          "ps": 0,
+          "wire": 287212,
+          "packets": 10072,
+          "packet_bytes": 4204810,
+          "chunks": 550,
+          "mob_moves": 2189
+        },
+        {
+          "ps": 0,
+          "wire": 287865,
+          "packets": 10237,
+          "packet_bytes": 4205433,
+          "chunks": 550,
+          "mob_moves": 2204
+        },
+        {
+          "ps": 0,
+          "wire": 282643,
+          "packets": 10031,
+          "packet_bytes": 4200893,
+          "chunks": 550,
+          "mob_moves": 2178
+        },
+        {
+          "ps": 0,
+          "wire": 253512,
+          "packets": 8233,
+          "packet_bytes": 4186148,
+          "chunks": 550,
+          "mob_moves": 1940
+        },
+        {
+          "ps": 0,
+          "wire": 208200,
+          "packets": 6471,
+          "packet_bytes": 4212883,
+          "chunks": 561,
+          "mob_moves": 1081
+        }
+      ],
+      "network_status": "[22:16:24] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=254882), phaseFlush=true (holds=12723, flushes=12723), bitsetTracking=false (ticks=0, spawns=0, despawns=0), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_off",
+      "block": 3,
+      "position": 2
+    },
+    {
+      "label": "b4",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 400,
+      "mspt": 5.983,
+      "p95": 16.379,
+      "cpu_cores": 0.359,
+      "alloc_MB_s": 40.54,
+      "flush_calls": 25213,
+      "client_cores": 0.054,
+      "other_cores": 8.414,
+      "wire": 7166772,
+      "packets": 245515,
+      "chunks": 13244,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 54345,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 243470,
+          "packets": 8363,
+          "packet_bytes": 4163656,
+          "chunks": 550,
+          "mob_moves": 1771
+        },
+        {
+          "ps": 0,
+          "wire": 313383,
+          "packets": 11315,
+          "packet_bytes": 4228145,
+          "chunks": 550,
+          "mob_moves": 2370
+        },
+        {
+          "ps": 0,
+          "wire": 314422,
+          "packets": 11475,
+          "packet_bytes": 4228854,
+          "chunks": 550,
+          "mob_moves": 2421
+        },
+        {
+          "ps": 0,
+          "wire": 312296,
+          "packets": 11429,
+          "packet_bytes": 4226600,
+          "chunks": 550,
+          "mob_moves": 2393
+        },
+        {
+          "ps": 0,
+          "wire": 274754,
+          "packets": 9082,
+          "packet_bytes": 4194222,
+          "chunks": 550,
+          "mob_moves": 2107
+        },
+        {
+          "ps": 0,
+          "wire": 213850,
+          "packets": 6618,
+          "packet_bytes": 4217168,
+          "chunks": 561,
+          "mob_moves": 1152
+        },
+        {
+          "ps": 0,
+          "wire": 280521,
+          "packets": 9279,
+          "packet_bytes": 4199205,
+          "chunks": 550,
+          "mob_moves": 2159
+        },
+        {
+          "ps": 0,
+          "wire": 375499,
+          "packets": 13156,
+          "packet_bytes": 4286939,
+          "chunks": 550,
+          "mob_moves": 2987
+        },
+        {
+          "ps": 0,
+          "wire": 373232,
+          "packets": 13206,
+          "packet_bytes": 4284657,
+          "chunks": 550,
+          "mob_moves": 3026
+        },
+        {
+          "ps": 0,
+          "wire": 365216,
+          "packets": 12884,
+          "packet_bytes": 4277200,
+          "chunks": 550,
+          "mob_moves": 3003
+        },
+        {
+          "ps": 0,
+          "wire": 332632,
+          "packets": 10861,
+          "packet_bytes": 4248912,
+          "chunks": 550,
+          "mob_moves": 2717
+        },
+        {
+          "ps": 0,
+          "wire": 253492,
+          "packets": 7797,
+          "packet_bytes": 4254785,
+          "chunks": 561,
+          "mob_moves": 1537
+        },
+        {
+          "ps": 0,
+          "wire": 281629,
+          "packets": 9471,
+          "packet_bytes": 4200364,
+          "chunks": 550,
+          "mob_moves": 2155
+        },
+        {
+          "ps": 0,
+          "wire": 373923,
+          "packets": 13245,
+          "packet_bytes": 4285395,
+          "chunks": 550,
+          "mob_moves": 2981
+        },
+        {
+          "ps": 0,
+          "wire": 370398,
+          "packets": 13233,
+          "packet_bytes": 4282099,
+          "chunks": 550,
+          "mob_moves": 3004
+        },
+        {
+          "ps": 0,
+          "wire": 365192,
+          "packets": 13094,
+          "packet_bytes": 4277191,
+          "chunks": 550,
+          "mob_moves": 2988
+        },
+        {
+          "ps": 0,
+          "wire": 332019,
+          "packets": 11033,
+          "packet_bytes": 4248365,
+          "chunks": 550,
+          "mob_moves": 2709
+        },
+        {
+          "ps": 0,
+          "wire": 252763,
+          "packets": 7803,
+          "packet_bytes": 4254326,
+          "chunks": 561,
+          "mob_moves": 1541
+        },
+        {
+          "ps": 0,
+          "wire": 218968,
+          "packets": 7069,
+          "packet_bytes": 4142307,
+          "chunks": 550,
+          "mob_moves": 1620
+        },
+        {
+          "ps": 0,
+          "wire": 287118,
+          "packets": 10086,
+          "packet_bytes": 4204688,
+          "chunks": 550,
+          "mob_moves": 2218
+        },
+        {
+          "ps": 0,
+          "wire": 287910,
+          "packets": 10262,
+          "packet_bytes": 4205428,
+          "chunks": 550,
+          "mob_moves": 2245
+        },
+        {
+          "ps": 0,
+          "wire": 282643,
+          "packets": 10047,
+          "packet_bytes": 4200861,
+          "chunks": 550,
+          "mob_moves": 2208
+        },
+        {
+          "ps": 0,
+          "wire": 253380,
+          "packets": 8239,
+          "packet_bytes": 4175814,
+          "chunks": 550,
+          "mob_moves": 1951
+        },
+        {
+          "ps": 0,
+          "wire": 208062,
+          "packets": 6468,
+          "packet_bytes": 4212751,
+          "chunks": 561,
+          "mob_moves": 1082
+        }
+      ],
+      "network_status": "[22:17:12] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=257102), phaseFlush=true (holds=9324, flushes=9324), bitsetTracking=false (ticks=0, spawns=0, despawns=0), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_off",
+      "block": 4,
+      "position": 1
+    },
+    {
+      "label": "b4",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 400,
+      "mspt": 5.357,
+      "p95": 14.516,
+      "cpu_cores": 0.342,
+      "alloc_MB_s": 39.11,
+      "flush_calls": 26165,
+      "client_cores": 0.073,
+      "other_cores": 4.179,
+      "wire": 7168813,
+      "packets": 245498,
+      "chunks": 13244,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 54008,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 242855,
+          "packets": 8362,
+          "packet_bytes": 4163858,
+          "chunks": 550,
+          "mob_moves": 1759
+        },
+        {
+          "ps": 0,
+          "wire": 313380,
+          "packets": 11315,
+          "packet_bytes": 4228467,
+          "chunks": 550,
+          "mob_moves": 2352
+        },
+        {
+          "ps": 0,
+          "wire": 314196,
+          "packets": 11465,
+          "packet_bytes": 4229138,
+          "chunks": 550,
+          "mob_moves": 2382
+        },
+        {
+          "ps": 0,
+          "wire": 311959,
+          "packets": 11439,
+          "packet_bytes": 4226963,
+          "chunks": 550,
+          "mob_moves": 2386
+        },
+        {
+          "ps": 0,
+          "wire": 274840,
+          "packets": 9097,
+          "packet_bytes": 4194603,
+          "chunks": 550,
+          "mob_moves": 2114
+        },
+        {
+          "ps": 0,
+          "wire": 213541,
+          "packets": 6612,
+          "packet_bytes": 4217223,
+          "chunks": 561,
+          "mob_moves": 1142
+        },
+        {
+          "ps": 0,
+          "wire": 279999,
+          "packets": 9256,
+          "packet_bytes": 4199214,
+          "chunks": 550,
+          "mob_moves": 2133
+        },
+        {
+          "ps": 0,
+          "wire": 375661,
+          "packets": 13147,
+          "packet_bytes": 4287274,
+          "chunks": 550,
+          "mob_moves": 2954
+        },
+        {
+          "ps": 0,
+          "wire": 372665,
+          "packets": 13152,
+          "packet_bytes": 4284438,
+          "chunks": 550,
+          "mob_moves": 2959
+        },
+        {
+          "ps": 0,
+          "wire": 364541,
+          "packets": 12835,
+          "packet_bytes": 4277023,
+          "chunks": 550,
+          "mob_moves": 2942
+        },
+        {
+          "ps": 0,
+          "wire": 332940,
+          "packets": 10872,
+          "packet_bytes": 4249308,
+          "chunks": 550,
+          "mob_moves": 2719
+        },
+        {
+          "ps": 0,
+          "wire": 253646,
+          "packets": 7815,
+          "packet_bytes": 4255096,
+          "chunks": 561,
+          "mob_moves": 1543
+        },
+        {
+          "ps": 0,
+          "wire": 281843,
+          "packets": 9468,
+          "packet_bytes": 4200664,
+          "chunks": 550,
+          "mob_moves": 2135
+        },
+        {
+          "ps": 0,
+          "wire": 374114,
+          "packets": 13232,
+          "packet_bytes": 4285652,
+          "chunks": 550,
+          "mob_moves": 2949
+        },
+        {
+          "ps": 0,
+          "wire": 370914,
+          "packets": 13244,
+          "packet_bytes": 4282608,
+          "chunks": 550,
+          "mob_moves": 2991
+        },
+        {
+          "ps": 0,
+          "wire": 366203,
+          "packets": 13151,
+          "packet_bytes": 4278103,
+          "chunks": 550,
+          "mob_moves": 3018
+        },
+        {
+          "ps": 0,
+          "wire": 332674,
+          "packets": 11054,
+          "packet_bytes": 4248848,
+          "chunks": 550,
+          "mob_moves": 2721
+        },
+        {
+          "ps": 0,
+          "wire": 253150,
+          "packets": 7822,
+          "packet_bytes": 4254685,
+          "chunks": 561,
+          "mob_moves": 1554
+        },
+        {
+          "ps": 0,
+          "wire": 218743,
+          "packets": 7052,
+          "packet_bytes": 4142326,
+          "chunks": 550,
+          "mob_moves": 1599
+        },
+        {
+          "ps": 0,
+          "wire": 287277,
+          "packets": 10086,
+          "packet_bytes": 4204942,
+          "chunks": 550,
+          "mob_moves": 2203
+        },
+        {
+          "ps": 0,
+          "wire": 287836,
+          "packets": 10235,
+          "packet_bytes": 4205413,
+          "chunks": 550,
+          "mob_moves": 2202
+        },
+        {
+          "ps": 0,
+          "wire": 283138,
+          "packets": 10056,
+          "packet_bytes": 4201123,
+          "chunks": 550,
+          "mob_moves": 2203
+        },
+        {
+          "ps": 0,
+          "wire": 253929,
+          "packets": 8239,
+          "packet_bytes": 4175988,
+          "chunks": 550,
+          "mob_moves": 1946
+        },
+        {
+          "ps": 0,
+          "wire": 208769,
+          "packets": 6492,
+          "packet_bytes": 4213073,
+          "chunks": 561,
+          "mob_moves": 1102
+        }
+      ],
+      "network_status": "[22:17:59] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=262866), phaseFlush=true (holds=12770, flushes=12770), bitsetTracking=true (ticks=1887, spawns=27929, despawns=24038), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_on",
+      "block": 4,
+      "position": 2
+    },
+    {
+      "label": "b5",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 400,
+      "mspt": 5.832,
+      "p95": 15.883,
+      "cpu_cores": 0.449,
+      "alloc_MB_s": 38.2,
+      "flush_calls": 25347,
+      "client_cores": 0.084,
+      "other_cores": 7.031,
+      "wire": 7180010,
+      "packets": 245935,
+      "chunks": 13212,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 54127,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 244174,
+          "packets": 8390,
+          "packet_bytes": 4164306,
+          "chunks": 550,
+          "mob_moves": 1774
+        },
+        {
+          "ps": 0,
+          "wire": 314411,
+          "packets": 11350,
+          "packet_bytes": 4229103,
+          "chunks": 550,
+          "mob_moves": 2367
+        },
+        {
+          "ps": 0,
+          "wire": 315552,
+          "packets": 11512,
+          "packet_bytes": 4229910,
+          "chunks": 550,
+          "mob_moves": 2398
+        },
+        {
+          "ps": 0,
+          "wire": 313374,
+          "packets": 11483,
+          "packet_bytes": 4227570,
+          "chunks": 550,
+          "mob_moves": 2407
+        },
+        {
+          "ps": 0,
+          "wire": 275564,
+          "packets": 9115,
+          "packet_bytes": 4194966,
+          "chunks": 550,
+          "mob_moves": 2118
+        },
+        {
+          "ps": 0,
+          "wire": 212882,
+          "packets": 6618,
+          "packet_bytes": 4137423,
+          "chunks": 550,
+          "mob_moves": 1157
+        },
+        {
+          "ps": 0,
+          "wire": 280987,
+          "packets": 9287,
+          "packet_bytes": 4199655,
+          "chunks": 550,
+          "mob_moves": 2153
+        },
+        {
+          "ps": 0,
+          "wire": 376567,
+          "packets": 13178,
+          "packet_bytes": 4287963,
+          "chunks": 550,
+          "mob_moves": 2961
+        },
+        {
+          "ps": 0,
+          "wire": 373703,
+          "packets": 13200,
+          "packet_bytes": 4285140,
+          "chunks": 550,
+          "mob_moves": 2994
+        },
+        {
+          "ps": 0,
+          "wire": 365943,
+          "packets": 12899,
+          "packet_bytes": 4277897,
+          "chunks": 550,
+          "mob_moves": 2994
+        },
+        {
+          "ps": 0,
+          "wire": 333454,
+          "packets": 10882,
+          "packet_bytes": 4249692,
+          "chunks": 550,
+          "mob_moves": 2720
+        },
+        {
+          "ps": 0,
+          "wire": 252780,
+          "packets": 7800,
+          "packet_bytes": 4182449,
+          "chunks": 551,
+          "mob_moves": 1534
+        },
+        {
+          "ps": 0,
+          "wire": 282751,
+          "packets": 9519,
+          "packet_bytes": 4201390,
+          "chunks": 550,
+          "mob_moves": 2161
+        },
+        {
+          "ps": 0,
+          "wire": 374841,
+          "packets": 13261,
+          "packet_bytes": 4286281,
+          "chunks": 550,
+          "mob_moves": 2959
+        },
+        {
+          "ps": 0,
+          "wire": 371521,
+          "packets": 13265,
+          "packet_bytes": 4283158,
+          "chunks": 550,
+          "mob_moves": 2988
+        },
+        {
+          "ps": 0,
+          "wire": 366751,
+          "packets": 13166,
+          "packet_bytes": 4278606,
+          "chunks": 550,
+          "mob_moves": 3006
+        },
+        {
+          "ps": 0,
+          "wire": 332703,
+          "packets": 11043,
+          "packet_bytes": 4249029,
+          "chunks": 550,
+          "mob_moves": 2701
+        },
+        {
+          "ps": 0,
+          "wire": 252406,
+          "packets": 7798,
+          "packet_bytes": 4211006,
+          "chunks": 555,
+          "mob_moves": 1530
+        },
+        {
+          "ps": 0,
+          "wire": 219427,
+          "packets": 7084,
+          "packet_bytes": 4142736,
+          "chunks": 550,
+          "mob_moves": 1619
+        },
+        {
+          "ps": 0,
+          "wire": 287581,
+          "packets": 10085,
+          "packet_bytes": 4205153,
+          "chunks": 550,
+          "mob_moves": 2187
+        },
+        {
+          "ps": 0,
+          "wire": 288334,
+          "packets": 10259,
+          "packet_bytes": 4205858,
+          "chunks": 550,
+          "mob_moves": 2210
+        },
+        {
+          "ps": 0,
+          "wire": 282949,
+          "packets": 10043,
+          "packet_bytes": 4201175,
+          "chunks": 550,
+          "mob_moves": 2176
+        },
+        {
+          "ps": 0,
+          "wire": 253744,
+          "packets": 8240,
+          "packet_bytes": 4176176,
+          "chunks": 550,
+          "mob_moves": 1942
+        },
+        {
+          "ps": 0,
+          "wire": 207611,
+          "packets": 6458,
+          "packet_bytes": 4176512,
+          "chunks": 556,
+          "mob_moves": 1071
+        }
+      ],
+      "network_status": "[22:18:46] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=252816), phaseFlush=true (holds=9345, flushes=9345), bitsetTracking=false (ticks=0, spawns=0, despawns=0), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_off",
+      "block": 5,
+      "position": 1
+    },
+    {
+      "label": "b5",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 400,
+      "mspt": 6.989,
+      "p95": 19.339,
+      "cpu_cores": 0.4,
+      "alloc_MB_s": 38.04,
+      "flush_calls": 23425,
+      "client_cores": 0.075,
+      "other_cores": 7.482,
+      "wire": 7125009,
+      "packets": 242442,
+      "chunks": 13200,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 53826,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 241197,
+          "packets": 8196,
+          "packet_bytes": 4161717,
+          "chunks": 550,
+          "mob_moves": 1758
+        },
+        {
+          "ps": 0,
+          "wire": 310670,
+          "packets": 11114,
+          "packet_bytes": 4225834,
+          "chunks": 550,
+          "mob_moves": 2354
+        },
+        {
+          "ps": 0,
+          "wire": 313088,
+          "packets": 11358,
+          "packet_bytes": 4227754,
+          "chunks": 550,
+          "mob_moves": 2394
+        },
+        {
+          "ps": 0,
+          "wire": 309199,
+          "packets": 11209,
+          "packet_bytes": 4223943,
+          "chunks": 550,
+          "mob_moves": 2375
+        },
+        {
+          "ps": 0,
+          "wire": 273283,
+          "packets": 8964,
+          "packet_bytes": 4192987,
+          "chunks": 550,
+          "mob_moves": 2092
+        },
+        {
+          "ps": 0,
+          "wire": 211151,
+          "packets": 6501,
+          "packet_bytes": 4135926,
+          "chunks": 550,
+          "mob_moves": 1131
+        },
+        {
+          "ps": 0,
+          "wire": 279149,
+          "packets": 9166,
+          "packet_bytes": 4198059,
+          "chunks": 550,
+          "mob_moves": 2140
+        },
+        {
+          "ps": 0,
+          "wire": 373248,
+          "packets": 12966,
+          "packet_bytes": 4285068,
+          "chunks": 550,
+          "mob_moves": 2951
+        },
+        {
+          "ps": 0,
+          "wire": 372201,
+          "packets": 13099,
+          "packet_bytes": 4283840,
+          "chunks": 550,
+          "mob_moves": 2988
+        },
+        {
+          "ps": 0,
+          "wire": 363023,
+          "packets": 12704,
+          "packet_bytes": 4275367,
+          "chunks": 550,
+          "mob_moves": 2965
+        },
+        {
+          "ps": 0,
+          "wire": 331515,
+          "packets": 10753,
+          "packet_bytes": 4248011,
+          "chunks": 550,
+          "mob_moves": 2700
+        },
+        {
+          "ps": 0,
+          "wire": 252201,
+          "packets": 7762,
+          "packet_bytes": 4174784,
+          "chunks": 550,
+          "mob_moves": 1522
+        },
+        {
+          "ps": 0,
+          "wire": 280880,
+          "packets": 9399,
+          "packet_bytes": 4199759,
+          "chunks": 550,
+          "mob_moves": 2145
+        },
+        {
+          "ps": 0,
+          "wire": 372314,
+          "packets": 13100,
+          "packet_bytes": 4284076,
+          "chunks": 550,
+          "mob_moves": 2953
+        },
+        {
+          "ps": 0,
+          "wire": 368341,
+          "packets": 13062,
+          "packet_bytes": 4280384,
+          "chunks": 550,
+          "mob_moves": 2981
+        },
+        {
+          "ps": 0,
+          "wire": 364081,
+          "packets": 12988,
+          "packet_bytes": 4276292,
+          "chunks": 550,
+          "mob_moves": 2973
+        },
+        {
+          "ps": 0,
+          "wire": 330886,
+          "packets": 10925,
+          "packet_bytes": 4247448,
+          "chunks": 550,
+          "mob_moves": 2692
+        },
+        {
+          "ps": 0,
+          "wire": 250616,
+          "packets": 7714,
+          "packet_bytes": 4173575,
+          "chunks": 550,
+          "mob_moves": 1528
+        },
+        {
+          "ps": 0,
+          "wire": 217790,
+          "packets": 6977,
+          "packet_bytes": 4141313,
+          "chunks": 550,
+          "mob_moves": 1605
+        },
+        {
+          "ps": 0,
+          "wire": 284574,
+          "packets": 9896,
+          "packet_bytes": 4202524,
+          "chunks": 550,
+          "mob_moves": 2188
+        },
+        {
+          "ps": 0,
+          "wire": 286709,
+          "packets": 10154,
+          "packet_bytes": 4204443,
+          "chunks": 550,
+          "mob_moves": 2200
+        },
+        {
+          "ps": 0,
+          "wire": 280754,
+          "packets": 9903,
+          "packet_bytes": 4199260,
+          "chunks": 550,
+          "mob_moves": 2177
+        },
+        {
+          "ps": 0,
+          "wire": 252564,
+          "packets": 8165,
+          "packet_bytes": 4175146,
+          "chunks": 550,
+          "mob_moves": 1939
+        },
+        {
+          "ps": 0,
+          "wire": 205575,
+          "packets": 6367,
+          "packet_bytes": 4131688,
+          "chunks": 550,
+          "mob_moves": 1075
+        }
+      ],
+      "network_status": "[22:19:34] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=260556), phaseFlush=true (holds=9019, flushes=9019), bitsetTracking=true (ticks=1881, spawns=27183, despawns=23292), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_on",
+      "block": 5,
+      "position": 2
+    },
+    {
+      "label": "b6",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 400,
+      "mspt": 6.083,
+      "p95": 16.002,
+      "cpu_cores": 0.414,
+      "alloc_MB_s": 37.53,
+      "flush_calls": 25708,
+      "client_cores": 0.088,
+      "other_cores": 7.01,
+      "wire": 7167730,
+      "packets": 245214,
+      "chunks": 13227,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 53737,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 243766,
+          "packets": 8371,
+          "packet_bytes": 4163936,
+          "chunks": 550,
+          "mob_moves": 1768
+        },
+        {
+          "ps": 0,
+          "wire": 313883,
+          "packets": 11330,
+          "packet_bytes": 4228615,
+          "chunks": 550,
+          "mob_moves": 2367
+        },
+        {
+          "ps": 0,
+          "wire": 314632,
+          "packets": 11461,
+          "packet_bytes": 4229092,
+          "chunks": 550,
+          "mob_moves": 2378
+        },
+        {
+          "ps": 0,
+          "wire": 312513,
+          "packets": 11424,
+          "packet_bytes": 4226827,
+          "chunks": 550,
+          "mob_moves": 2371
+        },
+        {
+          "ps": 0,
+          "wire": 274856,
+          "packets": 9069,
+          "packet_bytes": 4194350,
+          "chunks": 550,
+          "mob_moves": 2086
+        },
+        {
+          "ps": 0,
+          "wire": 213515,
+          "packets": 6607,
+          "packet_bytes": 4195367,
+          "chunks": 558,
+          "mob_moves": 1140
+        },
+        {
+          "ps": 0,
+          "wire": 280508,
+          "packets": 9258,
+          "packet_bytes": 4199234,
+          "chunks": 550,
+          "mob_moves": 2135
+        },
+        {
+          "ps": 0,
+          "wire": 375707,
+          "packets": 13137,
+          "packet_bytes": 4287185,
+          "chunks": 550,
+          "mob_moves": 2944
+        },
+        {
+          "ps": 0,
+          "wire": 372752,
+          "packets": 13140,
+          "packet_bytes": 4284309,
+          "chunks": 550,
+          "mob_moves": 2947
+        },
+        {
+          "ps": 0,
+          "wire": 365050,
+          "packets": 12844,
+          "packet_bytes": 4277114,
+          "chunks": 550,
+          "mob_moves": 2951
+        },
+        {
+          "ps": 0,
+          "wire": 332834,
+          "packets": 10852,
+          "packet_bytes": 4249132,
+          "chunks": 550,
+          "mob_moves": 2699
+        },
+        {
+          "ps": 0,
+          "wire": 252942,
+          "packets": 7791,
+          "packet_bytes": 4211274,
+          "chunks": 555,
+          "mob_moves": 1527
+        },
+        {
+          "ps": 0,
+          "wire": 282097,
+          "packets": 9483,
+          "packet_bytes": 4200808,
+          "chunks": 550,
+          "mob_moves": 2150
+        },
+        {
+          "ps": 0,
+          "wire": 374080,
+          "packets": 13225,
+          "packet_bytes": 4285592,
+          "chunks": 550,
+          "mob_moves": 2942
+        },
+        {
+          "ps": 0,
+          "wire": 370641,
+          "packets": 13220,
+          "packet_bytes": 4282368,
+          "chunks": 550,
+          "mob_moves": 2967
+        },
+        {
+          "ps": 0,
+          "wire": 365962,
+          "packets": 13128,
+          "packet_bytes": 4277893,
+          "chunks": 550,
+          "mob_moves": 2995
+        },
+        {
+          "ps": 0,
+          "wire": 332094,
+          "packets": 11014,
+          "packet_bytes": 4248478,
+          "chunks": 550,
+          "mob_moves": 2681
+        },
+        {
+          "ps": 0,
+          "wire": 252337,
+          "packets": 7807,
+          "packet_bytes": 4210919,
+          "chunks": 555,
+          "mob_moves": 1545
+        },
+        {
+          "ps": 0,
+          "wire": 218814,
+          "packets": 7041,
+          "packet_bytes": 4142209,
+          "chunks": 550,
+          "mob_moves": 1586
+        },
+        {
+          "ps": 0,
+          "wire": 287005,
+          "packets": 10056,
+          "packet_bytes": 4204635,
+          "chunks": 550,
+          "mob_moves": 2171
+        },
+        {
+          "ps": 0,
+          "wire": 287728,
+          "packets": 10227,
+          "packet_bytes": 4205316,
+          "chunks": 550,
+          "mob_moves": 2192
+        },
+        {
+          "ps": 0,
+          "wire": 282654,
+          "packets": 10035,
+          "packet_bytes": 4200896,
+          "chunks": 550,
+          "mob_moves": 2180
+        },
+        {
+          "ps": 0,
+          "wire": 253463,
+          "packets": 8232,
+          "packet_bytes": 4175911,
+          "chunks": 550,
+          "mob_moves": 1937
+        },
+        {
+          "ps": 0,
+          "wire": 207897,
+          "packets": 6462,
+          "packet_bytes": 4198275,
+          "chunks": 559,
+          "mob_moves": 1078
+        }
+      ],
+      "network_status": "[22:20:22] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=261515), phaseFlush=true (holds=12714, flushes=12714), bitsetTracking=true (ticks=1887, spawns=27624, despawns=23733), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_on",
+      "block": 6,
+      "position": 1
+    },
+    {
+      "label": "b6",
+      "scenario": "tracking_heavy",
+      "clients": 24,
+      "ticks": 401,
+      "mspt": 5.943,
+      "p95": 15.857,
+      "cpu_cores": 0.419,
+      "alloc_MB_s": 40.9,
+      "flush_calls": 27705,
+      "client_cores": 0.066,
+      "other_cores": 7.124,
+      "wire": 7169347,
+      "packets": 245364,
+      "chunks": 13227,
+      "particles": 0,
+      "block_updates": 0,
+      "section_updates": 0,
+      "mob_moves": 53863,
+      "mob_velocities": 0,
+      "compressed_frames": 0,
+      "per_client": [
+        {
+          "ps": 0,
+          "wire": 243687,
+          "packets": 8362,
+          "packet_bytes": 4174065,
+          "chunks": 550,
+          "mob_moves": 1759
+        },
+        {
+          "ps": 0,
+          "wire": 313794,
+          "packets": 11324,
+          "packet_bytes": 4228538,
+          "chunks": 550,
+          "mob_moves": 2359
+        },
+        {
+          "ps": 0,
+          "wire": 314709,
+          "packets": 11468,
+          "packet_bytes": 4229155,
+          "chunks": 550,
+          "mob_moves": 2383
+        },
+        {
+          "ps": 0,
+          "wire": 312508,
+          "packets": 11427,
+          "packet_bytes": 4226816,
+          "chunks": 550,
+          "mob_moves": 2370
+        },
+        {
+          "ps": 0,
+          "wire": 275138,
+          "packets": 9095,
+          "packet_bytes": 4204770,
+          "chunks": 550,
+          "mob_moves": 2108
+        },
+        {
+          "ps": 0,
+          "wire": 213547,
+          "packets": 6613,
+          "packet_bytes": 4195387,
+          "chunks": 558,
+          "mob_moves": 1142
+        },
+        {
+          "ps": 0,
+          "wire": 280564,
+          "packets": 9264,
+          "packet_bytes": 4209468,
+          "chunks": 550,
+          "mob_moves": 2137
+        },
+        {
+          "ps": 0,
+          "wire": 375849,
+          "packets": 13150,
+          "packet_bytes": 4287301,
+          "chunks": 550,
+          "mob_moves": 2957
+        },
+        {
+          "ps": 0,
+          "wire": 372828,
+          "packets": 13145,
+          "packet_bytes": 4284375,
+          "chunks": 550,
+          "mob_moves": 2952
+        },
+        {
+          "ps": 0,
+          "wire": 364864,
+          "packets": 12828,
+          "packet_bytes": 4276960,
+          "chunks": 550,
+          "mob_moves": 2935
+        },
+        {
+          "ps": 0,
+          "wire": 332792,
+          "packets": 10847,
+          "packet_bytes": 4259290,
+          "chunks": 550,
+          "mob_moves": 2694
+        },
+        {
+          "ps": 0,
+          "wire": 252933,
+          "packets": 7793,
+          "packet_bytes": 4211261,
+          "chunks": 555,
+          "mob_moves": 1527
+        },
+        {
+          "ps": 0,
+          "wire": 282158,
+          "packets": 9490,
+          "packet_bytes": 4211045,
+          "chunks": 550,
+          "mob_moves": 2153
+        },
+        {
+          "ps": 0,
+          "wire": 374297,
+          "packets": 13245,
+          "packet_bytes": 4285769,
+          "chunks": 550,
+          "mob_moves": 2962
+        },
+        {
+          "ps": 0,
+          "wire": 370830,
+          "packets": 13236,
+          "packet_bytes": 4282525,
+          "chunks": 550,
+          "mob_moves": 2983
+        },
+        {
+          "ps": 0,
+          "wire": 365806,
+          "packets": 13115,
+          "packet_bytes": 4277763,
+          "chunks": 550,
+          "mob_moves": 2982
+        },
+        {
+          "ps": 0,
+          "wire": 332485,
+          "packets": 11047,
+          "packet_bytes": 4258993,
+          "chunks": 550,
+          "mob_moves": 2714
+        },
+        {
+          "ps": 0,
+          "wire": 252342,
+          "packets": 7808,
+          "packet_bytes": 4210922,
+          "chunks": 555,
+          "mob_moves": 1546
+        },
+        {
+          "ps": 0,
+          "wire": 219043,
+          "packets": 7063,
+          "packet_bytes": 4142394,
+          "chunks": 550,
+          "mob_moves": 1606
+        },
+        {
+          "ps": 0,
+          "wire": 287179,
+          "packets": 10070,
+          "packet_bytes": 4204781,
+          "chunks": 550,
+          "mob_moves": 2187
+        },
+        {
+          "ps": 0,
+          "wire": 287869,
+          "packets": 10238,
+          "packet_bytes": 4205435,
+          "chunks": 550,
+          "mob_moves": 2205
+        },
+        {
+          "ps": 0,
+          "wire": 282611,
+          "packets": 10029,
+          "packet_bytes": 4200865,
+          "chunks": 550,
+          "mob_moves": 2176
+        },
+        {
+          "ps": 0,
+          "wire": 253512,
+          "packets": 8235,
+          "packet_bytes": 4186144,
+          "chunks": 550,
+          "mob_moves": 1940
+        },
+        {
+          "ps": 0,
+          "wire": 208002,
+          "packets": 6472,
+          "packet_bytes": 4198360,
+          "chunks": 559,
+          "mob_moves": 1086
+        }
+      ],
+      "network_status": "[22:21:21] [Server thread/INFO]: Nephritis Network: deferWakeups=true (saved=255439), phaseFlush=true (holds=12655, flushes=12655), bitsetTracking=false (ticks=0, spawns=0, despawns=0), particleFilter=true (filtered=0), particleBackpressure=false (shed=0), coalesceBlocks=false (chunks=0, blocks=0), mobOpts=[vel=false(0), push=false(0)], smallBatches=0, netThreads=vanilla",
+      "profile": "bitset_off",
+      "block": 6,
+      "position": 2
+    }
+  ]
+}

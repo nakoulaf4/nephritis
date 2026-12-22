@@ -1,0 +1,74 @@
+--- a/bench/network/load.py
++++ b/bench/network/load.py
+@@ -21,0 +22,30 @@
++
++
++
++def client_decoder():
++    """Only for the isolated, offline load driver. Use the same batch ABI as the Java client."""
++    import ctypes as ct
++    path = Path(os.environ["NEPH_BENCH_DECODER_LIBRARY"])
++    if not path.is_absolute() or hashlib.sha256(path.read_bytes()).hexdigest() != os.environ["NEPH_BENCH_DECODER_SHA256"]:
++        raise ValueError("Unexpected client library")
++    fn = ct.CDLL(str(path)).nephritis_net_v1
++    fn.argtypes = (ct.c_int32, ct.c_char_p, ct.c_int32, ct.c_void_p, ct.c_int32, ct.c_void_p, ct.c_int32)
++    fn.restype = ct.c_int32
++    if fn(0, None, 0, None, 0, None, 0) != 0x4E500001:
++        raise RuntimeError("Wrong Nephritis batch ABI")
++
++    def decode(codec, data, size):
++        count = data[9]
++        src = data[14:]
++        if not (1 <= count <= 128 and codec in (1, 2) and 0 < size <= 524288 and 0 < len(src) <= 524288):
++            raise ValueError("Unexpected batch")
++        dest = ct.create_string_buffer(size)
++        index = ct.create_string_buffer(8 * count)
++        if fn(3 + codec, src, len(src), dest, size, index, len(index)) != size:
++            raise ValueError("Invalid batch")
++        return dest.raw
++
++    return decode
++
++
++decode_batch = None
+@@ -158 +188,3 @@
+-                    if self.codec == 1:
++                    if decode_batch is not None:
++                        decoded = decode_batch(self.codec, data, size)
++                    elif self.codec == 1:
+@@ -165 +197,2 @@
+-                        decoded = unpack_columns(decoded, data[9])
++                        if decode_batch is None:
++                            decoded = unpack_columns(decoded, data[9])
+@@ -545,0 +579 @@
++    result["client_decoder"] = "rust" if decode_batch is not None else "reference"
+@@ -565,0 +600,2 @@
++    if os.environ["NEPH_BENCH_DECODER"] == "rust":
++        decode_batch = client_decoder()
+--- a/bench/network/suite.py
++++ b/bench/network/suite.py
+@@ -150,0 +151 @@
++                    env=dict(os.environ, NEPH_BENCH_DECODER="rust" if name.endswith("rust") else "reference"),
+--- a/bench/network/paired.py
++++ b/bench/network/paired.py
+@@ -15,0 +16,2 @@
++    "lz4rust": suite.PROFILES["lz4"],
++    "zstdrust": suite.PROFILES["zstd"],
+@@ -49,0 +52,15 @@
++    # A trusted, explicit library path must match the same Fabric mod as the server.
++    from io import BytesIO
++    from zipfile import ZipFile
++    import hashlib
++    lib = args.decoder_library.resolve(strict=True)
++    digest = suite.sha256(lib)
++    with ZipFile(args.nephritis) as outer:
++        jar, = [name for name in outer.namelist() if name.endswith("-fabric.jar")]
++        with ZipFile(BytesIO(outer.read(jar))) as mod:
++            if not any(hashlib.sha256(mod.read(name)).hexdigest() == digest for name in mod.namelist()
++                       if name.startswith("assets/nephritis/natives/") and name.endswith((".dll", ".so", ".dylib"))):
++                raise ValueError("Client library is missing from the measured JAR")
++    spec["sha256"]["client_library"] = digest
++    os.environ["NEPH_BENCH_DECODER_LIBRARY"] = str(lib)
++    os.environ["NEPH_BENCH_DECODER_SHA256"] = digest
+@@ -78,0 +96 @@
++    parser.add_argument("--decoder-library", required=True, type=Path)
