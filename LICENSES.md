@@ -6,7 +6,9 @@ Nephritis is licensed under the **GNU General Public License v3.0 (GPL-3.0-only)
 |---|---|---|---|
 | [Ferrite](https://www.curseforge.com/minecraft/mc-mods/ferrite) | VoiceLessQ | Original ported/adapted architecture (entity cramming, spatial entity query index, hopper extract hints, monitoring) | MIT |
 | [Accelerated Recoiling](https://www.curseforge.com/minecraft/mc-mods/accelerated-recoiling) | wiyuka | Inspiration and design ideas for native SIMD entity cramming & entity physics acceleration | — |
+| OptiTNT | Sentron (Veexxd) | Adapted bit-exact explosion raycast (`ExplosionRayEngine`), `getSeenPercent` DDA (`ExplosionSeenFast`), `ColliderMap`, and `SeenCache` engine (`OptiTNT 1.0.0`) | MIT |
 | SectionFlow | Sentron (Veexxd) | Inspiration for the primitive full-cube `Entity#collide` fast-path | — |
+| [Gale](https://github.com/GaleMC/Gale) | GaleMC / Leaf / Airplane authors | Adapted runtime micro-optimizations (`TagBitSetIndex`, `MobDespawnMixin`, `EntitySpeedFactorMixin`, `TargetingConditionsMixin`, `LivingEntityEffectsMixin`, `EnderManTeleportMixin`, `MobSensorMixin`, `NearestVisibleMixin`, `EntityGetterNearestPlayerMixin`, `BiomeManagerMixin`, plus Lithium-yielded `GateBehaviorMixin`, `SecondaryPoiSensorMixin`, `CubePointRangeMixin`) | GPL-3.0 |
 | [rust-mod-probe](https://github.com/Brayan-724/rust-mod-probe) | Brayan-724 | Origin of the Rust JNI scaffolding adapted via Ferrite | CC0 1.0 Universal |
 
 ## Network module
@@ -67,3 +69,68 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## OptiTNT (MIT)
+
+MIT License
+
+Copyright (c) Sentron (Veexxd)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Gale, Leaf & Airplane (GPL-3.0)
+
+In accordance with GNU GPL v3.0 §4, the following upstream copyright notices apply to the optimizations adapted from [Gale](https://github.com/GaleMC/Gale):
+
+### Gale
+
+Copyright (c) 2022–2026 Gale authors and contributors, including but not limited to:
+- [Dreeam](https://github.com/Dreeam-qwq)
+- [Martijn Muijsers](https://github.com/MartijnMuijsers)
+- [noramibu](https://github.com/noramibu)
+- [RuleGaed](https://github.com/RuleGaed)
+
+Licensed under the GNU General Public License v3.0 (GPL-3.0).
+
+### Leaf
+
+Copyright (c) 2022–2026 Leaf authors and contributors, including but not limited to:
+- [Dreeam](https://github.com/Dreeam-qwq)
+- [HaHaWTH](https://github.com/HaHaWTH)
+- [hayanesuru](https://github.com/hayanesuru)
+- [lilingfengdev](https://github.com/lilingfengdev)
+- [MrlingXD](https://github.com/wling-art)
+- [OverwriteMC](https://github.com/OverwriteMC)
+- [Taiyou](https://github.com/Taiyou06)
+
+Licensed under the GNU General Public License v3.0 (GPL-3.0).
+
+### Airplane
+
+Applies to `TargetingConditionsMixin` (distance pre-check in `TargetingConditions#test`) and `EnderManTeleportMixin` (preventing synchronous chunk loads on Enderman teleport):
+
+```text
+Airplane
+Copyright (C) 2020 Technove LLC
+Licensed under the GNU General Public License v3.0 (GPL-3.0 or later).
+```
+
+### Lithium (via Gale, LGPL-3.0)
+
+Concepts for empty-POI short-circuiting (`SecondaryPoiSensorMixin`) and reciprocal scaling (`CubePointRangeMixin`) originate from [Lithium](https://github.com/CaffeineMC/lithium) (LGPL-3.0) via Gale and are automatically yielded whenever any Lithium-family mod is installed.

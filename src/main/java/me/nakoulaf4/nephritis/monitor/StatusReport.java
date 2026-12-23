@@ -11,6 +11,8 @@ import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
 import me.nakoulaf4.nephritis.entity.ItemMergeFastPath;
 import me.nakoulaf4.nephritis.entity.SensingCache;
 import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
+import me.nakoulaf4.nephritis.explosion.ExplosionOptimizer;
+import me.nakoulaf4.nephritis.gale.GaleOptimizations;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
 import me.nakoulaf4.nephritis.network.NetworkMetrics;
@@ -49,6 +51,8 @@ public final class StatusReport {
         lines.add("SupportingBlockFastPath: " + SupportingBlockFastPath.status());
         lines.add("CubeCollisionFastPath: " + CubeCollisionFastPath.status());
         lines.add("ItemMergeFastPath: " + ItemMergeFastPath.status());
+        lines.add("Explosions (OptiTNT): " + ExplosionOptimizer.status());
+        lines.add("GaleOptimizations: " + GaleOptimizations.status());
         lines.add("DynamicAiThrottle (DAB): " + DynamicAiThrottle.status());
         lines.add(NetworkMetrics.summary(NephritisMixinPlugin.network()));
         lines.add("Monitor: " + MonitorManager.status());

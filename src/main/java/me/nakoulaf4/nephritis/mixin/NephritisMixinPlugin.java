@@ -1,7 +1,15 @@
 package me.nakoulaf4.nephritis.mixin;
 
+import me.nakoulaf4.nephritis.explosion.ExplosionLithiumBridge;
 import me.nakoulaf4.nephritis.network.NetworkOptions;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -75,7 +83,11 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "SignEditorChangeMixin",
         "HopperExtractHintMixin",
         "ForgeHopperExtractHintMixin",
-        "LootableContainerExtractHintMixin"
+        "LootableContainerExtractHintMixin",
+        "GateBehaviorMixin",
+        "ShufflingListAccessor",
+        "SecondaryPoiSensorMixin",
+        "CubePointRangeMixin"
     );
 
     private static final Set<String> SUBLEVEL_PHYSICS_MOD_IDS = Set.of(
@@ -113,8 +125,37 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "sectionflow"
     );
 
+    private static final Set<String> EXPLOSION_MOD_IDS = Set.of(
+        "optitnt"
+    );
+
+    private static final String[] LITHIUM_MIXIN_JSONS = {
+        "lithium.mixins.json",
+        "lithium-neoforge.mixins.json",
+        "lithium-fabric.mixins.json",
+        "lithium-forge.mixins.json",
+        "harium.mixins.json",
+        "radium.mixins.json",
+        "canary.mixins.json",
+        "roadrunner.mixins.json",
+        "plutonium.mixins.json",
+        "barium.mixins.json",
+        "cesium.mixins.json"
+    };
+
+    private static final Set<String> LITHIUM_EXPLOSION_RAYCAST_PRE1214 = Set.of(
+        "ExplosionRaycastMixin"
+    );
+
+    private static final Set<String> LITHIUM_EXPLOSION_EXPOSURE_PRE1214 = Set.of(
+        "ExplosionDamageCalcMixin",
+        "ExplosionSeenDedupeMixin"
+    );
+
     private static volatile boolean initialized;
     private static volatile boolean lithiumCompatActive;
+    private static volatile boolean lithiumHasExplosionRaycast;
+    private static volatile boolean lithiumHasExplosionExposure;
     private static volatile String detectedPort = "none";
     private static volatile String detectedSublevelPhysics;
     private static volatile String detectedItemMerge;
@@ -124,6 +165,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     private static volatile String detectedEagerYieldEntityQuery;
     private static volatile String detectedMoonrise;
     private static volatile String detectedSectionFlow;
+    private static volatile String detectedExplosionMod;
     private static volatile NetworkOptions network;
     private static volatile NetworkOptions.Yields networkYields = NetworkOptions.Yields.NONE;
     private static final Set<String> SKIPPED_MIXINS = Collections.synchronizedSet(new LinkedHashSet<>());
@@ -154,6 +196,9 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         if (detectedSectionFlow != null) {
             LOGGER.info("Nephritis detected SectionFlow ({}): yielding cube collision mixin.", detectedSectionFlow);
         }
+        if (detectedExplosionMod != null) {
+            LOGGER.info("Nephritis detected standalone explosion mod ({}): yielding explosion optimization mixins.", detectedExplosionMod);
+        }
         if (detectedAsyncEntity != null) {
             if (detectedEagerYieldEntityQuery != null) {
                 LOGGER.info("Nephritis detected multithreaded entity-tick mod ({}): enabling pre-tick cramming, thread-safe JPS, and yielding AABB entity index.", detectedAsyncEntity);
@@ -171,6 +216,40 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         String simpleName = simpleName(mixinClassName);
+        if (mixinClassName.contains(".mixin.explosion.")) {
+            ensureDetected();
+            if (detectedExplosionMod != null) {
+                SKIPPED_MIXINS.add("explosion." + simpleName);
+                return false;
+            }
+            if (detectedSublevelPhysics != null) {
+                SKIPPED_MIXINS.add("explosion." + simpleName);
+                return false;
+            }
+            //? if <1.21.4 {
+            if (detectedMoonrise != null && ("ExplosionLithiumBridgeMixin".equals(simpleName)
+                || LITHIUM_EXPLOSION_RAYCAST_PRE1214.contains(simpleName)
+                || LITHIUM_EXPLOSION_EXPOSURE_PRE1214.contains(simpleName))) {
+                SKIPPED_MIXINS.add("explosion." + simpleName);
+                LOGGER.info("Moonrise compat ({}): yielding explosion.{} (keeping fast getSeenPercent active)", detectedMoonrise, simpleName);
+                return false;
+            }
+            if ("ExplosionLithiumBridgeMixin".equals(simpleName)) {
+                return lithiumCompatActive && lithiumHasExplosionRaycast;
+            }
+            if (lithiumCompatActive && lithiumHasExplosionRaycast && LITHIUM_EXPLOSION_RAYCAST_PRE1214.contains(simpleName)) {
+                SKIPPED_MIXINS.add("explosion." + simpleName);
+                LOGGER.info("Lithium compat ({}): yielding explosion.{} (bridging OptiTNT RayEngine via ExplosionLithiumBridge)", detectedPort, simpleName);
+                return false;
+            }
+            if (lithiumCompatActive && lithiumHasExplosionExposure && LITHIUM_EXPLOSION_EXPOSURE_PRE1214.contains(simpleName)) {
+                SKIPPED_MIXINS.add("explosion." + simpleName);
+                LOGGER.info("Lithium compat ({}): yielding explosion.{} (Lithium cache_exposure active)", detectedPort, simpleName);
+                return false;
+            }
+            //? }
+            return true;
+        }
         if (mixinClassName.contains(".mixin.network.")) {
             NetworkOptions settings = network();
             boolean apply = switch (simpleName) {
@@ -265,7 +344,81 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
 
     @Override
-    public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
+    public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        //? if <1.21.4 {
+        if ("ExplosionLithiumBridgeMixin".equals(simpleName(mixinClassName))) {
+            wireLithiumExplosionBridge(targetClass);
+        }
+        //? }
+    }
+
+    //? if <1.21.4 {
+    private static void wireLithiumExplosionBridge(ClassNode targetClass) {
+        final String suffix = ";DDDLit/unimi/dsi/fastutil/longs/LongOpenHashSet;)V";
+        MethodNode lithiumRayCast = null;
+        for (MethodNode mn : targetClass.methods) {
+            if ((mn.access & Opcodes.ACC_STATIC) == 0
+                && mn.desc != null
+                && mn.desc.startsWith("(L")
+                && mn.desc.endsWith(suffix)
+                && mn.name.contains("performRayCast")) {
+                lithiumRayCast = mn;
+                break;
+            }
+        }
+        if (lithiumRayCast == null) {
+            List<String> candidates = new ArrayList<>();
+            for (MethodNode mn : targetClass.methods) {
+                if (mn.desc != null && (mn.desc.contains("LongOpenHashSet") || mn.name.toLowerCase(Locale.ROOT).contains("ray")
+                    || mn.name.toLowerCase(Locale.ROOT).contains("collect"))) {
+                    candidates.add(mn.name + mn.desc);
+                }
+            }
+            LOGGER.info("ExplosionLithiumBridge: Lithium performRayCast not found on {} (candidates={}; skipping bridge)",
+                targetClass.name, candidates);
+            return;
+        }
+
+        final String bridgeDesc = "(L" + targetClass.name + ";" + lithiumRayCast.desc.substring(1);
+        final String origCopyName = "nephritis$lithiumOrigPerformRayCast";
+        MethodNode origCopy = new MethodNode(
+            Opcodes.ACC_PRIVATE,
+            origCopyName,
+            lithiumRayCast.desc,
+            lithiumRayCast.signature,
+            lithiumRayCast.exceptions == null ? null : lithiumRayCast.exceptions.toArray(new String[0])
+        );
+        origCopy.instructions = lithiumRayCast.instructions;
+        origCopy.tryCatchBlocks = lithiumRayCast.tryCatchBlocks;
+        origCopy.localVariables = lithiumRayCast.localVariables;
+        origCopy.maxStack = lithiumRayCast.maxStack;
+        origCopy.maxLocals = lithiumRayCast.maxLocals;
+        targetClass.methods.add(origCopy);
+
+        InsnList replacement = new InsnList();
+        replacement.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        replacement.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        replacement.add(new VarInsnNode(Opcodes.DLOAD, 2));
+        replacement.add(new VarInsnNode(Opcodes.DLOAD, 4));
+        replacement.add(new VarInsnNode(Opcodes.DLOAD, 6));
+        replacement.add(new VarInsnNode(Opcodes.ALOAD, 8));
+        replacement.add(new MethodInsnNode(
+            Opcodes.INVOKESTATIC,
+            "me/nakoulaf4/nephritis/explosion/ExplosionLithiumBridge",
+            "performRayCast",
+            bridgeDesc,
+            false
+        ));
+        replacement.add(new InsnNode(Opcodes.RETURN));
+
+        lithiumRayCast.instructions = replacement;
+        lithiumRayCast.tryCatchBlocks = new ArrayList<>();
+        lithiumRayCast.localVariables = null;
+        lithiumRayCast.maxStack = 9;
+        lithiumRayCast.maxLocals = 9;
+        ExplosionLithiumBridge.setLithiumMethodName(origCopyName);
+    }
+    //? }
 
     public static boolean isLithiumCompatActive() {
         ensureDetected();
@@ -353,6 +506,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         if (detectedSublevelPhysics != null) notes.add("sublevel-physics=" + detectedSublevelPhysics);
         if (detectedMoonrise != null) notes.add("moonrise=" + detectedMoonrise);
         if (detectedSectionFlow != null) notes.add("sectionflow=" + detectedSectionFlow);
+        if (detectedExplosionMod != null) notes.add("explosion=" + detectedExplosionMod);
         String netYield = networkYields.summary();
         if (!netYield.isEmpty()) notes.add("network-yield={" + netYield + "}");
         if (notes.isEmpty()) return "none";
@@ -451,6 +605,11 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                     detectedPort = "none";
                 }
             }
+            //? if <1.21.4 {
+            if (lithiumCompatActive) {
+                detectLithiumExplosionHooks();
+            }
+            //? }
             detectedSublevelPhysics = detectAnyMod(SUBLEVEL_PHYSICS_MOD_IDS);
             detectedItemMerge = detectAnyMod(ITEM_MERGE_MOD_IDS);
             detectedGa2 = detectAnyMod(GA2_MOD_IDS);
@@ -461,6 +620,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                 : detectAnyMod(ASYNC_ENTITY_MOD_IDS);
             detectedMoonrise = detectAnyMod(MOONRISE_MOD_IDS);
             detectedSectionFlow = detectAnyMod(SECTIONFLOW_MOD_IDS);
+            detectedExplosionMod = detectAnyMod(EXPLOSION_MOD_IDS);
             String yieldCodecs = detectAnyMod(Set.of(
                 "krypton", "krypton_fnp", "krypton_hybrid", "kryptonhybrid", "krypton_reprocessing",
                 "velonet", "kryptonplus", "neb", "nebw", "notenoughbandwidth", "networkop",
@@ -661,6 +821,110 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             }
         } catch (Throwable ignored) {
         }
+        return null;
+    }
+    *///? }
+
+    private static void detectLithiumExplosionHooks() {
+        boolean foundAnyJson = false;
+        boolean hasRaycast = false;
+        boolean hasExposure = false;
+        for (String jsonPath : LITHIUM_MIXIN_JSONS) {
+            String content = readClasspathResourceText(jsonPath);
+            if (content == null) continue;
+            foundAnyJson = true;
+            if (content.contains("world.explosions.ExplosionMixin")
+                || content.contains("world.explosions.block_raycast.ExplosionMixin")) {
+                hasRaycast = true;
+            }
+            if (content.contains("world.explosions.cache_exposure.ExplosionMixin")) {
+                hasExposure = true;
+            }
+        }
+        if (!foundAnyJson) {
+            lithiumHasExplosionRaycast = true;
+            lithiumHasExplosionExposure = true;
+            LOGGER.info("Lithium explosion inspection: mixin JSON unreadable; defaulting to bridge mode");
+        } else {
+            lithiumHasExplosionRaycast = hasRaycast;
+            lithiumHasExplosionExposure = hasExposure;
+            LOGGER.info("Lithium explosion inspection: raycastMixin={}, cacheExposureMixin={} ({})",
+                hasRaycast, hasExposure,
+                hasRaycast ? "bridging OptiTNT RayEngine" : "full OptiTNT Explosion mixins active directly");
+        }
+    }
+
+    private static String readClasspathResourceText(String resourcePath) {
+        try (InputStream in = MixinService.getService().getResourceAsStream(resourcePath)) {
+            if (in != null) return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+        }
+        ClassLoader ownLoader = NephritisMixinPlugin.class.getClassLoader();
+        if (ownLoader != null) {
+            try (InputStream in = ownLoader.getResourceAsStream(resourcePath)) {
+                if (in != null) return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (IOException | RuntimeException ignored) {
+            }
+        }
+        ClassLoader ctxLoader = Thread.currentThread().getContextClassLoader();
+        if (ctxLoader != null && ctxLoader != ownLoader) {
+            try (InputStream in = ctxLoader.getResourceAsStream(resourcePath)) {
+                if (in != null) return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (IOException | RuntimeException ignored) {
+            }
+        }
+        return readLithiumModResourceText(resourcePath);
+    }
+
+    //? if forge {
+    private static String readLithiumModResourceText(String resourcePath) {
+        try {
+            net.minecraftforge.fml.loading.LoadingModList modList = net.minecraftforge.fml.loading.LoadingModList.get();
+            if (modList == null) return null;
+            String[] parts = resourcePath.split("/");
+            for (String id : KNOWN_LITHIUM_MOD_IDS) {
+                var fileInfo = modList.getModFileById(id);
+                if (fileInfo == null || fileInfo.getFile() == null) continue;
+                Path p = fileInfo.getFile().findResource(parts);
+                if (p != null && Files.exists(p)) return Files.readString(p);
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+    //? } else if neoforge && <1.21.4 {
+    /*private static String readLithiumModResourceText(String resourcePath) {
+        try {
+            net.neoforged.fml.loading.LoadingModList modList = net.neoforged.fml.loading.LoadingModList.get();
+            if (modList == null) return null;
+            String[] parts = resourcePath.split("/");
+            for (String id : KNOWN_LITHIUM_MOD_IDS) {
+                var fileInfo = modList.getModFileById(id);
+                if (fileInfo == null || fileInfo.getFile() == null) continue;
+                Path p = fileInfo.getFile().findResource(parts);
+                if (p != null && Files.exists(p)) return Files.readString(p);
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+    *///? } else if fabric {
+    /*private static String readLithiumModResourceText(String resourcePath) {
+        try {
+            net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+            if (loader == null) return null;
+            for (String id : KNOWN_LITHIUM_MOD_IDS) {
+                var opt = loader.getModContainer(id);
+                if (opt.isEmpty()) continue;
+                var p = opt.get().findPath(resourcePath);
+                if (p.isPresent() && Files.exists(p.get())) return Files.readString(p.get());
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+    *///? } else {
+    /*private static String readLithiumModResourceText(String resourcePath) {
         return null;
     }
     *///? }

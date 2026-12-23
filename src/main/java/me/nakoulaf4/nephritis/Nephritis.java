@@ -6,6 +6,7 @@ import me.nakoulaf4.nephritis.command.NephritisCommand;
 import me.nakoulaf4.nephritis.config.NephritisConfig;
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
+import me.nakoulaf4.nephritis.explosion.ExplosionOptimizer;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
 import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
@@ -201,6 +202,7 @@ public final class Nephritis {
     private static void onServerStopping() {
         EntityQueryIndex.onServerStopping();
         CrammingDispatcher.onServerStopping();
+        ExplosionOptimizer.clearCaches();
         MonitorManager.onServerStopping();
     }
 

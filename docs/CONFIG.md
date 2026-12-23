@@ -48,6 +48,8 @@ Presets can be picked from the in-game config screen (`Mods -> Nephritis -> Conf
 | `entities.supportingBlockFastPath` | `true` | `true` | `true` | `false` |
 | `entities.itemMergeFastPath` | `true` | `true` | `true` | `false` |
 | `entities.cubeCollisionFastPath` | `true` | `true` | `true` | `false` |
+| `entities.fastExplosions` | `true` | `true` | `true` | `false` |
+| `entities.galeOptimizations` | `true` | `true` | `true` | `false` |
 | `entities.dabEnabled` | `false` | `true` | `false` | `false` |
 | `entities.dabStartDistance` | `24` | `24` | `24` | `24` |
 | `entities.dabMaxTickFreq` | `20` | `20` | `20` | `20` |
@@ -83,6 +85,8 @@ fluidCheckSkip = true
 supportingBlockFastPath = true
 itemMergeFastPath = true
 cubeCollisionFastPath = true
+fastExplosions = true
+galeOptimizations = true
 dabEnabled = false
 dabStartDistance = 24
 dabMaxTickFreq = 20
@@ -129,6 +133,8 @@ All commands require OP level 2 (`LEVEL_GAMEMASTERS` on `1.21.11+`).
 - `/nephritis fluidskip on|off|status` — toggle per-section empty fluid check skipping (`1.20.1`–`1.21.11`; native on `26.1+`).
 - `/nephritis supportfast on|off|status` — toggle O(1) full-cube `findSupportingBlock` fast-path.
 - `/nephritis itemmerge on|off|status` — toggle zero-alloc isolated `ItemEntity` merge fast-skip.
-- `/nephritis dab on|off|status|startdist <12..64>|maxfreq <2..40>` — configure Dynamic AI Activation for distant mobs.
+- `/nephritis explosions on|off|status|verify on|off` — toggle bit-exact OptiTNT explosion optimization or live vanilla-comparison oracle.
+- `/nephritis gale on|off|status` — toggle GaleMC runtime optimizations (`TagBitSetIndex`, despawn fast-path, `Entity#move` speed skip, `TargetingConditions` range check, empty `tickEffects` skip, Enderman chunk guard, zero-stream AI/biome/player helpers) and print live hit counters.
+- `/nephritis dab on|off|status|startdist <12..64>|maxfreq <2..40>` — configure slowdown-only Dynamic AI Activation for distant mobs (never disables AI; keeps movement, swimming, and mob farms active).
 - `/nephritis network [status|reset]` — display or reset live network module counters (deferred wakeups, phase holds/flushes, filtered/shed particles, coalesced block chunks, thinned/paced mob traffic, small-packet batches, active Netty loop mode).
 - `/nephritis log monitors on|off|status` — periodic 100-tick MSPT and profiler bucket logs.

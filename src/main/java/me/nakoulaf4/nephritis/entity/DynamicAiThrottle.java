@@ -11,6 +11,11 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class DynamicAiThrottle {
+    public static final int TICK_FULL = 0;
+    public static final int TICK_SLOW_GOALS = 1;
+    public static final int TICK_SLOW_MOVE = 2;
+    public static final int TICK_SLOW_IDLE = 3;
+
     private static final String ENABLED_PROP = "nephritis.entity.dab";
     private static final String START_DIST_PROP = "nephritis.entity.dab.startDistance";
     private static final String MAX_FREQ_PROP = "nephritis.entity.dab.maxTickFreq";
@@ -20,7 +25,9 @@ public final class DynamicAiThrottle {
     private static volatile int startDistance = clampDist(Integer.getInteger(START_DIST_PROP, 24));
     private static volatile int maxTickFreq = clampFreq(Integer.getInteger(MAX_FREQ_PROP, 20));
 
-    private static final AtomicLong skipped = new AtomicLong();
+    private static final AtomicLong slowed = new AtomicLong();
+    private static final AtomicLong slowGoals = new AtomicLong();
+    private static final AtomicLong slowMove = new AtomicLong();
     private static final AtomicLong ticked = new AtomicLong();
 
     private DynamicAiThrottle() {}
@@ -49,9 +56,9 @@ public final class DynamicAiThrottle {
         maxTickFreq = clampFreq(ticks);
     }
 
-    public static boolean shouldSkipAi(Mob mob) {
-        if (!enabled || mob == null) return false;
-        if (!(mob.level() instanceof ServerLevel level)) return false;
+    public static int classifyTick(Mob mob) {
+        if (!enabled || mob == null) return TICK_FULL;
+        if (!(mob.level() instanceof ServerLevel level)) return TICK_FULL;
         if (mob.tickCount < 20
             || mob.hurtTime > 0
             || mob.isVehicle()
@@ -60,7 +67,7 @@ public final class DynamicAiThrottle {
             || mob instanceof EnderDragon
             || mob instanceof WitherBoss) {
             ticked.incrementAndGet();
-            return false;
+            return TICK_FULL;
         }
 
         int sd = startDistance;
@@ -79,7 +86,7 @@ public final class DynamicAiThrottle {
             double d = dx * dx + dy * dy + dz * dz;
             if (d <= startDistSq) {
                 ticked.incrementAndGet();
-                return false;
+                return TICK_FULL;
             }
             if (d < minDistSq) minDistSq = d;
         }
@@ -93,24 +100,49 @@ public final class DynamicAiThrottle {
             freq = 1 + (int) (excess / ACTIVATION_DIST_MOD);
             if (freq > maxFreq) freq = maxFreq;
         }
-        if (freq <= 1 || ((mob.tickCount + mob.getId()) % freq) == 0) {
-            ticked.incrementAndGet();
-            return false;
+
+        boolean inFluid = mob.isInWater() || mob.isInLava();
+        if (inFluid) {
+            if (freq > 4) freq = 4;
+        } else if (mob.getTarget() != null) {
+            int combatCap = Math.max(2, maxFreq >> 1);
+            if (freq > combatCap) freq = combatCap;
         }
-        skipped.incrementAndGet();
-        return true;
+
+        int phase = mob.tickCount + mob.getId();
+        if (freq <= 1 || (phase % freq) == 0) {
+            ticked.incrementAndGet();
+            return TICK_FULL;
+        }
+
+        slowed.incrementAndGet();
+        int subFreq = Math.max(2, freq >> 1);
+        if (inFluid || (phase % subFreq) == 0) {
+            slowGoals.incrementAndGet();
+            return TICK_SLOW_GOALS;
+        }
+        if (!mob.getNavigation().isDone() || mob.getMoveControl().hasWanted()) {
+            slowMove.incrementAndGet();
+            return TICK_SLOW_MOVE;
+        }
+        return TICK_SLOW_IDLE;
+    }
+
+    public static boolean shouldSkipAi(Mob mob) {
+        return classifyTick(mob) != TICK_FULL;
     }
 
     public static String status() {
-        long s = skipped.get();
+        long s = slowed.get();
         long t = ticked.get();
         long total = s + t;
         double rate = total == 0L ? 0.0D : (100.0D * s) / total;
         return (enabled ? "ON" : "OFF")
+            + " mode=slowdown"
             + " startDist=" + startDistance
             + " maxFreq=" + maxTickFreq
-            + " skipped=" + s + "/" + total
-            + String.format(Locale.ROOT, " (%.1f%%)", rate);
+            + " slowed=" + s + "/" + total
+            + String.format(Locale.ROOT, " (%.1f%%; goals=%d, move=%d)", rate, slowGoals.get(), slowMove.get());
     }
 
     private static int clampDist(int v) {

@@ -10,6 +10,8 @@ import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
 import me.nakoulaf4.nephritis.entity.ItemMergeFastPath;
 import me.nakoulaf4.nephritis.entity.SensingCache;
 import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
+import me.nakoulaf4.nephritis.explosion.ExplosionOptimizer;
+import me.nakoulaf4.nephritis.gale.GaleOptimizations;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
 import me.nakoulaf4.nephritis.pathfinding.JpsPathEngine;
 
@@ -70,6 +72,8 @@ public final class NephritisConfig {
     public static final Value<Boolean> SUPPORTING_BLOCK_FAST_PATH = new Value<>(NephritisPreset.BALANCED.supportingBlockFastPath);
     public static final Value<Boolean> ITEM_MERGE_FAST_PATH = new Value<>(NephritisPreset.BALANCED.itemMergeFastPath);
     public static final Value<Boolean> CUBE_COLLISION_FAST_PATH = new Value<>(NephritisPreset.BALANCED.cubeCollisionFastPath);
+    public static final Value<Boolean> FAST_EXPLOSIONS = new Value<>(NephritisPreset.BALANCED.fastExplosions);
+    public static final Value<Boolean> GALE_OPTIMIZATIONS = new Value<>(NephritisPreset.BALANCED.galeOptimizations);
 
     public static final Value<Boolean> DAB_ENABLED = new Value<>(NephritisPreset.BALANCED.dabEnabled);
     public static final Value<Integer> DAB_START_DISTANCE = new Value<>(NephritisPreset.BALANCED.dabStartDistance);
@@ -153,6 +157,8 @@ public final class NephritisConfig {
             SUPPORTING_BLOCK_FAST_PATH.set(parseBool(values.get("entities.supportingBlockFastPath"), NephritisPreset.BALANCED.supportingBlockFastPath));
             ITEM_MERGE_FAST_PATH.set(parseBool(values.get("entities.itemMergeFastPath"), NephritisPreset.BALANCED.itemMergeFastPath));
             CUBE_COLLISION_FAST_PATH.set(parseBool(values.get("entities.cubeCollisionFastPath"), NephritisPreset.BALANCED.cubeCollisionFastPath));
+            FAST_EXPLOSIONS.set(parseBool(values.get("entities.fastExplosions"), NephritisPreset.BALANCED.fastExplosions));
+            GALE_OPTIMIZATIONS.set(parseBool(values.get("entities.galeOptimizations"), NephritisPreset.BALANCED.galeOptimizations));
             DAB_ENABLED.set(parseBool(values.get("entities.dabEnabled"), NephritisPreset.BALANCED.dabEnabled));
             DAB_START_DISTANCE.set(clampInt(parseInt(values.get("entities.dabStartDistance"), NephritisPreset.BALANCED.dabStartDistance), 12, 64));
             DAB_MAX_TICK_FREQ.set(clampInt(parseInt(values.get("entities.dabMaxTickFreq"), NephritisPreset.BALANCED.dabMaxTickFreq), 2, 40));
@@ -231,6 +237,12 @@ public final class NephritisConfig {
         if (!respectSystemProperties || !hasProp("nephritis.entity.cubecollision")) {
             CubeCollisionFastPath.setEnabled(CUBE_COLLISION_FAST_PATH.get());
         }
+        if (!respectSystemProperties || !ExplosionOptimizer.hasExplicitProperty()) {
+            ExplosionOptimizer.setEnabled(FAST_EXPLOSIONS.get());
+        }
+        if (!respectSystemProperties || !GaleOptimizations.hasExplicitProperty()) {
+            GaleOptimizations.setEnabled(GALE_OPTIMIZATIONS.get());
+        }
         if (!respectSystemProperties || !hasProp("nephritis.entity.dab")) {
             DynamicAiThrottle.setEnabled(DAB_ENABLED.get());
         }
@@ -268,6 +280,8 @@ public final class NephritisConfig {
         SUPPORTING_BLOCK_FAST_PATH.set(preset.supportingBlockFastPath);
         ITEM_MERGE_FAST_PATH.set(preset.itemMergeFastPath);
         CUBE_COLLISION_FAST_PATH.set(preset.cubeCollisionFastPath);
+        FAST_EXPLOSIONS.set(preset.fastExplosions);
+        GALE_OPTIMIZATIONS.set(preset.galeOptimizations);
         DAB_ENABLED.set(preset.dabEnabled);
         DAB_START_DISTANCE.set(preset.dabStartDistance);
         DAB_MAX_TICK_FREQ.set(preset.dabMaxTickFreq);
@@ -299,6 +313,8 @@ public final class NephritisConfig {
         SUPPORTING_BLOCK_FAST_PATH.set(SupportingBlockFastPath.isEnabled());
         ITEM_MERGE_FAST_PATH.set(ItemMergeFastPath.isEnabled());
         CUBE_COLLISION_FAST_PATH.set(CubeCollisionFastPath.isEnabled());
+        FAST_EXPLOSIONS.set(ExplosionOptimizer.isEnabled());
+        GALE_OPTIMIZATIONS.set(GaleOptimizations.isEnabled());
         DAB_ENABLED.set(DynamicAiThrottle.isEnabled());
         DAB_START_DISTANCE.set(DynamicAiThrottle.getStartDistance());
         DAB_MAX_TICK_FREQ.set(DynamicAiThrottle.getMaxTickFreq());
@@ -340,6 +356,8 @@ public final class NephritisConfig {
             sb.append("supportingBlockFastPath = ").append(SUPPORTING_BLOCK_FAST_PATH.get()).append('\n');
             sb.append("itemMergeFastPath = ").append(ITEM_MERGE_FAST_PATH.get()).append('\n');
             sb.append("cubeCollisionFastPath = ").append(CUBE_COLLISION_FAST_PATH.get()).append('\n');
+            sb.append("fastExplosions = ").append(FAST_EXPLOSIONS.get()).append('\n');
+            sb.append("galeOptimizations = ").append(GALE_OPTIMIZATIONS.get()).append('\n');
             sb.append("dabEnabled = ").append(DAB_ENABLED.get()).append('\n');
             sb.append("dabStartDistance = ").append(DAB_START_DISTANCE.get()).append('\n');
             sb.append("dabMaxTickFreq = ").append(DAB_MAX_TICK_FREQ.get()).append("\n\n");
@@ -395,6 +413,8 @@ public final class NephritisConfig {
             && SUPPORTING_BLOCK_FAST_PATH.get() == p.supportingBlockFastPath
             && ITEM_MERGE_FAST_PATH.get() == p.itemMergeFastPath
             && CUBE_COLLISION_FAST_PATH.get() == p.cubeCollisionFastPath
+            && FAST_EXPLOSIONS.get() == p.fastExplosions
+            && GALE_OPTIMIZATIONS.get() == p.galeOptimizations
             && DAB_ENABLED.get() == p.dabEnabled
             && DAB_START_DISTANCE.get() == p.dabStartDistance
             && DAB_MAX_TICK_FREQ.get() == p.dabMaxTickFreq
@@ -415,12 +435,13 @@ public final class NephritisConfig {
             onOff(JpsPathEngine.isAsyncPathfinding()), onOff(JpsPathEngine.isDistanceLod()),
             JpsPathEngine.getGoalFieldSlots(), JpsPathEngine.getGoalFieldMaxNodes()));
         lines.add(String.format(Locale.ROOT,
-            "  Entities: cramming=%s (native=%s), entityQuery=%s (candidates=%s), colliderSkip=%s, sensing=%s, fluidSkip=%s, supportFast=%s, itemMerge=%s, cubeCollide=%s",
+            "  Entities: cramming=%s (native=%s), entityQuery=%s (candidates=%s), colliderSkip=%s, sensing=%s, fluidSkip=%s, supportFast=%s, itemMerge=%s, cubeCollide=%s, explosions=%s, gale=%s",
             onOff(CrammingDispatcher.isEnabled()), onOff(CrammingDispatcher.isNativePreferred()),
             onOff(EntityQueryIndex.isEnabled()), onOff(EntityQueryIndex.isCandidatesEnabled()),
             onOff(ColliderSkip.isEnabled()), onOff(SensingCache.isEnabled()),
             onOff(FluidCheckSkip.isEnabled()), onOff(SupportingBlockFastPath.isEnabled()),
-            onOff(ItemMergeFastPath.isEnabled()), onOff(CubeCollisionFastPath.isEnabled())));
+            onOff(ItemMergeFastPath.isEnabled()), onOff(CubeCollisionFastPath.isEnabled()),
+            onOff(ExplosionOptimizer.isEnabled()), onOff(GaleOptimizations.isEnabled())));
         lines.add(String.format(Locale.ROOT,
             "  AI & Compat: dab=%s (startDist=%d, maxFreq=%d), logMonitors=%s, lithiumCompat=%s",
             onOff(DynamicAiThrottle.isEnabled()), DynamicAiThrottle.getStartDistance(), DynamicAiThrottle.getMaxTickFreq(),

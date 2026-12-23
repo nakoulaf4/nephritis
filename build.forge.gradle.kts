@@ -73,7 +73,7 @@ tasks.named<ProcessResources>("processResources") {
         "loader_range" to loaderRange,
         "java_compat" to "JAVA_$javaVer",
         "refmap_line" to "\"refmap\": \"nephritis.refmap.json\",",
-        "extra_mixins" to ",\n    \"LevelChunkSectionFluidMixin\",\n    \"EntityFluidSkipMixin\",\n    \"ForgeHopperExtractHintMixin\""
+        "extra_mixins" to ",\n    \"LevelChunkSectionFluidMixin\",\n    \"EntityFluidSkipMixin\",\n    \"ForgeHopperExtractHintMixin\",\n    \"explosion.ExplosionAccessor\",\n    \"explosion.ExplosionRaycastMixin\",\n    \"explosion.ExplosionLithiumBridgeMixin\",\n    \"explosion.ExplosionSeenMixin\""
     )
     inputs.properties(props)
     exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")

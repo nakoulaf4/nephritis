@@ -12,6 +12,8 @@ import me.nakoulaf4.nephritis.entity.ItemMergeFastPath;
 import me.nakoulaf4.nephritis.entity.SensingCache;
 import me.nakoulaf4.nephritis.entity.CubeCollisionFastPath;
 import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
+import me.nakoulaf4.nephritis.explosion.ExplosionOptimizer;
+import me.nakoulaf4.nephritis.gale.GaleOptimizations;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
 import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
@@ -201,7 +203,7 @@ public final class NephritisConfigScreen extends Screen {
                 "Skip ItemEntity#mergeWithNeighbours when no other ItemEntity is within 0.5 blocks.",
                 v -> { draft.itemMergeFastPath = v; init(); });
             addToggle(col2, row0 + rowStep * 4, colW, "Distance AI (DAB)", draft.dabEnabled,
-                "Throttle mob AI (GoalSelector & Brain) far from players on a quadratic distance curve.",
+                "Slow down distant mob AI decisions while keeping movement, swimming, and mob farms active.",
                 v -> { draft.dabEnabled = v; init(); });
 
         } else {
@@ -249,6 +251,9 @@ public final class NephritisConfigScreen extends Screen {
             addToggle(col1, row0 + rowStep * 4, colW, "Cube Collide FastPath", draft.cubeCollisionFastPath,
                 "Primitive full-cube Entity#collide solver without VoxelShape allocations.",
                 v -> { draft.cubeCollisionFastPath = v; init(); });
+            addToggle(col2, row0 + rowStep * 4, colW, "Fast Explosions", draft.fastExplosions,
+                "Bit-exact OptiTNT explosion raycast & exposure optimizer (same blocks, order, RNG, and damage).",
+                v -> { draft.fastExplosions = v; init(); });
         }
 
         int footerY = this.height - 26;
@@ -541,6 +546,8 @@ public final class NephritisConfigScreen extends Screen {
         boolean supportingBlockFastPath;
         boolean itemMergeFastPath;
         boolean cubeCollisionFastPath;
+        boolean fastExplosions;
+        boolean galeOptimizations;
 
         boolean dabEnabled;
         int dabStartDistance;
@@ -575,6 +582,8 @@ public final class NephritisConfigScreen extends Screen {
             d.supportingBlockFastPath = SupportingBlockFastPath.isEnabled();
             d.itemMergeFastPath = ItemMergeFastPath.isEnabled();
             d.cubeCollisionFastPath = CubeCollisionFastPath.isEnabled();
+            d.fastExplosions = ExplosionOptimizer.isEnabled();
+            d.galeOptimizations = GaleOptimizations.isEnabled();
 
             d.dabEnabled = DynamicAiThrottle.isEnabled();
             d.dabStartDistance = DynamicAiThrottle.getStartDistance();
@@ -609,6 +618,8 @@ public final class NephritisConfigScreen extends Screen {
             supportingBlockFastPath = p.supportingBlockFastPath;
             itemMergeFastPath = p.itemMergeFastPath;
             cubeCollisionFastPath = p.cubeCollisionFastPath;
+            fastExplosions = p.fastExplosions;
+            galeOptimizations = p.galeOptimizations;
             dabEnabled = p.dabEnabled;
             dabStartDistance = p.dabStartDistance;
             dabMaxTickFreq = p.dabMaxTickFreq;
@@ -639,6 +650,8 @@ public final class NephritisConfigScreen extends Screen {
                     && supportingBlockFastPath == p.supportingBlockFastPath
                     && itemMergeFastPath == p.itemMergeFastPath
                     && cubeCollisionFastPath == p.cubeCollisionFastPath
+                    && fastExplosions == p.fastExplosions
+                    && galeOptimizations == p.galeOptimizations
                     && dabEnabled == p.dabEnabled
                     && dabStartDistance == p.dabStartDistance
                     && dabMaxTickFreq == p.dabMaxTickFreq
@@ -673,6 +686,8 @@ public final class NephritisConfigScreen extends Screen {
                 NephritisConfig.SUPPORTING_BLOCK_FAST_PATH.set(supportingBlockFastPath);
                 NephritisConfig.ITEM_MERGE_FAST_PATH.set(itemMergeFastPath);
                 NephritisConfig.CUBE_COLLISION_FAST_PATH.set(cubeCollisionFastPath);
+                NephritisConfig.FAST_EXPLOSIONS.set(fastExplosions);
+                NephritisConfig.GALE_OPTIMIZATIONS.set(galeOptimizations);
                 NephritisConfig.DAB_ENABLED.set(dabEnabled);
                 NephritisConfig.DAB_START_DISTANCE.set(dabStartDistance);
                 NephritisConfig.DAB_MAX_TICK_FREQ.set(dabMaxTickFreq);
@@ -703,6 +718,8 @@ public final class NephritisConfigScreen extends Screen {
                 SupportingBlockFastPath.setEnabled(supportingBlockFastPath);
                 ItemMergeFastPath.setEnabled(itemMergeFastPath);
                 CubeCollisionFastPath.setEnabled(cubeCollisionFastPath);
+                ExplosionOptimizer.setEnabled(fastExplosions);
+                GaleOptimizations.setEnabled(galeOptimizations);
                 DynamicAiThrottle.setEnabled(dabEnabled);
                 DynamicAiThrottle.setStartDistance(dabStartDistance);
                 DynamicAiThrottle.setMaxTickFreq(dabMaxTickFreq);

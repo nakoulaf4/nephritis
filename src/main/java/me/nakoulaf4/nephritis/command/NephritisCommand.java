@@ -12,6 +12,8 @@ import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
 import me.nakoulaf4.nephritis.entity.ItemMergeFastPath;
 import me.nakoulaf4.nephritis.entity.SensingCache;
 import me.nakoulaf4.nephritis.entity.SupportingBlockFastPath;
+import me.nakoulaf4.nephritis.explosion.ExplosionOptimizer;
+import me.nakoulaf4.nephritis.gale.GaleOptimizations;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
 import me.nakoulaf4.nephritis.monitor.StatusReport;
@@ -77,6 +79,17 @@ public final class NephritisCommand {
                 .then(Commands.literal("on").executes(ctx -> itemMergeToggle(ctx.getSource(), true)))
                 .then(Commands.literal("off").executes(ctx -> itemMergeToggle(ctx.getSource(), false)))
                 .then(Commands.literal("status").executes(ctx -> itemMergeStatus(ctx.getSource()))))
+            .then(Commands.literal("explosions")
+                .then(Commands.literal("on").executes(ctx -> explosionsToggle(ctx.getSource(), true)))
+                .then(Commands.literal("off").executes(ctx -> explosionsToggle(ctx.getSource(), false)))
+                .then(Commands.literal("status").executes(ctx -> explosionsStatus(ctx.getSource())))
+                .then(Commands.literal("verify")
+                    .then(Commands.literal("on").executes(ctx -> explosionsVerify(ctx.getSource(), true)))
+                    .then(Commands.literal("off").executes(ctx -> explosionsVerify(ctx.getSource(), false)))))
+            .then(Commands.literal("gale")
+                .then(Commands.literal("on").executes(ctx -> galeToggle(ctx.getSource(), true)))
+                .then(Commands.literal("off").executes(ctx -> galeToggle(ctx.getSource(), false)))
+                .then(Commands.literal("status").executes(ctx -> galeStatus(ctx.getSource()))))
             .then(Commands.literal("dab")
                 .then(Commands.literal("on").executes(ctx -> dabToggle(ctx.getSource(), true)))
                 .then(Commands.literal("off").executes(ctx -> dabToggle(ctx.getSource(), false)))
@@ -160,6 +173,34 @@ public final class NephritisCommand {
     private static int itemMergeStatus(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("Nephritis item merge fast-skip: " + ItemMergeFastPath.status()), false);
         return ItemMergeFastPath.isEnabled() ? 1 : 0;
+    }
+
+    private static int explosionsToggle(CommandSourceStack source, boolean value) {
+        ExplosionOptimizer.setEnabled(value);
+        source.sendSuccess(() -> Component.literal("Nephritis explosions: " + ExplosionOptimizer.status()), true);
+        return 1;
+    }
+
+    private static int explosionsVerify(CommandSourceStack source, boolean value) {
+        ExplosionOptimizer.setVerify(value);
+        source.sendSuccess(() -> Component.literal("Nephritis explosions: " + ExplosionOptimizer.status()), true);
+        return 1;
+    }
+
+    private static int explosionsStatus(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("Nephritis explosions: " + ExplosionOptimizer.status()), false);
+        return ExplosionOptimizer.isEnabled() ? 1 : 0;
+    }
+
+    private static int galeToggle(CommandSourceStack source, boolean value) {
+        GaleOptimizations.setEnabled(value);
+        source.sendSuccess(() -> Component.literal("Nephritis Gale optimizations: " + GaleOptimizations.status()), true);
+        return 1;
+    }
+
+    private static int galeStatus(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("Nephritis Gale optimizations: " + GaleOptimizations.status()), false);
+        return GaleOptimizations.isEnabled() ? 1 : 0;
     }
 
     private static int dabToggle(CommandSourceStack source, boolean value) {

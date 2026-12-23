@@ -62,6 +62,20 @@ val extraMixinsList = buildList {
         add("LevelChunkSectionFluidMixin")
         add("EntityFluidSkipMixin")
     }
+    if (mcVersion == "1.21.1") {
+        add("explosion.PrimedTntAccessor")
+        add("explosion.ExplosionAccessor")
+        add("explosion.ExplosionRaycastMixin")
+        add("explosion.ExplosionLithiumBridgeMixin")
+        add("explosion.ExplosionSeenMixin")
+        add("explosion.ExplosionDamageCalcMixin")
+        add("explosion.ExplosionSeenDedupeMixin")
+        add("gale.MobSensorMixin")
+    } else {
+        add("explosion.PrimedTntAccessor")
+        add("explosion.ServerExplosionMixin")
+        add("gale.MobSensorMixin")
+    }
 }
 
 tasks.named<ProcessResources>("processResources") {

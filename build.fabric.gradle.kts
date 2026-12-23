@@ -85,7 +85,7 @@ tasks.named<ProcessResources>("processResources") {
         "java_compat" to "JAVA_$javaVer",
         "java_version" to javaVer.toString(),
         "refmap_line" to "",
-        "extra_mixins" to ""
+        "extra_mixins" to ",\n    \"explosion.PrimedTntAccessor\",\n    \"explosion.ServerExplosionMixin\",\n    \"gale.MobSensorMixin\""
     )
     inputs.properties(props)
     exclude("META-INF/mods.toml", "META-INF/neoforge.mods.toml")

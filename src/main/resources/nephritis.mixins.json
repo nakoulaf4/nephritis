@@ -45,7 +45,26 @@
     "LootableContainerExtractHintMixin",
     "LevelPathLogMixin",
     "LevelChunkPathChangeMixin",
-    "PathFinderMixin"${extra_mixins}
+    "PathFinderMixin",
+    "explosion.BlockBehaviourAccessor",
+    "explosion.EntityBasedCalcAccessor",
+    "explosion.LegacyRandomAccessor",
+    "explosion.ExplosionChunkEpochMixin",
+    "explosion.ExplosionBlockEntityEpochMixin",
+    "gale.TagKeyMixin",
+    "gale.HolderReferenceTagMixin",
+    "gale.MobDespawnMixin",
+    "gale.EntitySpeedFactorMixin",
+    "gale.TargetingConditionsMixin",
+    "gale.LivingEntityEffectsMixin",
+    "gale.EnderManTeleportMixin",
+    "gale.NearestVisibleMixin",
+    "gale.EntityGetterNearestPlayerMixin",
+    "gale.BiomeManagerMixin",
+    "gale.ShufflingListAccessor",
+    "gale.GateBehaviorMixin",
+    "gale.SecondaryPoiSensorMixin",
+    "gale.CubePointRangeMixin"${extra_mixins}
   ],
   "injectors": {
     "defaultRequire": 1

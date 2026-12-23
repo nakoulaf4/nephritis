@@ -6,33 +6,33 @@ public enum NephritisPreset {
     BALANCED(
         "balanced",
         "Balanced",
-        "Recommended default: Rust/JNI cramming, JPS + async GoalField (16 slots), Sensing/Fluid/Support/ItemMerge fast-paths.",
+        "Recommended default: Rust/JNI cramming, JPS + async GoalField (16 slots), bit-exact Explosions, Sensing/Fluid/Support/ItemMerge fast-paths.",
         true, 1.5, true, true, 600,
         true, true, true, false, 16, 2500,
         true, true, true, false, true,
-        true, true, true, true, true,
+        true, true, true, true, true, true, true,
         false, 24, 20,
         false, "auto"
     ),
     MAX_PERFORMANCE(
         "max_performance",
         "Max Perf",
-        "Maximum TPS for high-entity worlds: async GoalField (24 slots), Distance LOD, DAB, EntityQuery candidates.",
+        "Maximum TPS for high-entity worlds: async GoalField (24 slots), Distance LOD, slowdown DAB, bit-exact Explosions, Gale opts, EntityQuery candidates.",
         true, 1.5, true, true, 1200,
         true, true, true, true, 24, 3500,
         true, true, true, true, true,
-        true, true, true, true, true,
+        true, true, true, true, true, true, true,
         true, 24, 20,
         false, "auto"
     ),
     VANILLA_SAFE(
         "vanilla_safe",
         "Vanilla Safe",
-        "Strict optimal pathfinding (weight=1.0), sync reachable-only GoalField (8 slots), exact Fluid/Support/ItemMerge fast-paths.",
+        "Strict optimal pathfinding (weight=1.0), sync reachable-only GoalField (8 slots), bit-exact Explosions, Gale opts & Fluid/Support/ItemMerge fast-paths.",
         true, 1.0, true, true, 400,
         true, false, false, false, 8, 1500,
         true, true, true, false, true,
-        false, true, true, true, true,
+        false, true, true, true, true, true, true,
         false, 24, 20,
         false, "auto"
     ),
@@ -43,7 +43,7 @@ public enum NephritisPreset {
         true, 1.25, false, true, 300,
         false, false, false, false, 4, 1500,
         true, true, false, false, false,
-        false, false, false, false, false,
+        false, false, false, false, false, false, false,
         false, 24, 20,
         false, "auto"
     ),
@@ -54,7 +54,7 @@ public enum NephritisPreset {
         true, 1.5, true, true, 600,
         true, true, true, false, 16, 2500,
         true, true, true, false, true,
-        true, true, true, true, true,
+        true, true, true, true, true, true, true,
         false, 24, 20,
         false, "auto"
     );
@@ -86,6 +86,8 @@ public enum NephritisPreset {
     public final boolean supportingBlockFastPath;
     public final boolean itemMergeFastPath;
     public final boolean cubeCollisionFastPath;
+    public final boolean fastExplosions;
+    public final boolean galeOptimizations;
 
     public final boolean dabEnabled;
     public final int dabStartDistance;
@@ -103,7 +105,7 @@ public enum NephritisPreset {
         boolean crammingEnabled, boolean crammingNative, boolean entityQueryCache,
         boolean entityQueryCandidates, boolean colliderSkip,
         boolean sensingCache, boolean fluidCheckSkip, boolean supportingBlockFastPath,
-        boolean itemMergeFastPath, boolean cubeCollisionFastPath,
+        boolean itemMergeFastPath, boolean cubeCollisionFastPath, boolean fastExplosions, boolean galeOptimizations,
         boolean dabEnabled, int dabStartDistance, int dabMaxTickFreq,
         boolean logMonitors, String lithiumCompat
     ) {
@@ -131,6 +133,8 @@ public enum NephritisPreset {
         this.supportingBlockFastPath = supportingBlockFastPath;
         this.itemMergeFastPath = itemMergeFastPath;
         this.cubeCollisionFastPath = cubeCollisionFastPath;
+        this.fastExplosions = fastExplosions;
+        this.galeOptimizations = galeOptimizations;
         this.dabEnabled = dabEnabled;
         this.dabStartDistance = dabStartDistance;
         this.dabMaxTickFreq = dabMaxTickFreq;
