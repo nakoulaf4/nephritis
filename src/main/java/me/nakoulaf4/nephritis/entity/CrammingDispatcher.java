@@ -26,7 +26,8 @@ public final class CrammingDispatcher {
     private static volatile boolean preferNative = true;
     private static volatile String deferredTo;
 
-    private static final int MAX_ENTITIES = 2048;
+    private static final int INITIAL_CAPACITY = 2048;
+    private static final int MAX_ENTITIES = 65536;
     private static final int BRUTE_FORCE_THRESHOLD = 16;
     private static final double MIN_CONTACT = 0.01D;
     private static final double PUSH_SCALE = 0.05D;
@@ -36,14 +37,14 @@ public final class CrammingDispatcher {
     private static final int IN_STRIDE = 8;
     private static final int OUT_STRIDE = 4;
 
-    private static final List<Mob> MOBS = new ArrayList<>(MAX_ENTITIES);
+    private static final List<Mob> MOBS = new ArrayList<>(INITIAL_CAPACITY);
     private static final Long2ObjectOpenHashMap<IntArrayList> CELLS = new Long2ObjectOpenHashMap<>();
-    private static final ArrayList<Input> INPUTS = new ArrayList<>(MAX_ENTITIES);
-    private static final double[] ACCUM_DX = new double[MAX_ENTITIES];
-    private static final double[] ACCUM_DZ = new double[MAX_ENTITIES];
-    private static final int[] CROWDED = new int[MAX_ENTITIES];
-    private static final double[] NATIVE_REQUEST = new double[MAX_ENTITIES * IN_STRIDE];
-    private static final double[] NATIVE_RESULT = new double[MAX_ENTITIES * OUT_STRIDE];
+    private static final ArrayList<Input> INPUTS = new ArrayList<>(INITIAL_CAPACITY);
+    private static double[] accumDx = new double[INITIAL_CAPACITY];
+    private static double[] accumDz = new double[INITIAL_CAPACITY];
+    private static int[] crowded = new int[INITIAL_CAPACITY];
+    private static double[] nativeRequest = new double[INITIAL_CAPACITY * IN_STRIDE];
+    private static double[] nativeResult = new double[INITIAL_CAPACITY * OUT_STRIDE];
 
     private static final ConcurrentHashMap<ServerLevel, TickState> TICK_STATES = new ConcurrentHashMap<>();
     private static final IdentityHashMap<ServerLevel, WorldMobs> TRACKED_MOBS = new IdentityHashMap<>();
@@ -166,15 +167,16 @@ public final class CrammingDispatcher {
                 return false;
             }
 
-            java.util.Arrays.fill(ACCUM_DX, 0, count, 0.0D);
-            java.util.Arrays.fill(ACCUM_DZ, 0, count, 0.0D);
-            java.util.Arrays.fill(CROWDED, 0, count, 0);
+            ensureCapacity(count);
+            java.util.Arrays.fill(accumDx, 0, count, 0.0D);
+            java.util.Arrays.fill(accumDz, 0, count, 0.0D);
+            java.util.Arrays.fill(crowded, 0, count, 0);
 
             boolean nativeRan = false;
             if (preferNative && NativeBridge.isAvailable()) {
                 try {
                     buildNativeInputDirect(count);
-                    NativeBridge.compute(NATIVE_REQUEST, NATIVE_RESULT, count);
+                    NativeBridge.compute(nativeRequest, nativeResult, count);
                     validateNativeResults(count);
                     readNativeResults(count);
                     diagNative++;
@@ -222,8 +224,8 @@ public final class CrammingDispatcher {
         final boolean pacePush = me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin.network().pacePushedMobs();
         for (int i = 0; i < count; i++) {
             Mob mob = MOBS.get(i);
-            double dx = ACCUM_DX[i];
-            double dz = ACCUM_DZ[i];
+            double dx = accumDx[i];
+            double dz = accumDz[i];
             if (dx != 0.0D || dz != 0.0D) {
                 boolean pace = pacePush && me.nakoulaf4.nephritis.network.MobTrafficControl.shouldPaceMobPush(mob);
                 //? if >=1.21.11 {
@@ -237,7 +239,7 @@ public final class CrammingDispatcher {
                 //? }
                 pushed++;
             }
-            if (maxCramming > 0 && CROWDED[i] > maxCramming - 1 && mob.getRandom().nextInt(4) == 0) {
+            if (maxCramming > 0 && crowded[i] > maxCramming - 1 && mob.getRandom().nextInt(4) == 0) {
                 //? if >=1.21.4 {
                 /*mob.hurtServer(world, world.damageSources().cramming(), 6.0F);
                 *///? } else {
@@ -258,7 +260,22 @@ public final class CrammingDispatcher {
         }
     }
 
+    private static void ensureCapacity(int count) {
+        int cap = accumDx.length;
+        if (count <= cap) return;
+        int next = cap;
+        while (next < count && next < MAX_ENTITIES) {
+            next = Math.min(MAX_ENTITIES, next << 1);
+        }
+        accumDx = new double[next];
+        accumDz = new double[next];
+        crowded = new int[next];
+        nativeRequest = new double[next * IN_STRIDE];
+        nativeResult = new double[next * OUT_STRIDE];
+    }
+
     private static void buildNativeInputDirect(int count) {
+        final double[] req = nativeRequest;
         for (int i = 0; i < count; i++) {
             Mob mob = MOBS.get(i);
             AABB box = mob.getBoundingBox();
@@ -271,14 +288,14 @@ public final class CrammingDispatcher {
             int id = mob.getId();
             int rootId = passenger && mob.getRootVehicle() != null ? mob.getRootVehicle().getId() : id;
             int b = i * IN_STRIDE;
-            NATIVE_REQUEST[b] = id;
-            NATIVE_REQUEST[b + 1] = flags;
-            NATIVE_REQUEST[b + 2] = mob.getX();
-            NATIVE_REQUEST[b + 3] = mob.getZ();
-            NATIVE_REQUEST[b + 4] = (box.maxX - box.minX) * 0.5D;
-            NATIVE_REQUEST[b + 5] = box.minY;
-            NATIVE_REQUEST[b + 6] = box.maxY;
-            NATIVE_REQUEST[b + 7] = rootId;
+            req[b] = id;
+            req[b + 1] = flags;
+            req[b + 2] = mob.getX();
+            req[b + 3] = mob.getZ();
+            req[b + 4] = (box.maxX - box.minX) * 0.5D;
+            req[b + 5] = box.minY;
+            req[b + 6] = box.maxY;
+            req[b + 7] = rootId;
         }
     }
 
@@ -304,28 +321,34 @@ public final class CrammingDispatcher {
     }
 
     private static void validateNativeResults(int count) {
+        final double[] res = nativeResult;
         for (int i = 0; i < count * OUT_STRIDE; i++) {
-            if (!Double.isFinite(NATIVE_RESULT[i])) {
+            if (!Double.isFinite(res[i])) {
                 throw new IllegalStateException("Native cramming returned a non-finite value at index " + i);
             }
         }
+        final double maxImpulse = Math.max(128.0D, count * 0.1D);
         for (int i = 0; i < count; i++) {
-            double dx = NATIVE_RESULT[i * OUT_STRIDE + 1];
-            double dz = NATIVE_RESULT[i * OUT_STRIDE + 2];
-            double crowded = NATIVE_RESULT[i * OUT_STRIDE + 3];
-            if (Math.abs(dx) > 128.0D || Math.abs(dz) > 128.0D
-                || crowded < 0.0D || crowded > count) {
+            double dx = res[i * OUT_STRIDE + 1];
+            double dz = res[i * OUT_STRIDE + 2];
+            double c = res[i * OUT_STRIDE + 3];
+            if (Math.abs(dx) > maxImpulse || Math.abs(dz) > maxImpulse
+                || c < 0.0D || c > count) {
                 throw new IllegalStateException("Native cramming returned implausible output for entity index " + i);
             }
         }
     }
 
     private static void readNativeResults(int count) {
+        final double[] res = nativeResult;
+        final double[] outDx = accumDx;
+        final double[] outDz = accumDz;
+        final int[] outCrowded = crowded;
         for (int i = 0; i < count; i++) {
             int b = i * OUT_STRIDE;
-            ACCUM_DX[i] = NATIVE_RESULT[b + 1] * VANILLA_PAIR_FACTOR;
-            ACCUM_DZ[i] = NATIVE_RESULT[b + 2] * VANILLA_PAIR_FACTOR;
-            CROWDED[i] = (int) NATIVE_RESULT[b + 3];
+            outDx[i] = res[b + 1] * VANILLA_PAIR_FACTOR;
+            outDz[i] = res[b + 2] * VANILLA_PAIR_FACTOR;
+            outCrowded[i] = (int) res[b + 3];
         }
     }
 
@@ -367,8 +390,8 @@ public final class CrammingDispatcher {
         if (Math.abs(dx) >= halfSum || Math.abs(dz) >= halfSum) return;
         if (!(a.minY < b.maxY && b.minY < a.maxY)) return;
 
-        if (b.pushable && !b.passenger) CROWDED[i]++;
-        if (a.pushable && !a.passenger) CROWDED[j]++;
+        if (b.pushable && !b.passenger) crowded[i]++;
+        if (a.pushable && !a.passenger) crowded[j]++;
 
         final double f = Math.max(Math.abs(dx), Math.abs(dz));
         if (f < MIN_CONTACT) return;
@@ -380,12 +403,12 @@ public final class CrammingDispatcher {
         final double pushDz = en * g * PUSH_SCALE * VANILLA_PAIR_FACTOR;
 
         if (a.pushable && !a.vehicle) {
-            ACCUM_DX[i] -= pushDx;
-            ACCUM_DZ[i] -= pushDz;
+            accumDx[i] -= pushDx;
+            accumDz[i] -= pushDz;
         }
         if (b.pushable && !b.vehicle) {
-            ACCUM_DX[j] += pushDx;
-            ACCUM_DZ[j] += pushDz;
+            accumDx[j] += pushDx;
+            accumDz[j] += pushDz;
         }
     }
 
@@ -421,6 +444,13 @@ public final class CrammingDispatcher {
         MOBS.clear();
         INPUTS.clear();
         CELLS.clear();
+        if (accumDx.length > INITIAL_CAPACITY) {
+            accumDx = new double[INITIAL_CAPACITY];
+            accumDz = new double[INITIAL_CAPACITY];
+            crowded = new int[INITIAL_CAPACITY];
+            nativeRequest = new double[INITIAL_CAPACITY * IN_STRIDE];
+            nativeResult = new double[INITIAL_CAPACITY * OUT_STRIDE];
+        }
     }
 
     private static TickState tickState(ServerLevel world) {

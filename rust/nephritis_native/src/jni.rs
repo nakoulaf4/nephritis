@@ -93,7 +93,9 @@ pub unsafe extern "system" fn Java_me_nakoulaf4_nephritis_nativebridge_RustJniNa
     let n = count as usize;
     let Some(req_len) = get_array_length(env, request) else { return; };
     let Some(res_len) = get_array_length(env, result) else { return; };
-    if req_len < n * STRIDE_IN || res_len < n * STRIDE_OUT {
+    let Some(need_req) = n.checked_mul(STRIDE_IN) else { return; };
+    let Some(need_res) = n.checked_mul(STRIDE_OUT) else { return; };
+    if req_len < need_req || res_len < need_res {
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| {

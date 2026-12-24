@@ -10,8 +10,8 @@ pub(crate) const FLAG_VEHICLE: u32 = 1 << 1;
 pub(crate) const FLAG_PASSENGER: u32 = 1 << 2;
 pub(crate) const FLAG_NO_PHYSICS: u32 = 1 << 3;
 
-pub(crate) const MAX_ENTITIES: usize = 2048;
-const BUCKETS: usize = 8192;
+pub(crate) const MAX_ENTITIES: usize = 65_536;
+const MIN_BUCKETS: usize = 8192;
 pub(crate) const MIN_CONTACT: f64 = 0.01;
 pub(crate) const PUSH_SCALE: f64 = 0.05;
 pub(crate) const MIN_CELL_SIZE: f64 = 2.0;
@@ -29,14 +29,14 @@ impl CellEntry {
 }
 
 #[inline]
-fn hash_key(key: i64) -> usize {
+fn hash_key(key: i64, mask: usize) -> usize {
     let mut x = key as u64;
     x ^= x >> 33;
     x = x.wrapping_mul(0xff51afd7ed558ccdu64);
     x ^= x >> 33;
     x = x.wrapping_mul(0xc4ceb9fe1a85ec53u64);
     x ^= x >> 33;
-    x as usize & (BUCKETS - 1)
+    x as usize & mask
 }
 
 #[inline]
@@ -44,9 +44,11 @@ fn cell_key(x: i32, z: i32) -> i64 {
     ((z as i64) << 32) ^ (x as u32 as i64)
 }
 
-fn find_cell(cells: &mut [CellEntry; BUCKETS], key: i64, create: bool) -> Option<usize> {
-    let mut slot = hash_key(key);
-    for _ in 0..BUCKETS {
+fn find_cell(cells: &mut [CellEntry], key: i64, create: bool) -> Option<usize> {
+    let len = cells.len();
+    let mask = len - 1;
+    let mut slot = hash_key(key, mask);
+    for _ in 0..len {
         let cell = cells[slot];
         if cell.head == -1 {
             if !create {
@@ -58,7 +60,7 @@ fn find_cell(cells: &mut [CellEntry; BUCKETS], key: i64, create: bool) -> Option
         if cell.key == key {
             return Some(slot);
         }
-        slot = (slot + 1) & (BUCKETS - 1);
+        slot = (slot + 1) & mask;
     }
     None
 }
@@ -127,8 +129,9 @@ pub(crate) fn cramming_scalar(input: &[f64], output: &mut [f64], n: usize) {
     }
     let cell_size = (2.0 * max_half).max(MIN_CELL_SIZE);
 
-    let mut cells = [CellEntry::EMPTY; BUCKETS];
-    let mut next = [-1i32; MAX_ENTITIES];
+    let buckets = n.saturating_mul(4).next_power_of_two().max(MIN_BUCKETS);
+    let mut cells = vec![CellEntry::EMPTY; buckets];
+    let mut next = vec![-1i32; n];
 
     for i in 0..n {
         if !is_valid_cramming_entity(input, i) {

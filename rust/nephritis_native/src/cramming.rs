@@ -5,7 +5,7 @@ use crate::simd::{self, Simd};
 use crate::{FLAG_NO_PHYSICS, FLAG_PASSENGER, FLAG_PUSHABLE, FLAG_VEHICLE};
 use crate::{MIN_CELL_SIZE, MIN_CONTACT, PUSH_SCALE, STRIDE_IN, STRIDE_OUT};
 
-const TABLE_SIZE: usize = 8192;
+const MIN_TABLE_SIZE: usize = 8192;
 
 const PAD: usize = 8;
 
@@ -35,17 +35,18 @@ struct Data {
     orig: Vec<u32>,
     cells: Vec<Cell>,
     table: Vec<i32>,
+    table_mask: usize,
 }
 
 #[inline]
-fn hash_cell(cx: i32, cz: i32) -> usize {
+fn hash_cell(cx: i32, cz: i32, mask: usize) -> usize {
     let mut x = ((cz as u32 as u64) << 32) | cx as u32 as u64;
     x ^= x >> 33;
     x = x.wrapping_mul(0xff51afd7ed558ccd);
     x ^= x >> 33;
     x = x.wrapping_mul(0xc4ceb9fe1a85ec53);
     x ^= x >> 33;
-    x as usize & (TABLE_SIZE - 1)
+    x as usize & mask
 }
 
 #[inline]
@@ -87,16 +88,18 @@ impl Data {
             return None;
         }
 
+        let table_size = live.saturating_mul(4).next_power_of_two().max(MIN_TABLE_SIZE);
+        let table_mask = table_size - 1;
         let mut cells: Vec<Cell> = Vec::new();
-        let mut table = vec![-1i32; TABLE_SIZE];
+        let mut table = vec![-1i32; table_size];
         let mut cell_of = vec![0u32; live];
         for (k, &id) in live_ids.iter().enumerate() {
             let b = id as usize * STRIDE_IN;
             let cx = cell_coord(input[b + 2], cell_size);
             let cz = cell_coord(input[b + 3], cell_size);
-            let mut slot = hash_cell(cx, cz);
+            let mut slot = hash_cell(cx, cz, table_mask);
             let mut found = None;
-            for _ in 0..TABLE_SIZE {
+            for _ in 0..table_size {
                 let entry = table[slot];
                 if entry < 0 {
                     break;
@@ -106,7 +109,7 @@ impl Data {
                     found = Some(entry as usize);
                     break;
                 }
-                slot = (slot + 1) & (TABLE_SIZE - 1);
+                slot = (slot + 1) & table_mask;
             }
             let index = match found {
                 Some(index) => index,
@@ -148,6 +151,7 @@ impl Data {
             orig: vec![0u32; len],
             cells,
             table,
+            table_mask,
         };
         for (k, &id) in live_ids.iter().enumerate() {
             let b = id as usize * STRIDE_IN;
@@ -170,8 +174,9 @@ impl Data {
     }
 
     fn find(&self, cx: i32, cz: i32) -> Option<Cell> {
-        let mut slot = hash_cell(cx, cz);
-        for _ in 0..TABLE_SIZE {
+        let len = self.table.len();
+        let mut slot = hash_cell(cx, cz, self.table_mask);
+        for _ in 0..len {
             let entry = self.table[slot];
             if entry < 0 {
                 return None;
@@ -180,7 +185,7 @@ impl Data {
             if c.cx == cx && c.cz == cz {
                 return Some(c);
             }
-            slot = (slot + 1) & (TABLE_SIZE - 1);
+            slot = (slot + 1) & self.table_mask;
         }
         None
     }
@@ -395,7 +400,7 @@ unsafe fn block<S: Simd>(p: &Planes, a: &mut Source<S>, base: usize, remaining: 
 #[cfg(all(test, target_arch = "x86_64"))]
 mod tests {
     use super::*;
-    use crate::{cramming_scalar, MAX_ENTITIES};
+    use crate::cramming_scalar;
 
     struct Rng(u64);
     impl Rng {
@@ -521,11 +526,13 @@ mod tests {
     }
 
     #[test]
-    fn max_entities_dense_does_not_overflow() {
+    fn large_batches_exceeding_legacy_2048_cap_match_scalar() {
         let _guard = simd::test_lock();
         let mut rng = Rng(99);
-        let input = scenario(&mut rng, MAX_ENTITIES, 1.5, &[0.6], 0);
-        compare(&input, MAX_ENTITIES, "max dense");
+        let dense = scenario(&mut rng, 4096, 1.5, &[0.6], 0);
+        compare(&dense, 4096, "dense 4096");
+        let spread = scenario(&mut rng, 10_000, 400.0, &[0.6, 1.2], 19);
+        compare(&spread, 10_000, "spread 10000 dynamic table");
     }
 
     #[test]
