@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.pathfinding.jps;
 
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -11,6 +12,10 @@ import java.util.function.Consumer;
 public final class AsyncGoalFieldWorker {
     private static final int QUEUE_CAPACITY = 8;
     private static final int MAX_WORKERS = 2;
+    private static final int MAX_RECYCLED_FIELDS = 16;
+
+    private static final ConcurrentLinkedQueue<GoalField> RECYCLE_POOL = new ConcurrentLinkedQueue<>();
+    private static final AtomicInteger RECYCLED_COUNT = new AtomicInteger();
 
     public static final class Outcome {
         public final long epoch;
@@ -56,21 +61,44 @@ public final class AsyncGoalFieldWorker {
             ThreadFactory factory = r -> {
                 Thread t = new Thread(r, "Nephritis-PathWorker-" + THREAD_ID.getAndIncrement());
                 t.setDaemon(true);
-                t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
+                t.setPriority(Thread.NORM_PRIORITY);
                 return t;
             };
             p = new ThreadPoolExecutor(
                 threads,
                 threads,
-                30L,
-                TimeUnit.SECONDS,
+                0L,
+                TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(QUEUE_CAPACITY),
                 factory,
                 new ThreadPoolExecutor.AbortPolicy()
             );
-            p.allowCoreThreadTimeOut(true);
             executor = p;
             return p;
+        }
+    }
+
+    public static void prewarm() {
+        pool().prestartCoreThread();
+    }
+
+    private static GoalField acquireField() {
+        GoalField f = RECYCLE_POOL.poll();
+        if (f != null) {
+            RECYCLED_COUNT.decrementAndGet();
+            return f;
+        }
+        return new GoalField();
+    }
+
+    public static void recycle(GoalField field) {
+        if (field == null) return;
+        if (RECYCLED_COUNT.get() >= MAX_RECYCLED_FIELDS) return;
+        field.invalidate();
+        if (RECYCLED_COUNT.incrementAndGet() <= MAX_RECYCLED_FIELDS) {
+            RECYCLE_POOL.offer(field);
+        } else {
+            RECYCLED_COUNT.decrementAndGet();
         }
     }
 
@@ -101,8 +129,9 @@ public final class AsyncGoalFieldWorker {
         cfg.hWeight = cfgTemplate.hWeight;
 
         Runnable task = () -> {
+            GoalField field = acquireField();
+            boolean handedOff = false;
             try {
-                GoalField field = new GoalField();
                 field.epoch = epoch;
                 field.targetKey = targetKey;
                 field.rulesKey = rulesKey;
@@ -111,11 +140,14 @@ public final class AsyncGoalFieldWorker {
                 } else {
                     field.build(snapshot, gx, gy, gz, cfg, radius, maxNodes);
                 }
+                handedOff = true;
                 onComplete.accept(Outcome.success(epoch, targetKey, rulesKey, partial, field));
             } catch (CellCache.SnapshotMiss miss) {
                 onComplete.accept(Outcome.fallback(epoch, targetKey, rulesKey, partial, null));
             } catch (Throwable t) {
                 onComplete.accept(Outcome.fallback(epoch, targetKey, rulesKey, partial, t));
+            } finally {
+                if (!handedOff) recycle(field);
             }
         };
 
@@ -134,6 +166,8 @@ public final class AsyncGoalFieldWorker {
             if (p != null) {
                 p.shutdownNow();
             }
+            RECYCLE_POOL.clear();
+            RECYCLED_COUNT.set(0);
         }
     }
 }

@@ -21,14 +21,14 @@ Every release publishes a single `-universal.jar` per Minecraft version that run
 
 | Minecraft | Supported Range | Forge / NeoForge | Fabric | Universal JAR |
 |---|---|---|---|---|
-| `1.20.1` | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-2.0.0+mc1.20.1-universal.jar` |
-| `1.21.1` | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-2.0.0+mc1.21.1-universal.jar` |
-| `1.21.4` | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-2.0.0+mc1.21.4-universal.jar` |
-| `1.21.5` | `1.21.5` | NeoForge `21.5+` | Fabric Loader `0.16+` | `nephritis-2.0.0+mc1.21.5-universal.jar` |
-| `1.21.8` | `1.21.8` | NeoForge `21.8+` | Fabric Loader `0.16+` | `nephritis-2.0.0+mc1.21.8-universal.jar` |
-| `1.21.10` | `1.21.10` | NeoForge `21.10+` | Fabric Loader `0.16+` | `nephritis-2.0.0+mc1.21.10-universal.jar` |
-| `1.21.11` | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-2.0.0+mc1.21.11-universal.jar` |
-| `26.1.2` | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-2.0.0+mc26.1.2-universal.jar` |
+| `1.20.1` | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-2.0.1+mc1.20.1-universal.jar` |
+| `1.21.1` | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-2.0.1+mc1.21.1-universal.jar` |
+| `1.21.4` | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-2.0.1+mc1.21.4-universal.jar` |
+| `1.21.5` | `1.21.5` | NeoForge `21.5+` | Fabric Loader `0.16+` | `nephritis-2.0.1+mc1.21.5-universal.jar` |
+| `1.21.8` | `1.21.8` | NeoForge `21.8+` | Fabric Loader `0.16+` | `nephritis-2.0.1+mc1.21.8-universal.jar` |
+| `1.21.10` | `1.21.10` | NeoForge `21.10+` | Fabric Loader `0.16+` | `nephritis-2.0.1+mc1.21.10-universal.jar` |
+| `1.21.11` | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-2.0.1+mc1.21.11-universal.jar` |
+| `26.1.2` | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-2.0.1+mc26.1.2-universal.jar` |
 
 Bundled Rust JNI binaries ship for **Windows x64**, **Linux x64**, **Linux ARM64**, and **macOS ARM64** across Java 17, 21, and 25 — no extra JVM arguments required, with automatic pure-Java fallback.
 

@@ -237,8 +237,12 @@ public final class JpsPathEngine {
                             asyncErrs, out.error);
                     }
                 }
-                if (out.epoch != currentEpoch) continue;
+                if (out.epoch != currentEpoch) {
+                    if (out.field != null) AsyncGoalFieldWorker.recycle(out.field);
+                    continue;
+                }
                 if (out.fallbackNeeded || out.field == null) {
+                    if (out.field != null) AsyncGoalFieldWorker.recycle(out.field);
                     goalFieldAsyncFallbacks.increment();
                     markSyncFallback(out.targetKey, out.rulesKey);
                 } else {
@@ -333,8 +337,12 @@ public final class JpsPathEngine {
                     idx = i;
                 }
             }
+            GoalField evicted = goalFields[idx];
             built.lastUse = ++fieldClock;
             goalFields[idx] = built;
+            if (evicted != null && evicted != built) {
+                AsyncGoalFieldWorker.recycle(evicted);
+            }
         }
 
         GoalField findGoalField(long epoch, long target, long rulesKey) {
@@ -685,7 +693,7 @@ public final class JpsPathEngine {
                                                 if (slot.isAsyncInFlight(epoch, targetKey, rulesKey)) {
                                                     submittedAsync = true;
                                                 } else {
-                                                    CellCache snap = slot.search.snapshot();
+                                                    CellCache snap = slot.search.snapshot(target.getX(), target.getY(), target.getZ(), fieldRadius);
                                                     if (AsyncGoalFieldWorker.submit(
                                                         snap, epoch, targetKey, rulesKey,
                                                         target.getX(), target.getY(), target.getZ(),
@@ -1137,7 +1145,9 @@ public final class JpsPathEngine {
 
     public static void setAsyncPathfinding(boolean value) {
         asyncGoalFieldEnabled = value;
-        if (!value) {
+        if (value) {
+            AsyncGoalFieldWorker.prewarm();
+        } else {
             AsyncGoalFieldWorker.shutdown();
             synchronized (SLOTS) {
                 for (Slot s : SLOTS) s.asyncCompleted.clear();

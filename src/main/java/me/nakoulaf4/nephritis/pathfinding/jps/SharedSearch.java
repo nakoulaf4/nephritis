@@ -15,6 +15,10 @@ public final class SharedSearch implements ChangeLog.Sink {
 
     private long epoch;
 
+    private CellCache cachedSnapshot;
+    private long cachedSnapshotEpoch = Long.MIN_VALUE;
+    private int cachedSnapshotVersion = -1;
+
     public int maxBlocks = MAX_BLOCKS;
 
     public long lastUse;
@@ -82,6 +86,7 @@ public final class SharedSearch implements ChangeLog.Sink {
 
     public void distrust() {
         stale = true;
+        cachedSnapshot = null;
         epoch++;
     }
 
@@ -90,13 +95,37 @@ public final class SharedSearch implements ChangeLog.Sink {
     }
 
     public CellCache snapshot() {
-        return jps.cache.snapshot();
+        int ver = jps.cache.version();
+        if (cachedSnapshot != null && cachedSnapshotEpoch == epoch && cachedSnapshotVersion == ver) {
+            return cachedSnapshot.shallowView();
+        }
+        CellCache snap = jps.cache.snapshot();
+        cachedSnapshot = snap;
+        cachedSnapshotEpoch = epoch;
+        cachedSnapshotVersion = ver;
+        return snap.shallowView();
+    }
+
+    public CellCache snapshot(int gx, int gy, int gz, int radius) {
+        int ver = jps.cache.version();
+        if (cachedSnapshot != null && cachedSnapshotEpoch == epoch && cachedSnapshotVersion == ver) {
+            return cachedSnapshot.shallowView();
+        }
+        if (jps.cache.blockCount() > 512) {
+            return jps.cache.snapshot(gx, gy, gz, radius);
+        }
+        CellCache snap = jps.cache.snapshot();
+        cachedSnapshot = snap;
+        cachedSnapshotEpoch = epoch;
+        cachedSnapshotVersion = ver;
+        return snap.shallowView();
     }
 
     private void restart(long now) {
         if (jps.cache.blockCount() > 0) resets++;
         jps.cache.clear();
         terrain.forgetClasses();
+        cachedSnapshot = null;
         born = now;
         stale = false;
         epoch++;

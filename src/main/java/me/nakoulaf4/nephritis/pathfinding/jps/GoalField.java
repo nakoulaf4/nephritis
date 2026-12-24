@@ -224,8 +224,11 @@ public final class GoalField {
             }
         }
 
-        if (readOnly && (expanded < 24 || missedInner > 32)) {
-            throw CellCache.SnapshotMiss.INSTANCE;
+        if (readOnly) {
+            int maxAllowedMisses = expanded >= 256 ? Math.max(32, expanded >>> 3) : 32;
+            if (expanded < 24 || missedInner > maxAllowedMisses) {
+                throw CellCache.SnapshotMiss.INSTANCE;
+            }
         }
         this.terrainCalls = cache.terrainCalls - baseTerrainCalls;
     }

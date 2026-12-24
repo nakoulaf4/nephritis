@@ -21,24 +21,22 @@ public final class CellCache {
         private final boolean[] needsHeadroom;
         private final byte[] floors;
 
-        SnapshotTerrain(Terrain src, byte[] data, int used, byte[] srcFloors) {
+        SnapshotTerrain(Terrain src, long[] seenClasses, byte[] srcFloors) {
             this.minY = src.minY();
             this.maxY = src.maxY();
             this.malus = new double[256];
             this.flags = new int[256];
             this.needsHeadroom = new boolean[256];
             this.floors = srcFloors != null ? Arrays.copyOf(srcFloors, srcFloors.length) : null;
-            boolean[] seen = new boolean[256];
-            for (int i = 0; i < used; i++) {
-                int v = data[i] & 0xFF;
-                if (v >= 3) {
-                    int cls = v - 3;
-                    if (!seen[cls]) {
-                        seen[cls] = true;
-                        malus[cls] = src.malus(cls);
-                        flags[cls] = src.flags(cls);
-                        needsHeadroom[cls] = src.needsHeadroom(cls);
-                    }
+            for (int w = 0; w < 4; w++) {
+                long bits = seenClasses[w];
+                while (bits != 0L) {
+                    int b = Long.numberOfTrailingZeros(bits);
+                    int cls = (w << 6) | b;
+                    malus[cls] = src.malus(cls);
+                    flags[cls] = src.flags(cls);
+                    needsHeadroom[cls] = src.needsHeadroom(cls);
+                    bits &= bits - 1L;
                 }
             }
         }
@@ -123,6 +121,9 @@ public final class CellCache {
 
     private byte[] bf;
 
+    private final long[] seenClasses = new long[4];
+    private int version;
+
     public CellCache(Terrain terrain) {
         this.terrain = terrain;
         this.minY = terrain.minY();
@@ -134,7 +135,7 @@ public final class CellCache {
 
     private CellCache(CellCache src) {
         int used = src.blocks * BLOCK;
-        this.terrain = new SnapshotTerrain(src.terrain, src.data, used, src.floors);
+        this.terrain = new SnapshotTerrain(src.terrain, src.seenClasses, src.floors);
         this.minY = src.minY;
         this.maxY = src.maxY;
         this.floors = this.terrain.floors();
@@ -155,8 +156,121 @@ public final class CellCache {
         this.bf = src.bf != null ? Arrays.copyOf(src.bf, Math.min(used, src.bf.length)) : null;
     }
 
+    private CellCache(CellCache src, int minBx, int maxBx, int minBy, int maxBy, int minBz, int maxBz, int matched) {
+        this.terrain = new SnapshotTerrain(src.terrain, src.seenClasses, src.floors);
+        this.minY = src.minY;
+        this.maxY = src.maxY;
+        this.floors = this.terrain.floors();
+        this.readOnly = true;
+        this.stepUp = src.stepUp;
+        this.jump16 = src.jump16;
+        this.jumpSlack = src.jumpSlack;
+        this.blockedSlack = src.blockedSlack;
+        this.nb = new short[0];
+
+        int cap = 64;
+        while (cap < matched * 2) cap <<= 1;
+        this.keys = new long[cap];
+        this.offs = new int[cap];
+        Arrays.fill(this.offs, -1);
+        this.mask = cap - 1;
+
+        int used = matched * BLOCK;
+        this.data = new byte[used];
+        this.jc = src.jc != null ? new byte[used] : null;
+        this.jcOther = src.jcOther != null ? new byte[used] : null;
+        this.jcOtherFloor = src.jcOtherFloor != null ? new byte[used] : null;
+        this.bf = src.bf != null ? new byte[used] : null;
+
+        int dstBlocks = 0;
+        long[] sKeys = src.keys;
+        int[] sOffs = src.offs;
+        for (int i = 0; i < sOffs.length; i++) {
+            int so = sOffs[i];
+            if (so < 0) continue;
+            long key = sKeys[i];
+            int bx = Pos.x(key);
+            int by = Pos.y(key) - 256;
+            int bz = Pos.z(key);
+            if (bx < minBx || bx > maxBx || by < minBy || by > maxBy || bz < minBz || bz > maxBz) continue;
+            int dstOff = dstBlocks * BLOCK;
+            System.arraycopy(src.data, so, this.data, dstOff, BLOCK);
+            if (this.jc != null && so + BLOCK <= src.jc.length) {
+                System.arraycopy(src.jc, so, this.jc, dstOff, BLOCK);
+            }
+            if (this.jcOther != null && so + BLOCK <= src.jcOther.length) {
+                System.arraycopy(src.jcOther, so, this.jcOther, dstOff, BLOCK);
+                System.arraycopy(src.jcOtherFloor, so, this.jcOtherFloor, dstOff, BLOCK);
+            }
+            if (this.bf != null && so + BLOCK <= src.bf.length) {
+                System.arraycopy(src.bf, so, this.bf, dstOff, BLOCK);
+            }
+            int h = (int) ((key * 0x9E3779B97F4A7C15L) >>> 40) & this.mask;
+            while (this.offs[h] >= 0) h = (h + 1) & this.mask;
+            this.keys[h] = key;
+            this.offs[h] = dstOff;
+            dstBlocks++;
+        }
+        this.blocks = dstBlocks;
+    }
+
+    private CellCache(CellCache immutable, boolean shallow) {
+        this.terrain = immutable.terrain;
+        this.minY = immutable.minY;
+        this.maxY = immutable.maxY;
+        this.floors = immutable.floors;
+        this.readOnly = true;
+        this.keys = immutable.keys;
+        this.offs = immutable.offs;
+        this.mask = immutable.mask;
+        this.blocks = immutable.blocks;
+        this.data = immutable.data;
+        this.nb = immutable.nb;
+        this.stepUp = immutable.stepUp;
+        this.jump16 = immutable.jump16;
+        this.jumpSlack = immutable.jumpSlack;
+        this.blockedSlack = immutable.blockedSlack;
+        this.jc = immutable.jc;
+        this.jcOther = immutable.jcOther;
+        this.jcOtherFloor = immutable.jcOtherFloor;
+        this.bf = immutable.bf;
+    }
+
+    public CellCache shallowView() {
+        return new CellCache(this, true);
+    }
+
     public CellCache snapshot() {
         return new CellCache(this);
+    }
+
+    public CellCache snapshot(int gx, int gy, int gz, int radius) {
+        if (blocks <= 512) return new CellCache(this);
+        int pad = radius + 8;
+        int minBx = (gx - pad) >> 3, maxBx = (gx + pad) >> 3;
+        int minBy = (gy - pad) >> 3, maxBy = (gy + pad) >> 3;
+        int minBz = (gz - pad) >> 3, maxBz = (gz + pad) >> 3;
+        int matched = 0;
+        long[] sKeys = this.keys;
+        int[] sOffs = this.offs;
+        for (int i = 0; i < sOffs.length; i++) {
+            if (sOffs[i] < 0) continue;
+            long key = sKeys[i];
+            int bx = Pos.x(key);
+            int by = Pos.y(key) - 256;
+            int bz = Pos.z(key);
+            if (bx >= minBx && bx <= maxBx && by >= minBy && by <= maxBy && bz >= minBz && bz <= maxBz) {
+                matched++;
+            }
+        }
+        if (matched == 0 || matched * 2 >= blocks) {
+            return new CellCache(this);
+        }
+        return new CellCache(this, minBx, maxBx, minBy, maxBy, minBz, maxBz, matched);
+    }
+
+    public int version() {
+        return version;
     }
 
     public boolean isReadOnly() {
@@ -187,6 +301,7 @@ public final class CellCache {
                 if (readOnly) throw SnapshotMiss.INSTANCE;
                 v = terrain.jumpClear(x, y, z, floor16) ? 1 : 2;
                 m[i] = (byte) (packed | (v << shift));
+                version++;
             }
             return v == 1;
         }
@@ -203,6 +318,7 @@ public final class CellCache {
             v = terrain.jumpClear(x, y, z, floor16) ? 1 : 2;
             m[i] = (byte) v;
             f[i] = (byte) floor16;
+            version++;
         }
         return v == 1;
     }
@@ -219,7 +335,10 @@ public final class CellCache {
         if (v != 0) return v - 128;
         if (readOnly) throw SnapshotMiss.INSTANCE;
         int raw = terrain.blockedFloor16(x, y, z);
-        if (raw >= -127 && raw <= 127) m[i] = (byte) (raw + 128);
+        if (raw >= -127 && raw <= 127) {
+            m[i] = (byte) (raw + 128);
+            version++;
+        }
         return raw;
     }
 
@@ -244,10 +363,12 @@ public final class CellCache {
         if (jcOtherFloor != null) Arrays.fill(jcOtherFloor, 0, Math.min(used, jcOtherFloor.length), (byte) 0);
         if (bf != null) Arrays.fill(bf, 0, Math.min(used, bf.length), (byte) 0);
         Arrays.fill(offs, -1);
+        Arrays.fill(seenClasses, 0L);
         blocks = 0;
         lastBx = Integer.MIN_VALUE;
         lastOff = -1;
         terrainCalls = 0;
+        version++;
     }
 
     int peekBlock(int x, int y, int z) {
@@ -304,15 +425,18 @@ public final class CellCache {
                 }
             }
         }
+        if (any) version++;
         return any;
     }
 
     public void invalidate(int x, int y, int z, int r) {
+        boolean any = false;
         for (int cx = x - r; cx <= x + r; cx++) {
             for (int cy = y - r; cy <= y + r; cy++) {
                 for (int cz = z - r; cz <= z + r; cz++) {
                     int o = peekBlock(cx, cy, cz);
                     if (o >= 0) {
+                        any = true;
                         int i = o + local(cx, cy, cz);
                         data[i] = 0;
                         nb[i] = 0;
@@ -324,6 +448,7 @@ public final class CellCache {
                 }
             }
         }
+        if (any) version++;
     }
 
     int blockOffset(int x, int y, int z) {
@@ -387,6 +512,11 @@ public final class CellCache {
         int c = terrain.cell(x, y, z);
         int v = c < 0 ? 1 : c == 0 ? 2 : 2 + c;
         data[i] = (byte) v;
+        if (v >= 3) {
+            int cls = v - 3;
+            seenClasses[cls >>> 6] |= 1L << cls;
+        }
+        version++;
         return v;
     }
 
