@@ -24,7 +24,7 @@ public final class ExplosionMixinProbe {
                 & clean("directResistance", EntityBasedExplosionDamageCalculator.class)
                 & clean("directResistance", Entity.class);
             direct = cached;
-            LOG.info("ExplosionMixinProbe: directResistance allowed = {}", cached);
+            LOG.debug("ExplosionMixinProbe: directResistance allowed = {}", cached);
         }
         return cached;
     }
@@ -36,7 +36,7 @@ public final class ExplosionMixinProbe {
                 & clean("airHitSkip", BlockBehaviour.BlockStateBase.class)
                 & clean("airHitSkip", BlockState.class);
             airHit = cached;
-            LOG.info("ExplosionMixinProbe: air/collider fast-path allowed = {}", cached);
+            LOG.debug("ExplosionMixinProbe: air/collider fast-path allowed = {}", cached);
         }
         return cached;
     }
@@ -45,18 +45,18 @@ public final class ExplosionMixinProbe {
         try {
             ClassInfo ci = ClassInfo.forName(c.getName().replace('.', '/'));
             if (ci == null) {
-                LOG.info("ExplosionMixinProbe[{}]: no ClassInfo for {} -> disabled", what, c.getName());
+                LOG.debug("ExplosionMixinProbe[{}]: no ClassInfo for {} -> disabled", what, c.getName());
                 return false;
             }
             for (IMixinInfo m : ci.getAppliedMixins()) {
                 if (!"nephritis.mixins.json".equals(m.getConfig().getName())) {
-                    LOG.info("ExplosionMixinProbe[{}]: {} has foreign mixin {} -> disabled", what, c.getName(), m.getName());
+                    LOG.debug("ExplosionMixinProbe[{}]: {} has foreign mixin {} -> disabled", what, c.getName(), m.getName());
                     return false;
                 }
             }
             return true;
         } catch (Throwable t) {
-            LOG.info("ExplosionMixinProbe[{}]: probing {} failed ({}) -> disabled", what, c.getName(), t.toString());
+            LOG.debug("ExplosionMixinProbe[{}]: probing {} failed ({}) -> disabled", what, c.getName(), t.toString());
             return false;
         }
     }

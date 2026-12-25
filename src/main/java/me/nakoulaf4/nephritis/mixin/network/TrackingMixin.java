@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerPlayerConnection;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
 import java.util.Set;
 
 @Mixin(targets = "net.minecraft.server.level.ChunkMap$TrackedEntity")
@@ -29,6 +31,7 @@ public abstract class TrackingMixin implements BitsetEntityTracker.TrackedHandle
 
     @Unique private int nephritis$slot = -1;
     @Unique private BitsetEntityTracker nephritis$tracker;
+    @Unique private boolean nephritis$hadPassengers;
 
     @Override public Entity nephritis$entity() { return entity; }
     @Override public int nephritis$baseRange() { return range; }
@@ -60,16 +63,55 @@ public abstract class TrackingMixin implements BitsetEntityTracker.TrackedHandle
         return this.seenBy.contains(player.connection);
     }
 
+    @Override public boolean nephritis$canSkipSendChanges() {
+        if (!this.seenBy.isEmpty() || this.nephritis$hadPassengers
+            || this.entity instanceof ServerPlayer || this.entity instanceof ItemFrame) {
+            return false;
+        }
+        if (!this.entity.getPassengers().isEmpty()) {
+            return false;
+        }
+        //? if >=1.21.11 {
+        /*this.entity.needsSync = false;
+        *///? } else {
+        this.entity.hasImpulse = false;
+        //? }
+        return true;
+    }
+
     @Override public void nephritis$sendChanges() {
+        this.nephritis$hadPassengers = !this.entity.getPassengers().isEmpty();
         this.serverEntity.sendChanges();
     }
 
-    // Avoid constructing a recursive passenger stream just to find an empty maximum.
+    // Avoid constructing a recursive passenger stream for effective tracking range.
     @Inject(method = "getEffectiveRange", at = @At("HEAD"), cancellable = true, require = 0)
     private void nephritis$noPassengers(CallbackInfoReturnable<Integer> cir) {
-        if (entity.getClass().getName().startsWith("net.minecraft.") && entity.getPassengers().isEmpty()) {
-            cir.setReturnValue(scaledRange(range));
+        List<Entity> passengers = this.entity.getPassengers();
+        if (passengers.isEmpty()) {
+            if (BitsetEntityTracker.isVanillaEntityClass(this.entity.getClass())) {
+                cir.setReturnValue(scaledRange(range));
+            }
+            return;
         }
+        if (BitsetEntityTracker.isVanillaEntityClass(this.entity.getClass())) {
+            int max = nephritis$maxPassengerRange(this.range, passengers);
+            cir.setReturnValue(scaledRange(max));
+        }
+    }
+
+    @Unique
+    private static int nephritis$maxPassengerRange(int max, List<Entity> passengers) {
+        for (int i = 0, n = passengers.size(); i < n; i++) {
+            Entity passenger = passengers.get(i);
+            int pr = passenger.getType().clientTrackingRange() * 16;
+            if (pr > max) max = pr;
+            List<Entity> nested = passenger.getPassengers();
+            if (!nested.isEmpty()) {
+                max = nephritis$maxPassengerRange(max, nested);
+            }
+        }
+        return max;
     }
 
     // Keep BitsetEntityTracker bitset synchronized if an external mod calls updatePlayer/removePlayer directly.

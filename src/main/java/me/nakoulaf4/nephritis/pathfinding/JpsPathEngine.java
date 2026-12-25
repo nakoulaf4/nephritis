@@ -12,10 +12,12 @@ import me.nakoulaf4.nephritis.pathfinding.jps.SharedSearch;
 import me.nakoulaf4.nephritis.pathfinding.jps.WJps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.block.state.BlockState;
 //? if >=1.21.1 {
 /*import net.minecraft.world.level.pathfinder.PathType;
 *///? } else {
@@ -499,6 +501,23 @@ public final class JpsPathEngine {
 
     private static final ArrayList<Slot> SLOTS = new ArrayList<>();
 
+    private static Slot slotIfPresent(Level level, EntityType<?> type, long fingerprint, int minY, int maxY) {
+        synchronized (SLOTS) {
+            for (int i = SLOTS.size() - 1; i >= 0; i--) {
+                Slot s = SLOTS.get(i);
+                Level l = s.level.get();
+                if (l == null) {
+                    retire(SLOTS.remove(i));
+                    continue;
+                }
+                if (l == level && s.type == type && s.fingerprint == fingerprint && s.minY == minY && s.maxY == maxY) {
+                    return s;
+                }
+            }
+            return null;
+        }
+    }
+
     private static Slot slot(Level level, EntityType<?> type, long fingerprint, int minY, int maxY, long now) {
         synchronized (SLOTS) {
             Slot found = null;
@@ -552,6 +571,170 @@ public final class JpsPathEngine {
     }
 
     private JpsPathEngine() {}
+
+    public static Path findCachedNoRegion(NodeEvaluator evaluator, int maxVisitedNodes, Mob mob,
+                                          Set<BlockPos> targets, float maxRange, int reach, float multiplier) {
+        if (!enabled || !cache || verify || compare || isShadow()
+            || evaluator == null || mob == null || targets == null
+            || targets.size() != 1 || evaluator.getClass() != WalkNodeEvaluator.class) {
+            return DECLINED;
+        }
+        Level level = mob.level();
+        MinecraftServer server = level.getServer();
+        if (server == null || level.isClientSide()) return DECLINED;
+        if (!EXCLUDED.isEmpty() && EXCLUDED.contains(EntityType.getKey(mob.getType()).toString())) return DECLINED;
+        if (mob.maxUpStep() >= 2.0F) return DECLINED;
+        int footprint = Math.max((int) Math.floor(mob.getBbWidth() + 1.0F), (int) Math.floor(mob.getBbHeight() + 1.0F));
+        if (footprint > SharedSearch.INVAL_RADIUS) return DECLINED;
+        if (!mob.onGround() || mob.isInWater() || mob.isInLava()) return DECLINED;
+
+        long t0 = NephritisProfiler.start();
+        try {
+            BlockPos at = mob.blockPosition();
+            BlockState atState = level.getBlockState(at);
+            if (mob.canStandOnFluid(atState.getFluidState())) return DECLINED;
+
+            Pool pool = POOL.get();
+            WalkNodeEvaluator walk = (WalkNodeEvaluator) evaluator;
+            long kind = JpsTerrain.scanLevel(walk, level, at, atState, mob, pool.table);
+            if (JpsTerrain.walksPartialCollision(pool.table) || pool.table[JpsTerrain.WALKABLE_ORD] < 0.0D) {
+                return DECLINED;
+            }
+
+            //? if >=1.21.4 {
+            /*final int minY = level.getMinY();
+            final int maxY = level.getMaxY();
+            *///? } else {
+            final int minY = level.getMinBuildHeight();
+            final int maxY = level.getMaxBuildHeight() - 1;
+            //? }
+            Slot slot = slotIfPresent(level, mob.getType(), kind, minY, maxY);
+            if (slot == null) return DECLINED;
+
+            Config config = pool.config;
+            limits(config, mob);
+            config.hWeight = weight;
+            int budget = Math.max(1, (int) ((float) maxVisitedNodes * multiplier));
+            if (distanceLodEnabled) {
+                budget = applyDistanceLod(level, mob, budget);
+            }
+            config.maxNodes = budget;
+            config.maxRange = maxRange;
+            config.reach = reach;
+
+            boolean memoable = isMemoable(config);
+            boolean fieldEligible = goalFieldEnabled && isGoalFieldEligible(config);
+            if (!memoable && !fieldEligible) return DECLINED;
+
+            int sx = at.getX();
+            int sy = Mth.floor(mob.getY() + 0.5D);
+            int sz = at.getZ();
+            BlockPos target = targets.iterator().next();
+            long startKey = Pos.pack(sx, sy, sz);
+            long targetKey = Pos.pack(target.getX(), target.getY(), target.getZ());
+            long limA = memoable ? limitsKeyA(config) : 0L;
+            long limB = memoable ? limitsKeyB(config) : 0L;
+            long weightBits = memoable ? Double.doubleToRawLongBits(config.hWeight) : 0L;
+            long rulesKey = fieldEligible ? goalFieldRulesKey(config) : 0L;
+            long now = level.getGameTime();
+
+            synchronized (slot) {
+                if (slot.pausedUntil - now > cacheTtl) slot.pausedUntil = 0L;
+                if (now < slot.pausedUntil || slot.search.blocks() == 0) return DECLINED;
+                me.nakoulaf4.nephritis.pathfinding.jps.ChangeLog log = ((ChangeLogHolder) level).nephritis$pathChangeLog();
+                slot.search.open(log, now, cacheTtl);
+                long epoch = slot.search.epoch();
+                slot.drainAsyncOutcomes(epoch);
+
+                int startCode = slot.search.cellIfCached(sx, sy, sz);
+                if (startCode != JpsTerrain.PLAIN) return DECLINED;
+
+                boolean hitMemo = false;
+                boolean hitField = false;
+                WJps.Result result = memoable ? slot.recall(epoch, startKey, targetKey, limA, limB, weightBits) : null;
+                if (result != null) {
+                    hitMemo = true;
+                } else if (fieldEligible) {
+                    GoalField field = slot.findGoalField(epoch, targetKey, rulesKey);
+                    if (field != null) {
+                        result = field.extract(sx, sy, sz, config.maxRange, config.maxNodes);
+                        if (result != null) {
+                            hitField = true;
+                        }
+                    }
+                }
+                if (result == null || result.path.length == 0) return DECLINED;
+
+                Path path = convertCachedOnly(sx, sy, sz, slot.search, slot.terrain, pool.table, result, target);
+                if (path == null) return DECLINED;
+
+                calls.increment();
+                sharedCalls.increment();
+                if (hitMemo) {
+                    memoHits.increment();
+                } else if (hitField) {
+                    goalFieldHits.increment();
+                    if (memoable) slot.remember(epoch, startKey, targetKey, limA, limB, weightBits, result);
+                }
+                long elapsed = Math.max(0L, System.nanoTime() - t0);
+                LAST_NANOS.set(elapsed);
+                nanosTotal.add(elapsed);
+                NephritisProfiler.record(NephritisProfiler.Bucket.PATHFINDING, t0);
+                return path;
+            }
+        } catch (RuntimeException ignored) {
+            return DECLINED;
+        }
+    }
+
+    private static Path convertCachedOnly(int sx, int sy, int sz, SharedSearch shared, JpsTerrain terrain,
+                                          double[] malusTable, WJps.Result result, BlockPos target) {
+        long[] cells = result.path;
+        int n = cells.length;
+        Node[] nodes = new Node[n];
+        boolean[] plain = new boolean[n];
+        long[] packed = new long[n];
+        Node start = new Node(sx, sy, sz);
+        start.type = JpsTerrain.typeOf(JpsTerrain.PLAIN);
+        start.costMalus = (float) malusTable[JpsTerrain.WALKABLE_ORD];
+        nodes[0] = start;
+        plain[0] = true;
+        packed[0] = BlockPos.asLong(sx, sy, sz);
+        for (int i = 1; i < n; i++) {
+            int x = Pos.x(cells[i]);
+            int y = Pos.y(cells[i]);
+            int z = Pos.z(cells[i]);
+            int code = shared.cellIfCached(x, y, z);
+            if (code == CellCache.UNCACHED) return null;
+            Node node = new Node(x, y, z);
+            node.type = JpsTerrain.typeOf(code);
+            node.costMalus = code > 0 ? (float) terrain.malus(code - 1) : 0.0F;
+            nodes[i] = node;
+            plain[i] = terrain.isPlain(code);
+            packed[i] = BlockPos.asLong(x, y, z);
+        }
+
+        List<Node> list;
+        if (smooth && n >= 3) {
+            boolean[] uncached = new boolean[1];
+            int[] keep = PathSmoother.smooth(packed, plain, (from, to) -> {
+                if (BlockPos.getY(from) != BlockPos.getY(to)) return false;
+                int code = shared.cellIfCached(BlockPos.getX(to), BlockPos.getY(to), BlockPos.getZ(to));
+                if (code == CellCache.UNCACHED) {
+                    uncached[0] = true;
+                    return false;
+                }
+                return terrain.isPlain(code);
+            });
+            if (uncached[0]) return null;
+            list = new ArrayList<>(keep.length);
+            for (int index : keep) list.add(nodes[index]);
+        } else {
+            list = new ArrayList<>(n);
+            for (Node node : nodes) list.add(node);
+        }
+        return new Path(list, target, result.reached);
+    }
 
     public static Path find(NodeEvaluator evaluator, int maxVisitedNodes, PathNavigationRegion region,
                             Mob mob, Set<BlockPos> targets, float maxRange, int reach, float multiplier) {
@@ -1007,7 +1190,7 @@ public final class JpsPathEngine {
         if (!value) {
             dropShared();
         }
-        Nephritis.LOGGER.info("Nephritis pathfinding {}", value ? "enabled" : "disabled");
+        Nephritis.LOGGER.debug("Nephritis pathfinding {}", value ? "enabled" : "disabled");
     }
 
     public static boolean isCache() {

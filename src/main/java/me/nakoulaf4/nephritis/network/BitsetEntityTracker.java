@@ -36,6 +36,7 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
         boolean nephritis$addViewer(ServerPlayer player);
         boolean nephritis$removeViewer(ServerPlayer player);
         boolean nephritis$isSeenBy(ServerPlayer player);
+        boolean nephritis$canSkipSendChanges();
         void nephritis$sendChanges();
     }
 
@@ -47,6 +48,17 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
         void nephritis$onChunkSent(ServerPlayer player, int cx, int cz);
         void nephritis$onChunkDropped(ServerPlayer player, int cx, int cz);
         void nephritis$syncExternalSeen(TrackedHandle handle, ServerPlayer player, boolean present);
+    }
+
+    private static final ClassValue<Boolean> VANILLA_ENTITY_CLASS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return type.getName().startsWith("net.minecraft.");
+        }
+    };
+
+    public static boolean isVanillaEntityClass(Class<?> type) {
+        return VANILLA_ENTITY_CLASS.get(type);
     }
 
     // True iff the entity class overrides Entity.broadcastToPlayer(ServerPlayer).
@@ -91,6 +103,7 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
     private boolean[] slotHadPassengers = new boolean[256];
     private int[] slotCachedRange = new int[256];
     private int lastScaledThousand = -1;
+    private boolean playersWereEmpty;
     private boolean externalCallbackActive;
     private long oracleTickCounter;
     private long oracleMismatches;
@@ -106,6 +119,10 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
 
     public int entityCount() {
         return core.entityCount();
+    }
+
+    public TrackedHandle[] trackedHandles() {
+        return slotToTracked;
     }
 
     public boolean isExternalCallbackActive() {
@@ -138,7 +155,7 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
         }
         boolean customBroadcast = OVERRIDES_BROADCAST.get(entity.getClass());
         boolean moddedBroadcast = customBroadcast && !(entity instanceof ServerPlayer);
-        boolean vanillaClass = entity.getClass().getName().startsWith("net.minecraft.");
+        boolean vanillaClass = VANILLA_ENTITY_CLASS.get(entity.getClass());
         boolean hasPassengers = !entity.getPassengers().isEmpty();
         int effRange = (vanillaClass && !hasPassengers)
             ? handle.nephritis$scaledRange(handle.nephritis$baseRange())
@@ -165,6 +182,10 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
         // Immediately pair this entity with nearby players (vanilla addEntity contract)
         core.updateSingleEntity(slot, this);
         if (selfPid >= 0) {
+            if (playersWereEmpty) {
+                playersWereEmpty = false;
+                refreshAllEntityInputs(false);
+            }
             // Immediately pair existing nearby entities with this joining player
             core.updateSinglePlayer(selfPid, this);
         }
@@ -224,15 +245,22 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
      * Caller then iterates entityMap.values() once for serverEntity.sendChanges()
      * in exact vanilla order without any O(E * P) updatePlayers scans.
      */
-    public void tick() {
+    public boolean tick() {
         ServerLevel level = map.nephritis$level();
+        List<ServerPlayer> players = level.players();
+        int pCount = players.size();
+        if (pCount == 0 && core.playerCount() == 0) {
+            playersWereEmpty = true;
+            return false;
+        }
         int scaledThousand = level.getServer().getScaledTrackingDistance(1000);
         boolean scaleChanged = (lastScaledThousand >= 0 && scaledThousand != lastScaledThousand);
         lastScaledThousand = scaledThousand;
 
         // 1. Refresh player positions, view distances, spectator & camera states (O(P))
-        List<ServerPlayer> players = level.players();
-        int pCount = players.size();
+        if (playersWereEmpty) {
+            playersWereEmpty = false;
+        }
         for (int i = 0; i < pCount; i++) {
             ServerPlayer sp = players.get(i);
             int pid = playerToPid.getInt(sp);
@@ -254,6 +282,19 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
         }
 
         // 2. Refresh entity positions, section changes, effective range & tier (dense O(E))
+        refreshAllEntityInputs(scaleChanged);
+
+        // 3. Run BitsetSoA 3-Tier visibility sweep (AND-NOT despawns + TZCNT dirty candidates)
+        core.tick(this);
+        NetworkMetrics.recordBitsetTick();
+
+        if (VERIFY_ORACLE && (++oracleTickCounter % 20 == 0)) {
+            verifyOracle(players);
+        }
+        return true;
+    }
+
+    private void refreshAllEntityInputs(boolean scaleChanged) {
         int eCount = core.entityCount();
         for (int i = 0; i < eCount; i++) {
             TrackedHandle handle = slotToTracked[i];
@@ -278,14 +319,6 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
             boolean specOnly = (e instanceof ServerPlayer sp) && sp.isSpectator();
             boolean forceRecheck = scaleChanged || slotIsModdedBroadcast[i];
             core.updateEntityInput(i, e.getX(), e.getY(), e.getZ(), effRange, specOnly, forceRecheck);
-        }
-
-        // 3. Run BitsetSoA 3-Tier visibility sweep (AND-NOT despawns + TZCNT dirty candidates)
-        core.tick(this);
-        NetworkMetrics.recordBitsetTick();
-
-        if (VERIFY_ORACLE && (++oracleTickCounter % 20 == 0)) {
-            verifyOracle(players);
         }
     }
 
@@ -323,7 +356,7 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
     }
 
     private int computeEffectiveRange(TrackedHandle handle, Entity entity) {
-        if (entity.getClass().getName().startsWith("net.minecraft.") && entity.getPassengers().isEmpty()) {
+        if (VANILLA_ENTITY_CLASS.get(entity.getClass()) && entity.getPassengers().isEmpty()) {
             return handle.nephritis$scaledRange(handle.nephritis$baseRange());
         }
         return handle.nephritis$effectiveRange();
@@ -428,7 +461,7 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
         }
         oracleMismatches += tickMismatches;
         if (tickMismatches == 0 && oracleTickCounter % 200 == 0) {
-            LOGGER.info("BitsetTracker oracle OK: entities={} players={} totalMismatches={}",
+            LOGGER.debug("BitsetTracker oracle OK: entities={} players={} totalMismatches={}",
                 eCount, pCount, oracleMismatches);
         }
     }

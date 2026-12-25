@@ -520,11 +520,43 @@ public final class CellCache {
         return v;
     }
 
+    public static final int UNCACHED = Integer.MIN_VALUE;
+
     public int cell(int x, int y, int z) {
         if (y < minY || y > maxY) return Terrain.BLOCKED;
         int i = blockOffset(x, y, z) + local(x, y, z);
         int v = data[i] & 0xFF;
         if (v == 0) v = classify(i, x, y, z);
+        return v == 1 ? Terrain.BLOCKED : v - 2;
+    }
+
+    public int cellIfCached(int x, int y, int z) {
+        if (y < minY || y > maxY) return Terrain.BLOCKED;
+        int bx = x >> 3, by = y >> 3, bz = z >> 3;
+        int o;
+        if (bx == lastBx && by == lastBy && bz == lastBz) {
+            o = lastOff;
+        } else {
+            long key = Pos.pack(bx, by + 256, bz);
+            int h = (int) ((key * 0x9E3779B97F4A7C15L) >>> 40) & mask;
+            o = -1;
+            while (true) {
+                int cand = offs[h];
+                if (cand < 0) break;
+                if (keys[h] == key) {
+                    o = cand;
+                    lastBx = bx;
+                    lastBy = by;
+                    lastBz = bz;
+                    lastOff = o;
+                    break;
+                }
+                h = (h + 1) & mask;
+            }
+            if (o < 0) return UNCACHED;
+        }
+        int v = data[o + local(x, y, z)] & 0xFF;
+        if (v == 0) return UNCACHED;
         return v == 1 ? Terrain.BLOCKED : v - 2;
     }
 }

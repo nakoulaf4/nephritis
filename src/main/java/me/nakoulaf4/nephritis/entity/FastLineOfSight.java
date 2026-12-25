@@ -62,6 +62,7 @@ public final class FastLineOfSight {
         ServerChunkCache chunkSource = level.getChunkSource();
         int curCx = Integer.MIN_VALUE;
         int curCz = Integer.MIN_VALUE;
+        int curSecY = Integer.MIN_VALUE;
         int curSecIdx = Integer.MIN_VALUE;
         LevelChunkSection[] curSections = null;
         LevelChunkSection curSection = null;
@@ -74,10 +75,12 @@ public final class FastLineOfSight {
 
         int cx = bx >> 4;
         int cz = bz >> 4;
+        int secY = by >> 4;
         LevelChunk chunk = chunkSource.getChunkNow(cx, cz);
         if (chunk == null) return -1;
         curCx = cx;
         curCz = cz;
+        curSecY = secY;
         curSections = chunk.getSections();
         curSecIdx = level.getSectionIndex(by);
         if (curSecIdx >= 0 && curSecIdx < curSections.length) {
@@ -90,16 +93,23 @@ public final class FastLineOfSight {
         if (!curSectionEmpty) {
             BlockState state = curSection.getBlockState(bx & 15, by & 15, bz & 15);
             if (state != air && state != caveAir && state != voidAir) {
-                mpos = SCRATCH_POS.get();
-                mpos.set(bx, by, bz);
-                collisionCtx = CollisionContext.of(self);
-                VoxelShape shape = state.getCollisionShape(level, mpos, collisionCtx);
-                if (!shape.isEmpty()) {
-                    fromVec = new Vec3(x1, y1, z1);
-                    toVec = new Vec3(x2, y2, z2);
-                    if (shape.clip(fromVec, toVec, mpos) != null) {
+                if (CubeCollisionFastPath.isSimpleCube(level, state)) {
+                    if (clipUnitCube(x1, y1, z1, x2, y2, z2, bx, by, bz)) {
                         SensingCache.recordFastRay();
                         return 0;
+                    }
+                } else {
+                    mpos = SCRATCH_POS.get();
+                    mpos.set(bx, by, bz);
+                    collisionCtx = CollisionContext.of(self);
+                    VoxelShape shape = state.getCollisionShape(level, mpos, collisionCtx);
+                    if (!shape.isEmpty()) {
+                        fromVec = new Vec3(x1, y1, z1);
+                        toVec = new Vec3(x2, y2, z2);
+                        if (shape.clip(fromVec, toVec, mpos) != null) {
+                            SensingCache.recordFastRay();
+                            return 0;
+                        }
                     }
                 }
             }
@@ -137,6 +147,7 @@ public final class FastLineOfSight {
 
             cx = bx >> 4;
             cz = bz >> 4;
+            secY = by >> 4;
             boolean chunkChanged = (cx != curCx || cz != curCz);
             if (chunkChanged) {
                 chunk = chunkSource.getChunkNow(cx, cz);
@@ -145,11 +156,11 @@ public final class FastLineOfSight {
                 curCz = cz;
                 curSections = chunk.getSections();
             }
-            int secIdx = level.getSectionIndex(by);
-            if (chunkChanged || secIdx != curSecIdx) {
-                curSecIdx = secIdx;
-                if (secIdx >= 0 && secIdx < curSections.length) {
-                    curSection = curSections[secIdx];
+            if (chunkChanged || secY != curSecY) {
+                curSecY = secY;
+                curSecIdx = level.getSectionIndex(by);
+                if (curSecIdx >= 0 && curSecIdx < curSections.length) {
+                    curSection = curSections[curSecIdx];
                     curSectionEmpty = (curSection == null || curSection.hasOnlyAir());
                 } else {
                     curSection = null;
@@ -160,6 +171,14 @@ public final class FastLineOfSight {
 
             BlockState state = curSection.getBlockState(bx & 15, by & 15, bz & 15);
             if (state == air || state == caveAir || state == voidAir) continue;
+
+            if (CubeCollisionFastPath.isSimpleCube(level, state)) {
+                if (clipUnitCube(x1, y1, z1, x2, y2, z2, bx, by, bz)) {
+                    SensingCache.recordFastRay();
+                    return 0;
+                }
+                continue;
+            }
 
             if (mpos == null) mpos = SCRATCH_POS.get();
             mpos.set(bx, by, bz);
@@ -179,5 +198,49 @@ public final class FastLineOfSight {
 
         SensingCache.recordFastRay();
         return 1;
+    }
+
+    private static boolean clipUnitCube(
+        double x1, double y1, double z1,
+        double x2, double y2, double z2,
+        int bx, int by, int bz
+    ) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double dz = z2 - z1;
+        double tMin = 0.0D;
+        double tMax = 1.0D;
+        if (Math.abs(dx) < 1.0E-7D) {
+            if (x1 < bx || x1 > bx + 1) return false;
+        } else {
+            double inv = 1.0D / dx;
+            double t1 = (bx - x1) * inv;
+            double t2 = (bx + 1 - x1) * inv;
+            if (t1 > t2) { double tmp = t1; t1 = t2; t2 = tmp; }
+            if (t1 > tMin) tMin = t1;
+            if (t2 < tMax) tMax = t2;
+            if (tMin > tMax) return false;
+        }
+        if (Math.abs(dy) < 1.0E-7D) {
+            if (y1 < by || y1 > by + 1) return false;
+        } else {
+            double inv = 1.0D / dy;
+            double t1 = (by - y1) * inv;
+            double t2 = (by + 1 - y1) * inv;
+            if (t1 > t2) { double tmp = t1; t1 = t2; t2 = tmp; }
+            if (t1 > tMin) tMin = t1;
+            if (t2 < tMax) tMax = t2;
+            if (tMin > tMax) return false;
+        }
+        if (Math.abs(dz) < 1.0E-7D) {
+            return z1 >= bz && z1 <= bz + 1;
+        }
+        double inv = 1.0D / dz;
+        double t1 = (bz - z1) * inv;
+        double t2 = (bz + 1 - z1) * inv;
+        if (t1 > t2) { double tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tMin) tMin = t1;
+        if (t2 < tMax) tMax = t2;
+        return tMin <= tMax;
     }
 }

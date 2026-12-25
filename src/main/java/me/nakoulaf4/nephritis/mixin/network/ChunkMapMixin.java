@@ -137,7 +137,7 @@ public abstract class ChunkMapMixin implements BitsetEntityTracker.ChunkMapBridg
         return removed;
     }
 
-    // Run BitsetSoA 3-Tier visibility sweep + single sendChanges() pass in exact entityMap order.
+    // Run BitsetSoA 3-Tier visibility sweep + single sendChanges() pass over dense tracked handles.
     @Inject(method = "tick()V", at = @At("HEAD"), cancellable = true, require = 0)
     private void nephritis$tickBitsetTracking(CallbackInfo ci) {
         //? if >=1.21 {
@@ -146,11 +146,18 @@ public abstract class ChunkMapMixin implements BitsetEntityTracker.ChunkMapBridg
         }
         *///? }
         BitsetEntityTracker tracker = nephritis$tracker();
-        tracker.tick();
+        if (!tracker.tick()) {
+            ci.cancel();
+            return;
+        }
 
-        for (Object obj : this.entityMap.values()) {
-            if (!(obj instanceof BitsetEntityTracker.TrackedHandle handle)) continue;
+        BitsetEntityTracker.TrackedHandle[] handles = tracker.trackedHandles();
+        int count = tracker.entityCount();
+        for (int i = 0; i < count; i++) {
+            BitsetEntityTracker.TrackedHandle handle = handles[i];
+            if (handle == null) continue;
             boolean movedSection = tracker.syncSectionAndCheckMoved(handle);
+            if (handle.nephritis$canSkipSendChanges()) continue;
             if (movedSection
                 //? if >=1.21.11 {
                 /*|| handle.nephritis$entity().needsSync

@@ -34,7 +34,19 @@ public final class ColliderSkip {
         *///? } else {
         if (source instanceof Boat || source instanceof AbstractMinecart) return false;
         //? }
+        if (!EntityQueryIndex.isVanillaEntityClass(source.getClass())) return false;
         return EntityQueryIndex.isProvablyEmptyForCollision(level, source, collisionBox);
+    }
+
+    public static boolean isWorldFreeOfCollidables(ServerLevel level, Entity source) {
+        if (!enabled || source == null || level == null) return false;
+        //? if >=1.21.11 {
+        /*if (source instanceof AbstractBoat || source instanceof AbstractMinecart) return false;
+        *///? } else {
+        if (source instanceof Boat || source instanceof AbstractMinecart) return false;
+        //? }
+        if (!EntityQueryIndex.isVanillaEntityClass(source.getClass())) return false;
+        return EntityQueryIndex.hasNoCollidables(level);
     }
 
     private static boolean readInitialState() {

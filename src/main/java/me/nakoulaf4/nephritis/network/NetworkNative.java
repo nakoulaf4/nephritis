@@ -74,7 +74,7 @@ public final class NetworkNative {
             byte[] bytes;
             try (var in = NetworkNative.class.getResourceAsStream(resource)) {
                 if (in == null) {
-                    LOG.info("No bundled {} for {}, using vanilla network codecs", name, stem);
+                    LOG.debug("No bundled {} for {}, using vanilla network codecs", name, stem);
                     return false;
                 }
                 bytes = in.readAllBytes();
@@ -83,7 +83,7 @@ public final class NetworkNative {
             System.load(path.toAbsolutePath().toString());
             int version = callNative(0, EMPTY, 0, 0, EMPTY, 0, 0, EMPTY, 0, 0);
             if (version != PROBE) throw new IllegalStateException("Unexpected network ABI: " + version);
-            LOG.info("Nephritis network JNI ready ({})", stem);
+            LOG.debug("Nephritis network JNI ready ({})", stem);
             return true;
         } catch (Throwable ex) {
             if (ex instanceof VirtualMachineError error) throw error;

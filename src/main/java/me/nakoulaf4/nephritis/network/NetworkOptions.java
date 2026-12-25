@@ -128,7 +128,7 @@ public record NetworkOptions(boolean serialization, boolean packedLongs, boolean
             readable = false;
         }
         boolean enabled = readable && flag(props, "enabled", true) && yields.fullConflict() == null;
-        if (yields.fullConflict() != null) LOG.info("Yielding network hooks to {}", yields.fullConflict());
+        if (yields.fullConflict() != null) LOG.debug("Yielding network hooks to {}", yields.fullConflict());
         boolean allowCodecs = enabled && yields.pipelineCodecs() == null;
         boolean allowDirectBatch = allowCodecs && yields.flush() == null;
         int codec = allowDirectBatch ? switch (option(props, "codec", "vanilla")) {
@@ -171,7 +171,7 @@ public record NetworkOptions(boolean serialization, boolean packedLongs, boolean
         if (enabled) {
             String yieldSummary = yields.summary();
             if (!yieldSummary.isEmpty()) {
-                LOG.info("Surgical network compat: yielding [{}] while keeping non-conflicting network optimizations active", yieldSummary);
+                LOG.debug("Surgical network compat: yielding [{}] while keeping non-conflicting network optimizations active", yieldSummary);
             }
         }
         return new NetworkOptions(

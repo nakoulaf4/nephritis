@@ -55,7 +55,7 @@ public final class NetworkEventLoops {
     public static void recordActive(int threads, String mode) {
         activeThreads = threads;
         activeMode = mode;
-        LOG.info("Nephritis adaptive Netty event loop group active ({}, threads={})", mode, threads);
+        LOG.debug("Nephritis adaptive Netty event loop group active ({}, threads={})", mode, threads);
     }
 
     public static String activeSummary() {

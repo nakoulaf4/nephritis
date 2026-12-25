@@ -87,7 +87,11 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "GateBehaviorMixin",
         "ShufflingListAccessor",
         "SecondaryPoiSensorMixin",
-        "CubePointRangeMixin"
+        "CubePointRangeMixin",
+        "BrainMixin",
+        "PoiSectionAccessor",
+        "SectionStorageMixin",
+        "PoiManagerMixin"
     );
 
     private static final Set<String> SUBLEVEL_PHYSICS_MOD_IDS = Set.of(
@@ -174,7 +178,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     public void onLoad(String mixinPackage) {
         ensureDetected();
         if (lithiumCompatActive) {
-            LOGGER.info(
+            LOGGER.debug(
                 "Nephritis detected Lithium-family optimization mod ({}). Enabling universal compatibility mode: "
                     + "yielding overlapping hopper/sleeping-BE mixins while keeping Cramming, JPS Pathfinding, "
                     + "EntityQuery, and ColliderSkip active.",
@@ -182,28 +186,28 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             );
         }
         if (detectedSublevelPhysics != null) {
-            LOGGER.info("Nephritis detected sub-level physics mod ({}): yielding fluid, cube collision, and entity tracking mixins.", detectedSublevelPhysics);
+            LOGGER.debug("Nephritis detected sub-level physics mod ({}): yielding fluid, cube collision, and entity tracking mixins.", detectedSublevelPhysics);
         }
         if (detectedGa2 != null) {
-            LOGGER.info("Nephritis detected Generator Accelerator 2 ({}): yielding LevelChunkSectionFluidMixin (FluidCheckSkip will use maybeHas).", detectedGa2);
+            LOGGER.debug("Nephritis detected Generator Accelerator 2 ({}): yielding LevelChunkSectionFluidMixin (FluidCheckSkip will use maybeHas).", detectedGa2);
         }
         if (detectedItemMerge != null) {
-            LOGGER.info("Nephritis detected item-merge mod ({}): yielding ItemEntityMergeMixin.", detectedItemMerge);
+            LOGGER.debug("Nephritis detected item-merge mod ({}): yielding ItemEntityMergeMixin.", detectedItemMerge);
         }
         if (detectedMoonrise != null) {
-            LOGGER.info("Nephritis detected Moonrise ({}): yielding LevelEntityQueryMixin.", detectedMoonrise);
+            LOGGER.debug("Nephritis detected Moonrise ({}): yielding LevelEntityQueryMixin.", detectedMoonrise);
         }
         if (detectedSectionFlow != null) {
-            LOGGER.info("Nephritis detected SectionFlow ({}): yielding cube collision mixin.", detectedSectionFlow);
+            LOGGER.debug("Nephritis detected SectionFlow ({}): yielding cube collision mixin.", detectedSectionFlow);
         }
         if (detectedExplosionMod != null) {
-            LOGGER.info("Nephritis detected standalone explosion mod ({}): yielding explosion optimization mixins.", detectedExplosionMod);
+            LOGGER.debug("Nephritis detected standalone explosion mod ({}): yielding explosion optimization mixins.", detectedExplosionMod);
         }
         if (detectedAsyncEntity != null) {
             if (detectedEagerYieldEntityQuery != null) {
-                LOGGER.info("Nephritis detected multithreaded entity-tick mod ({}): enabling pre-tick cramming, thread-safe JPS, and yielding AABB entity index.", detectedAsyncEntity);
+                LOGGER.debug("Nephritis detected multithreaded entity-tick mod ({}): enabling pre-tick cramming, thread-safe JPS, and yielding AABB entity index.", detectedAsyncEntity);
             } else {
-                LOGGER.info("Nephritis detected multithreaded entity-tick mod ({}): enabling pre-tick cramming, thread-safe JPS, and off-thread AABB index guard.", detectedAsyncEntity);
+                LOGGER.debug("Nephritis detected multithreaded entity-tick mod ({}): enabling pre-tick cramming, thread-safe JPS, and off-thread AABB index guard.", detectedAsyncEntity);
             }
         }
     }
@@ -231,7 +235,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                 || LITHIUM_EXPLOSION_RAYCAST_PRE1214.contains(simpleName)
                 || LITHIUM_EXPLOSION_EXPOSURE_PRE1214.contains(simpleName))) {
                 SKIPPED_MIXINS.add("explosion." + simpleName);
-                LOGGER.info("Moonrise compat ({}): yielding explosion.{} (keeping fast getSeenPercent active)", detectedMoonrise, simpleName);
+                LOGGER.debug("Moonrise compat ({}): yielding explosion.{} (keeping fast getSeenPercent active)", detectedMoonrise, simpleName);
                 return false;
             }
             if ("ExplosionLithiumBridgeMixin".equals(simpleName)) {
@@ -239,12 +243,12 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             }
             if (lithiumCompatActive && lithiumHasExplosionRaycast && LITHIUM_EXPLOSION_RAYCAST_PRE1214.contains(simpleName)) {
                 SKIPPED_MIXINS.add("explosion." + simpleName);
-                LOGGER.info("Lithium compat ({}): yielding explosion.{} (bridging OptiTNT RayEngine via ExplosionLithiumBridge)", detectedPort, simpleName);
+                LOGGER.debug("Lithium compat ({}): yielding explosion.{} (bridging OptiTNT RayEngine via ExplosionLithiumBridge)", detectedPort, simpleName);
                 return false;
             }
             if (lithiumCompatActive && lithiumHasExplosionExposure && LITHIUM_EXPLOSION_EXPOSURE_PRE1214.contains(simpleName)) {
                 SKIPPED_MIXINS.add("explosion." + simpleName);
-                LOGGER.info("Lithium compat ({}): yielding explosion.{} (Lithium cache_exposure active)", detectedPort, simpleName);
+                LOGGER.debug("Lithium compat ({}): yielding explosion.{} (Lithium cache_exposure active)", detectedPort, simpleName);
                 return false;
             }
             //? }
@@ -295,38 +299,38 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             && ("EntityFluidSkipMixin".equals(simpleName) || "LevelChunkSectionFluidMixin".equals(simpleName)
                 || "EntityCubeCollisionMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
-            LOGGER.info("Sub-level physics compat ({}): yielding mixin {}", detectedSublevelPhysics, simpleName);
+            LOGGER.debug("Sub-level physics compat ({}): yielding mixin {}", detectedSublevelPhysics, simpleName);
             return false;
         }
         if (detectedSectionFlow != null && "EntityCubeCollisionMixin".equals(simpleName)) {
             SKIPPED_MIXINS.add(simpleName);
-            LOGGER.info("SectionFlow compat ({}): yielding mixin {}", detectedSectionFlow, simpleName);
+            LOGGER.debug("SectionFlow compat ({}): yielding mixin {}", detectedSectionFlow, simpleName);
             return false;
         }
         if (detectedGa2 != null && "LevelChunkSectionFluidMixin".equals(simpleName)) {
             SKIPPED_MIXINS.add(simpleName);
-            LOGGER.info("GA2 compat ({}): yielding mixin {} (FluidCheckSkip falls back to maybeHas)", detectedGa2, simpleName);
+            LOGGER.debug("GA2 compat ({}): yielding mixin {} (FluidCheckSkip falls back to maybeHas)", detectedGa2, simpleName);
             return false;
         }
         if (detectedItemMerge != null && "ItemEntityMergeMixin".equals(simpleName)) {
             SKIPPED_MIXINS.add(simpleName);
-            LOGGER.info("Item-merge compat ({}): yielding mixin {}", detectedItemMerge, simpleName);
+            LOGGER.debug("Item-merge compat ({}): yielding mixin {}", detectedItemMerge, simpleName);
             return false;
         }
         if (detectedMoonrise != null && "LevelEntityQueryMixin".equals(simpleName)) {
             SKIPPED_MIXINS.add(simpleName);
-            LOGGER.info("Moonrise compat ({}): yielding mixin {}", detectedMoonrise, simpleName);
+            LOGGER.debug("Moonrise compat ({}): yielding mixin {}", detectedMoonrise, simpleName);
             return false;
         }
         if (detectedEagerYieldEntityQuery != null
             && ("LevelEntityQueryMixin".equals(simpleName) || "EntitySpatialIndexMovementMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
-            LOGGER.info("Async-entity compat ({}): yielding mixin {}", detectedEagerYieldEntityQuery, simpleName);
+            LOGGER.debug("Async-entity compat ({}): yielding mixin {}", detectedEagerYieldEntityQuery, simpleName);
             return false;
         }
         if (lithiumCompatActive && LITHIUM_YIELD_ALWAYS.contains(simpleName)) {
             SKIPPED_MIXINS.add(simpleName);
-            LOGGER.info("Lithium compat ({}): yielding mixin {}", detectedPort, simpleName);
+            LOGGER.debug("Lithium compat ({}): yielding mixin {}", detectedPort, simpleName);
             return false;
         }
         return true;
@@ -374,7 +378,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                     candidates.add(mn.name + mn.desc);
                 }
             }
-            LOGGER.info("ExplosionLithiumBridge: Lithium performRayCast not found on {} (candidates={}; skipping bridge)",
+            LOGGER.debug("ExplosionLithiumBridge: Lithium performRayCast not found on {} (candidates={}; skipping bridge)",
                 targetClass.name, candidates);
             return;
         }
@@ -647,7 +651,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
                 yieldTracker, yieldEventLoop, yieldParticles, yieldMobTraffic, null
             );
             network = NetworkOptions.read(configDirectory(), networkYields);
-            LOGGER.info("Nephritis network configuration {}", network);
+            LOGGER.debug("Nephritis network configuration {}", network);
             initialized = true;
         }
     }
@@ -844,11 +848,11 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         if (!foundAnyJson) {
             lithiumHasExplosionRaycast = true;
             lithiumHasExplosionExposure = true;
-            LOGGER.info("Lithium explosion inspection: mixin JSON unreadable; defaulting to bridge mode");
+            LOGGER.debug("Lithium explosion inspection: mixin JSON unreadable; defaulting to bridge mode");
         } else {
             lithiumHasExplosionRaycast = hasRaycast;
             lithiumHasExplosionExposure = hasExposure;
-            LOGGER.info("Lithium explosion inspection: raycastMixin={}, cacheExposureMixin={} ({})",
+            LOGGER.debug("Lithium explosion inspection: raycastMixin={}, cacheExposureMixin={} ({})",
                 hasRaycast, hasExposure,
                 hasRaycast ? "bridging OptiTNT RayEngine" : "full OptiTNT Explosion mixins active directly");
         }

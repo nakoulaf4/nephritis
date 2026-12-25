@@ -67,20 +67,20 @@ public final class CrammingDispatcher {
             deferredTo = null;
         }
         enabled = value;
-        Nephritis.LOGGER.info("Nephritis cramming {}", value ? "enabled" : "disabled");
+        Nephritis.LOGGER.debug("Nephritis cramming {}", value ? "enabled" : "disabled");
     }
 
     public static void deferTo(String modId) {
         deferredTo = modId;
         enabled = false;
-        Nephritis.LOGGER.info("Nephritis detected cramming mod ({}): deferring entity cramming to avoid duplicate work.", modId);
+        Nephritis.LOGGER.debug("Nephritis detected cramming mod ({}): deferring entity cramming to avoid duplicate work.", modId);
     }
 
     public static boolean isNativePreferred() { return preferNative; }
 
     public static void setNativePreferred(boolean value) {
         preferNative = value;
-        Nephritis.LOGGER.info("Nephritis cramming native backend preference: {}", value ? NativeBridge.backendName() : "JAVA");
+        Nephritis.LOGGER.debug("Nephritis cramming native backend preference: {}", value ? NativeBridge.backendName() : "JAVA");
     }
 
     public static String backendStatus() {
@@ -530,10 +530,11 @@ public final class CrammingDispatcher {
     }
 
     private static void logDiagnosticsIfDue() {
+        if (!Nephritis.LOGGER.isDebugEnabled()) return;
         long now = System.nanoTime();
         if (now - diagLastLogNs < 5_000_000_000L) return;
         diagLastLogNs = now;
-        Nephritis.LOGGER.info(
+        Nephritis.LOGGER.debug(
             "[cramming-dispatch] batches={} mobs={} pushed={} damaged={} native={} java={}",
             diagBatches, diagMobs, diagPushed, diagDamaged, diagNative, diagJava);
         diagBatches = diagMobs = diagPushed = diagDamaged = diagNative = diagJava = 0L;

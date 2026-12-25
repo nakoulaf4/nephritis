@@ -97,7 +97,7 @@ public final class NephritisConfig {
         }
         loaded = true;
         applyFromConfig(true);
-        Nephritis.LOGGER.info("Nephritis config loaded ({}, preset={})", FILE_NAME, activePreset().displayName);
+        Nephritis.LOGGER.debug("Nephritis config loaded ({}, preset={})", FILE_NAME, activePreset().displayName);
     }
 
     public static synchronized boolean reload() {
@@ -107,7 +107,7 @@ public final class NephritisConfig {
         }
         loaded = true;
         applyFromConfig(false);
-        Nephritis.LOGGER.info("Nephritis config reloaded ({}, preset={})", FILE_NAME, activePreset().displayName);
+        Nephritis.LOGGER.debug("Nephritis config reloaded ({}, preset={})", FILE_NAME, activePreset().displayName);
         return true;
     }
 

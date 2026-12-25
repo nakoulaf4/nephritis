@@ -81,7 +81,7 @@ public final class ExplosionColliderMap {
             }
             cached = nameOk && ExplosionMixinProbe.airHitSkipAllowed() && ExplosionMixinProbe.clean("colliderMap", LiquidBlock.class);
             enabled = cached;
-            LoggerFactory.getLogger("NephritisExplosion").info(
+            LoggerFactory.getLogger("NephritisExplosion").debug(
                 "ExplosionColliderMap enabled = {} (getCollisionShape runtime name {} found = {})",
                 cached, COLLISION_NAME, nameOk
             );

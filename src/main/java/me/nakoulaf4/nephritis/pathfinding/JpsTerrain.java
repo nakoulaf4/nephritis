@@ -5,8 +5,10 @@ import me.nakoulaf4.nephritis.pathfinding.jps.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.block.BaseRailBlock;
+import net.minecraft.world.level.block.state.BlockState;
 //? if >=1.21.1 {
 /*import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathfindingContext;
@@ -20,6 +22,7 @@ final class JpsTerrain implements Terrain {
     //? if >=1.21.1 {
     /*static final PathType[] TYPES = PathType.values();
     static final int PLAIN = 1 + PathType.WALKABLE.ordinal();
+    static final int WALKABLE_ORD = PathType.WALKABLE.ordinal();
     private static final int DOOR = PathType.WALKABLE_DOOR.ordinal();
     private static final int HONEY = PathType.STICKY_HONEY.ordinal();
     private static final int WALKABLE = PathType.WALKABLE.ordinal();
@@ -30,6 +33,7 @@ final class JpsTerrain implements Terrain {
     *///? } else {
     static final BlockPathTypes[] TYPES = BlockPathTypes.values();
     static final int PLAIN = 1 + BlockPathTypes.WALKABLE.ordinal();
+    static final int WALKABLE_ORD = BlockPathTypes.WALKABLE.ordinal();
     private static final int DOOR = BlockPathTypes.WALKABLE_DOOR.ordinal();
     private static final int HONEY = BlockPathTypes.STICKY_HONEY.ordinal();
     private static final int WALKABLE = BlockPathTypes.WALKABLE.ordinal();
@@ -101,6 +105,19 @@ final class JpsTerrain implements Terrain {
     }
 
     static long scan(WalkNodeEvaluator evaluator, PathNavigationRegion view, Mob mob, double[] table) {
+        BlockPos at = mob.blockPosition();
+        boolean onRail = view.getBlockState(at).getBlock() instanceof BaseRailBlock
+            || view.getBlockState(at.below()).getBlock() instanceof BaseRailBlock;
+        return scanCommon(evaluator, mob, table, onRail);
+    }
+
+    static long scanLevel(WalkNodeEvaluator evaluator, Level level, BlockPos at, BlockState atState, Mob mob, double[] table) {
+        boolean onRail = atState.getBlock() instanceof BaseRailBlock
+            || level.getBlockState(at.below()).getBlock() instanceof BaseRailBlock;
+        return scanCommon(evaluator, mob, table, onRail);
+    }
+
+    private static long scanCommon(WalkNodeEvaluator evaluator, Mob mob, double[] table, boolean onRail) {
         long fp = 17;
         for (int i = 0; i < TYPES.length; i++) {
             double m = mob.getPathfindingMalus(TYPES[i]);
@@ -112,9 +129,6 @@ final class JpsTerrain implements Terrain {
         fp = fp * 31 + Float.floatToIntBits(mob.getBbWidth());
         fp = fp * 31 + Float.floatToIntBits(mob.getBbHeight());
         fp = fp * 31 + Float.floatToIntBits(mob.maxUpStep());
-        BlockPos at = mob.blockPosition();
-        boolean onRail = view.getBlockState(at).getBlock() instanceof BaseRailBlock
-            || view.getBlockState(at.below()).getBlock() instanceof BaseRailBlock;
         fp = fp * 31 + (onRail ? 1 : 0);
         return fp;
     }

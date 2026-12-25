@@ -40,7 +40,7 @@ public final class MonitorManager {
     }
 
     public static void logHardware() {
-        Nephritis.LOGGER.info("[hw] os={} arch={} java={} processors={} heapMaxMiB={}",
+        Nephritis.LOGGER.debug("[hw] os={} arch={} java={} processors={} heapMaxMiB={}",
             System.getProperty("os.name", "unknown"),
             System.getProperty("os.arch", "unknown"),
             System.getProperty("java.version", "unknown"),

@@ -151,7 +151,7 @@ public final class NativeBridge {
                 available = false;
                 aabbAvailable = false;
                 aabbKernel = "unavailable";
-                Nephritis.LOGGER.info("Nephritis native backend disabled via -Dnephritis.native.backend={}; using Java fallback.", requested);
+                Nephritis.LOGGER.debug("Nephritis native backend disabled via -Dnephritis.native.backend={}; using Java fallback.", requested);
                 initialized = true;
                 return;
             }
@@ -165,7 +165,7 @@ public final class NativeBridge {
                 initializeSimd();
                 smokeTest();
                 available = true;
-                Nephritis.LOGGER.info("Nephritis native backend: JNI + Rust ACTIVE");
+                Nephritis.LOGGER.debug("Nephritis native backend: JNI + Rust ACTIVE");
             } catch (CorruptNativeException e) {
                 available = false;
                 aabbAvailable = false;
@@ -205,7 +205,7 @@ public final class NativeBridge {
             simdSmokeTest();
             aabbKernel = SIMD_LEVELS[active];
             aabbAvailable = true;
-            Nephritis.LOGGER.info("Nephritis SIMD AABB kernel: {} (cramming pair kernel uses the same level)", aabbKernel);
+            Nephritis.LOGGER.debug("Nephritis SIMD AABB kernel: {} (cramming pair kernel uses the same level)", aabbKernel);
         } catch (Throwable t) {
             aabbAvailable = false;
             aabbKernel = "unavailable";

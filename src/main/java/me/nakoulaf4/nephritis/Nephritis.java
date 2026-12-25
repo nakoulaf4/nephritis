@@ -6,6 +6,7 @@ import me.nakoulaf4.nephritis.command.NephritisCommand;
 import me.nakoulaf4.nephritis.config.NephritisConfig;
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
+import me.nakoulaf4.nephritis.entity.VillagePoiFastPath;
 import me.nakoulaf4.nephritis.explosion.ExplosionOptimizer;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.monitor.MonitorManager;
@@ -112,6 +113,7 @@ public final class Nephritis {
             if (e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onLevelUnload(level);
                 CrammingDispatcher.onLevelUnload(level);
+                VillagePoiFastPath.onLevelUnload(level);
             }
         });
         MinecraftForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> PathingEvents.onChunkChanged(e.getLevel(), e.getChunk()));
@@ -150,6 +152,7 @@ public final class Nephritis {
             if (e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onLevelUnload(level);
                 CrammingDispatcher.onLevelUnload(level);
+                VillagePoiFastPath.onLevelUnload(level);
             }
         });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> PathingEvents.onChunkChanged(e.getLevel(), e.getChunk()));
@@ -191,17 +194,21 @@ public final class Nephritis {
         if (crammingMod != null) {
             CrammingDispatcher.deferTo(crammingMod);
         }
-        LOGGER.info("Nephritis {} ({}) loaded", BuildInfo.VERSION, loaderName);
-        LOGGER.info("Lithium-port compat: {}", NephritisMixinPlugin.statusSummary());
-        LOGGER.info("Mod compat: {}", NephritisMixinPlugin.compatSummary());
+        String nativeInfo = CrammingDispatcher.backendStatus()
+            + (NativeBridge.isAabbAvailable() ? "/" + NativeBridge.aabbKernel() : "");
+        LOGGER.info("Nephritis {} ({}) loaded [preset={}, native={}, compat={}]",
+            BuildInfo.VERSION, loaderName, NephritisConfig.activePreset().displayName,
+            nativeInfo, NephritisMixinPlugin.compatSummary());
+        LOGGER.debug("Lithium-port compat: {}", NephritisMixinPlugin.statusSummary());
         MonitorManager.logHardware();
-        LOGGER.info("Cramming optimizer: {} backend={}", CrammingDispatcher.isEnabled() ? "enabled" : "disabled", CrammingDispatcher.backendStatus());
-        LOGGER.info("Pathfinding: {}", JpsPathEngine.status());
+        LOGGER.debug("Cramming optimizer: {} backend={}", CrammingDispatcher.isEnabled() ? "enabled" : "disabled", CrammingDispatcher.backendStatus());
+        LOGGER.debug("Pathfinding: {}", JpsPathEngine.status());
     }
 
     private static void onServerStopping() {
         EntityQueryIndex.onServerStopping();
         CrammingDispatcher.onServerStopping();
+        VillagePoiFastPath.onServerStopping();
         ExplosionOptimizer.clearCaches();
         MonitorManager.onServerStopping();
     }
@@ -221,6 +228,7 @@ public final class Nephritis {
         ServerLevelEvents.UNLOAD.register((server, world) -> {
             EntityQueryIndex.onLevelUnload(world);
             CrammingDispatcher.onLevelUnload(world);
+            VillagePoiFastPath.onLevelUnload(world);
         });
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> PathingEvents.onChunkChanged(world, chunk));
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> PathingEvents.onChunkChanged(world, chunk));
@@ -230,6 +238,7 @@ public final class Nephritis {
         ServerWorldEvents.UNLOAD.register((server, world) -> {
             EntityQueryIndex.onLevelUnload(world);
             CrammingDispatcher.onLevelUnload(world);
+            VillagePoiFastPath.onLevelUnload(world);
         });
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> PathingEvents.onChunkChanged(world, chunk));
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> PathingEvents.onChunkChanged(world, chunk));

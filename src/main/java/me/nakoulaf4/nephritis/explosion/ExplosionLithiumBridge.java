@@ -29,7 +29,7 @@ public final class ExplosionLithiumBridge {
 
     public static void setLithiumMethodName(String name) {
         lithiumMethodName = name;
-        LOG.info("ExplosionLithiumBridge wired into Lithium Explosion#{} (OptiTNT RayEngine active alongside Lithium)", name);
+        LOG.debug("ExplosionLithiumBridge wired into Lithium Explosion#{} (OptiTNT RayEngine active alongside Lithium)", name);
     }
 
     public static boolean isWired() {

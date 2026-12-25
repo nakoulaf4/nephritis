@@ -4,6 +4,8 @@ import me.nakoulaf4.nephritis.entity.CubeCollisionFastPath;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,7 +22,7 @@ public abstract class EntityCubeCollisionMixin {
     )
     private void nephritis$fastCubeCollide(Vec3 delta, CallbackInfoReturnable<Vec3> cir) {
         Entity self = (Entity) (Object) this;
-        if (!(self instanceof Mob)) return;
+        if (!(self instanceof Mob) && !(self instanceof ItemEntity) && !(self instanceof PrimedTnt)) return;
         Level level = self.level();
         if (!(level instanceof ServerLevel serverLevel)) return;
         Vec3 moved = CubeCollisionFastPath.collide(serverLevel, self, delta);

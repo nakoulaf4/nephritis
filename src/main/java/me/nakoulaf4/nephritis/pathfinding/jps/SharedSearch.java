@@ -76,6 +76,10 @@ public final class SharedSearch implements ChangeLog.Sink {
         return jps.cellAt(x, y, z);
     }
 
+    public int cellIfCached(int x, int y, int z) {
+        return jps.cache.cellIfCached(x, y, z);
+    }
+
     public WJps searcher() {
         return jps;
     }

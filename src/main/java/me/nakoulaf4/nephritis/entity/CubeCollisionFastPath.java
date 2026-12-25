@@ -8,8 +8,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CommandBlock;
+import net.minecraft.world.level.block.ConcretePowderBlock;
 import net.minecraft.world.level.block.DropExperienceBlock;
+import net.minecraft.world.level.block.GlazedTerracottaBlock;
+import net.minecraft.world.level.block.InfestedBlock;
+import net.minecraft.world.level.block.PoweredBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StainedGlassBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -121,6 +127,9 @@ public final class CubeCollisionFastPath {
         double u = dx;
         double v = dy;
         double w = dz;
+        boolean stepUpImpossible = false;
+        float stepHeight = 0.0F;
+        boolean mayStepUp = false;
         try {
             if (!collect(level, s, ax, ay, az, bx, by, bz, minX, minY, minZ, maxX, maxY, maxZ)) {
                 misses.increment();
@@ -159,19 +168,63 @@ public final class CubeCollisionFastPath {
                 if (!zFirst && w != 0.0D) {
                     w = clip(w, count, s.z, s.x, s.y, bMinZ, bMaxZ, bMinX, bMaxX, bMinY, bMaxY);
                 }
+
+                if (u != dx || w != dz) {
+                    boolean landed = v != dy && dy < 0.0D;
+                    stepHeight = entity.maxUpStep();
+                    mayStepUp = stepHeight > 0.0F && (landed || entity.onGround());
+                    if (!mayStepUp) {
+                        stepUpImpossible = true;
+                    } else {
+                        double baseMinY = landed ? box.minY + v : box.minY;
+                        double baseMaxY = landed ? box.maxY + v : box.maxY;
+                        double stepMinY = baseMinY + stepHeight;
+                        double su = dx;
+                        double sw = dz;
+                        double sbMinX = box.minX;
+                        double sbMaxX = box.maxX;
+                        double sbMinZ = box.minZ;
+                        double sbMaxZ = box.maxZ;
+                        if (zFirst && sw != 0.0D) {
+                            sw = clipAlwaysBlocking(sw, count, s.z, s.x, s.y, sbMinZ, sbMaxZ, sbMinX, sbMaxX, stepMinY, baseMaxY);
+                            if (sw != 0.0D) {
+                                sbMinZ += sw;
+                                sbMaxZ += sw;
+                            }
+                        }
+                        if (su != 0.0D) {
+                            su = clipAlwaysBlocking(su, count, s.x, s.z, s.y, sbMinX, sbMaxX, sbMinZ, sbMaxZ, stepMinY, baseMaxY);
+                            if (!zFirst && su != 0.0D) {
+                                sbMinX += su;
+                                sbMaxX += su;
+                            }
+                        }
+                        if (!zFirst && sw != 0.0D) {
+                            sw = clipAlwaysBlocking(sw, count, s.z, s.x, s.y, sbMinZ, sbMaxZ, sbMinX, sbMaxX, stepMinY, baseMaxY);
+                        }
+                        if (su == u && sw == w) {
+                            stepUpImpossible = true;
+                        }
+                    }
+                }
             }
         } finally {
             s.busy = false;
         }
 
-        if (u != dx || w != dz) {
+        if ((u != dx || w != dz) && !stepUpImpossible) {
             misses.increment();
             return null;
         }
-        if (u != 0.0D || v != 0.0D || w != 0.0D) {
-            if (!level.getEntityCollisions(entity, box.expandTowards(u, v, w)).isEmpty()) {
-                misses.increment();
-                return null;
+        if (u != 0.0D || v != 0.0D || w != 0.0D || (u != dx || w != dz)) {
+            if (!ColliderSkip.isWorldFreeOfCollidables(level, entity)) {
+                AABB entityBox = (u != dx || w != dz)
+                    ? box.expandTowards(dx, mayStepUp ? Math.max(dy, stepHeight) : dy, dz)
+                    : box.expandTowards(u, v, w);
+                if (!level.getEntityCollisions(entity, entityBox).isEmpty()) {
+                    misses.increment();
+                    return null;
+                }
             }
         }
         hits.increment();
@@ -294,7 +347,7 @@ public final class CubeCollisionFastPath {
         return false;
     }
 
-    private static boolean isSimpleCube(Level level, BlockState state) {
+    static boolean isSimpleCube(Level level, BlockState state) {
         Block b = state.getBlock();
         Class<?> c = b.getClass();
         boolean allowed = c == Block.class
@@ -306,10 +359,52 @@ public final class CubeCollisionFastPath {
             || b == Blocks.GRAVEL
             || b == Blocks.ICE
             || b == Blocks.MAGMA_BLOCK
+            || b == Blocks.GLASS
+            || b == Blocks.BARRIER
+            || b == Blocks.REDSTONE_LAMP
+            || b == Blocks.TNT
+            || b == Blocks.CRAFTING_TABLE
+            || b == Blocks.BOOKSHELF
+            || b == Blocks.NOTE_BLOCK
+            || b == Blocks.JUKEBOX
+            || b == Blocks.SPONGE
+            || b == Blocks.WET_SPONGE
+            || b == Blocks.SLIME_BLOCK
+            || b == Blocks.MELON
+            || b == Blocks.PUMPKIN
+            || b == Blocks.CARVED_PUMPKIN
+            || b == Blocks.JACK_O_LANTERN
             || c == RotatedPillarBlock.class
-            || c == DropExperienceBlock.class;
+            || c == DropExperienceBlock.class
+            || c == PoweredBlock.class
+            || c == CommandBlock.class
+            || c == StainedGlassBlock.class
+            || c == GlazedTerracottaBlock.class
+            || c == ConcretePowderBlock.class
+            || c == InfestedBlock.class;
         if (!allowed || b.hasDynamicShape()) return false;
         return state.getCollisionShape(level, BlockPos.ZERO) == Shapes.block();
+    }
+
+    private static double clipAlwaysBlocking(
+        double delta, int count,
+        int[] a, int[] b, int[] y,
+        double lo, double hi,
+        double blo, double bhi,
+        double stepMinY, double baseMaxY
+    ) {
+        for (int n = 0; n < count; n++) {
+            if (Math.abs(delta) < EPS) return 0.0D;
+            if (stepMinY + EPS >= y[n] + 1 || baseMaxY - EPS < y[n] || blo + EPS >= b[n] + 1 || bhi - EPS < b[n]) continue;
+            if (delta > 0.0D && hi - EPS < a[n]) {
+                double gap = a[n] - hi;
+                if (gap >= -EPS) delta = Math.min(delta, gap);
+            } else if (delta < 0.0D && lo + EPS >= a[n] + 1) {
+                double gap = (a[n] + 1) - lo;
+                if (gap <= EPS) delta = Math.max(delta, gap);
+            }
+        }
+        return delta;
     }
 
     private static double clip(
