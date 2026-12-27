@@ -58,7 +58,12 @@ public abstract class YieldJobSiteMixin {
             List<LivingEntity> nearby = instance.get(nearestAcc);
             for (int i = 0, n = nearby.size(); i < n; i++) {
                 LivingEntity cand = nearby.get(i);
-                if (cand == villager || !(cand instanceof Villager other) || !other.isAlive()) continue;
+                if (cand == villager || !(cand instanceof Villager other) || !other.isAlive() || other.isBaby()) continue;
+                //? if >=1.21.5 {
+                /*if (!other.getVillagerData().profession().is(VillagerProfession.NONE)) continue;
+                *///? } else {
+                if (other.getVillagerData().getProfession() != VillagerProfession.NONE) continue;
+                //? }
                 if (nearbyWantsJobsite(poiType, other, pos)) {
                     potentialAcc.erase();
                     walkAcc.erase();

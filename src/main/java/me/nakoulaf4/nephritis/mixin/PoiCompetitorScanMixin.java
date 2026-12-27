@@ -1,5 +1,6 @@
 package me.nakoulaf4.nephritis.mixin;
 
+import me.nakoulaf4.nephritis.entity.VillagerJobSiteIndex;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
@@ -72,6 +73,9 @@ public abstract class PoiCompetitorScanMixin {
             instance.present(MemoryModuleType.NEAREST_LIVING_ENTITIES)
         ).apply(instance, (jobSiteAcc, nearestAcc) -> (level, villager, gameTime) -> {
             GlobalPos jobSite = instance.get(jobSiteAcc);
+            if (VillagerJobSiteIndex.isSoleJobSiteClaimant(level, villager, jobSite)) {
+                return true;
+            }
             Optional<Holder<PoiType>> poiOpt = level.getPoiManager().getType(jobSite.pos());
             if (poiOpt.isPresent()) {
                 Holder<PoiType> poiType = poiOpt.get();

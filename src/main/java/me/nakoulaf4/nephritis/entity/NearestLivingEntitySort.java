@@ -61,7 +61,7 @@ public final class NearestLivingEntitySort {
             double keyD = d[i];
             LivingEntity keyE = a[i];
             int j = i - 1;
-            while (j >= lo && Double.compare(d[j], keyD) > 0) {
+            while (j >= lo && d[j] > keyD) {
                 d[j + 1] = d[j];
                 a[j + 1] = a[j];
                 j--;
@@ -93,7 +93,7 @@ public final class NearestLivingEntitySort {
                 int j = mid;
                 int k = left;
                 while (i < mid && j < right) {
-                    if (Double.compare(srcD[i], srcD[j]) <= 0) {
+                    if (srcD[i] <= srcD[j]) {
                         dstD[k] = srcD[i];
                         dstA[k] = srcA[i];
                         i++;

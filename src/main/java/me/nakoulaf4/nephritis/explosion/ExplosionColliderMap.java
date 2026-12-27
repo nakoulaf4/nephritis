@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.explosion;
 
 import me.nakoulaf4.nephritis.mixin.explosion.BlockBehaviourAccessor;
+import me.nakoulaf4.nephritis.world.SectionBlockMeta;
 import me.nakoulaf4.nephritis.world.SectionVersionStamp;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -22,7 +23,7 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
-import java.util.IdentityHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class ExplosionColliderMap {
     static final int H = 10, N = 2 * H + 1, S = N + 1;
@@ -38,7 +39,7 @@ public final class ExplosionColliderMap {
     private static final int[] SAT = new int[S * S * S];
     private static final byte[] CELL = new byte[N * N * N];
 
-    private static final IdentityHashMap<BlockState, Boolean> FREE = new IdentityHashMap<>();
+    private static final ConcurrentHashMap<BlockState, Boolean> FREE = new ConcurrentHashMap<>();
     private static final Class<?>[] PARAMS = { BlockState.class, BlockGetter.class, BlockPos.class, CollisionContext.class };
     private static final String COLLISION_NAME = collisionShapeMethodName();
     private static final ClassValue<Boolean> OVERRIDES = new ClassValue<>() {
@@ -97,6 +98,10 @@ public final class ExplosionColliderMap {
             && ExplosionOptimizer.colliderMap
             && ExplosionOptimizer.isServerThread(e.level())
             && enabled();
+    }
+
+    public static boolean isFreeState(BlockState st) {
+        return free(st);
     }
 
     static boolean free(BlockState st) {
@@ -212,7 +217,7 @@ public final class ExplosionColliderMap {
                         if (sy != lastSy) {
                             lastSy = sy;
                             sec = secs[ch.getSectionIndexFromSectionY(sy)];
-                            mixed = !sec.hasOnlyAir() && sec.maybeHas(st -> !free(st));
+                            mixed = SectionBlockMeta.sectionHasExplosionCollider(sec);
                         }
                         v = !mixed ? 0 : (free(sec.getBlockState(wx & 15, wy & 15, wz & 15)) ? 0 : 1);
                     }

@@ -28,7 +28,7 @@ public abstract class LevelEntityQueryMixin {
         Predicate<? super Entity> predicate,
         CallbackInfoReturnable<List<Entity>> cir
     ) {
-        if (EntityQueryIndex.isBypass()) return;
+        if (!EntityQueryIndex.isCandidatesEnabled() || EntityQueryIndex.isBypass()) return;
         Level self = (Level) (Object) this;
         if (!(self instanceof ServerLevel level)) return;
         List<Entity> result = EntityQueryIndex.query(level, except, bounds, predicate);

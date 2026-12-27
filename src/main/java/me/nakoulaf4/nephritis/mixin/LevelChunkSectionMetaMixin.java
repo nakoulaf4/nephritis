@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.mixin;
 
 import me.nakoulaf4.nephritis.pathfinding.PathTypeFastAccess;
+import me.nakoulaf4.nephritis.world.SectionBlockMeta;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -27,9 +28,51 @@ public abstract class LevelChunkSectionMetaMixin implements PathTypeFastAccess.S
     @Unique
     private volatile int nephritis$writeVersion = 1;
 
+    @Unique
+    private volatile byte nephritis$insideEffectState = SectionBlockMeta.META_UNKNOWN;
+
+    @Unique
+    private volatile byte nephritis$fireLavaState = SectionBlockMeta.META_UNKNOWN;
+
+    @Unique
+    private volatile byte nephritis$colliderState = SectionBlockMeta.META_UNKNOWN;
+
     @Override
     public int nephritis$getWriteVersion() {
         return this.nephritis$writeVersion;
+    }
+
+    @Override
+    public byte nephritis$getInsideEffectState() {
+        byte v = this.nephritis$insideEffectState;
+        if (v != SectionBlockMeta.META_UNKNOWN) return v;
+        v = this.states.maybeHas(SectionBlockMeta.HAS_INSIDE_EFFECT)
+            ? SectionBlockMeta.META_PRESENT
+            : SectionBlockMeta.META_NONE;
+        this.nephritis$insideEffectState = v;
+        return v;
+    }
+
+    @Override
+    public byte nephritis$getFireLavaState() {
+        byte v = this.nephritis$fireLavaState;
+        if (v != SectionBlockMeta.META_UNKNOWN) return v;
+        v = this.states.maybeHas(SectionBlockMeta.HAS_FIRE_OR_LAVA)
+            ? SectionBlockMeta.META_PRESENT
+            : SectionBlockMeta.META_NONE;
+        this.nephritis$fireLavaState = v;
+        return v;
+    }
+
+    @Override
+    public byte nephritis$getColliderState() {
+        byte v = this.nephritis$colliderState;
+        if (v != SectionBlockMeta.META_UNKNOWN) return v;
+        v = this.states.maybeHas(SectionBlockMeta.HAS_EXPLOSION_COLLIDER)
+            ? SectionBlockMeta.META_PRESENT
+            : SectionBlockMeta.META_NONE;
+        this.nephritis$colliderState = v;
+        return v;
     }
 
     @Override
@@ -84,12 +127,45 @@ public abstract class LevelChunkSectionMetaMixin implements PathTypeFastAccess.S
                 nephritis$overhangState = PathTypeFastAccess.OVERHANG_UNKNOWN;
             }
         }
+        byte ins = nephritis$insideEffectState;
+        if (ins == SectionBlockMeta.META_NONE) {
+            if (SectionBlockMeta.hasInsideEffect(state)) {
+                nephritis$insideEffectState = SectionBlockMeta.META_PRESENT;
+            }
+        } else if (ins == SectionBlockMeta.META_PRESENT) {
+            if (oldState != null && SectionBlockMeta.hasInsideEffect(oldState)) {
+                nephritis$insideEffectState = SectionBlockMeta.META_UNKNOWN;
+            }
+        }
+        byte fl = nephritis$fireLavaState;
+        if (fl == SectionBlockMeta.META_NONE) {
+            if (SectionBlockMeta.isFireOrLava(state)) {
+                nephritis$fireLavaState = SectionBlockMeta.META_PRESENT;
+            }
+        } else if (fl == SectionBlockMeta.META_PRESENT) {
+            if (oldState != null && SectionBlockMeta.isFireOrLava(oldState)) {
+                nephritis$fireLavaState = SectionBlockMeta.META_UNKNOWN;
+            }
+        }
+        byte col = nephritis$colliderState;
+        if (col == SectionBlockMeta.META_NONE) {
+            if (SectionBlockMeta.isExplosionCollider(state)) {
+                nephritis$colliderState = SectionBlockMeta.META_PRESENT;
+            }
+        } else if (col == SectionBlockMeta.META_PRESENT) {
+            if (oldState != null && SectionBlockMeta.isExplosionCollider(oldState)) {
+                nephritis$colliderState = SectionBlockMeta.META_UNKNOWN;
+            }
+        }
     }
 
     @Inject(method = "recalcBlockCounts()V", at = @At("TAIL"))
     private void nephritis$invalidateMetaOnRecalc(CallbackInfo ci) {
         nephritis$hazardState = PathTypeFastAccess.HAZARD_UNKNOWN;
         nephritis$overhangState = PathTypeFastAccess.OVERHANG_UNKNOWN;
+        nephritis$insideEffectState = SectionBlockMeta.META_UNKNOWN;
+        nephritis$fireLavaState = SectionBlockMeta.META_UNKNOWN;
+        nephritis$colliderState = SectionBlockMeta.META_UNKNOWN;
         int nextVer = this.nephritis$writeVersion + 1;
         this.nephritis$writeVersion = nextVer <= 0 ? 1 : nextVer;
     }
@@ -98,6 +174,9 @@ public abstract class LevelChunkSectionMetaMixin implements PathTypeFastAccess.S
     private void nephritis$invalidateMetaOnRead(FriendlyByteBuf buf, CallbackInfo ci) {
         nephritis$hazardState = PathTypeFastAccess.HAZARD_UNKNOWN;
         nephritis$overhangState = PathTypeFastAccess.OVERHANG_UNKNOWN;
+        nephritis$insideEffectState = SectionBlockMeta.META_UNKNOWN;
+        nephritis$fireLavaState = SectionBlockMeta.META_UNKNOWN;
+        nephritis$colliderState = SectionBlockMeta.META_UNKNOWN;
         int nextVer = this.nephritis$writeVersion + 1;
         this.nephritis$writeVersion = nextVer <= 0 ? 1 : nextVer;
     }

@@ -60,6 +60,37 @@ public final class FluidCheckSkip {
         int maxCz = maxZ >> 4;
         int minSy = level.getSectionIndex(minY);
         int maxSy = level.getSectionIndex(maxY);
+
+        if (minCx == maxCx && minCz == maxCz && minSy == maxSy) {
+            LevelChunk chunk = level.getChunkSource().getChunkNow(minCx, minCz);
+            if (chunk == null) return false;
+            LevelChunkSection[] sections = chunk.getSections();
+            if (minSy < 0 || minSy >= sections.length) {
+                skips.increment();
+                return true;
+            }
+            LevelChunkSection section = sections[minSy];
+            if (section == null || section.hasOnlyAir() || !sectionHasFluid(section)) {
+                skips.increment();
+                return true;
+            }
+            long vol = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+            if (vol > MAX_DRY_CHECK_VOLUME) return false;
+            for (int y = minY; y <= maxY; y++) {
+                int ly = y & 15;
+                for (int z = minZ; z <= maxZ; z++) {
+                    int lz = z & 15;
+                    for (int x = minX; x <= maxX; x++) {
+                        if (!BlockStateDryAccess.isDry(section.getBlockState(x & 15, ly, lz))) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            skips.increment();
+            return true;
+        }
+
         long vol = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
         boolean allowBlockProbe = vol <= MAX_DRY_CHECK_VOLUME;
 

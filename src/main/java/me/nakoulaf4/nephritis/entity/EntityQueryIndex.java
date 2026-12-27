@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import me.nakoulaf4.nephritis.Nephritis;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
+import me.nakoulaf4.nephritis.mixin.ServerLevelDragonPartsAccessor;
 import me.nakoulaf4.nephritis.monitor.NephritisProfiler;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -14,8 +15,10 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.player.Player;
 //? if >=1.21.11 {
-/*import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+/*import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 *///? } else {
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.vehicle.Boat;
 //? }
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -115,15 +118,17 @@ public final class EntityQueryIndex {
 
     private static final class CollisionProbe implements Predicate<Entity> {
         Entity source;
-        AABB queryBox;
+        double qMinX, qMinY, qMinZ, qMaxX, qMaxY, qMaxZ;
         boolean error;
 
         @Override
         public boolean test(Entity entity) {
             if (entity == source || entity.isRemoved() || !isInWorld(entity)) return false;
-            if (!entity.getBoundingBox().intersects(queryBox)) return false;
+            AABB box = entity.getBoundingBox();
+            if (box.minX >= qMaxX || box.maxX <= qMinX
+                || box.minY >= qMaxY || box.maxY <= qMinY
+                || box.minZ >= qMaxZ || box.maxZ <= qMinZ) return false;
             try {
-
                 return !entity.isSpectator() && source.canCollideWith(entity);
             } catch (Throwable ignored) {
                 error = true;
@@ -299,17 +304,26 @@ public final class EntityQueryIndex {
         if (index.collidableCount == 0) return true;
         long start = System.nanoTime();
         try {
-            AABB queryBox = bounds.inflate(COLLISION_EPSILON);
+            double qMinX = bounds.minX - COLLISION_EPSILON;
+            double qMinY = bounds.minY - COLLISION_EPSILON;
+            double qMinZ = bounds.minZ - COLLISION_EPSILON;
+            double qMaxX = bounds.maxX + COLLISION_EPSILON;
+            double qMaxY = bounds.maxY + COLLISION_EPSILON;
+            double qMaxZ = bounds.maxZ + COLLISION_EPSILON;
             CollisionProbe probe = COLLISION_PROBE.get();
             probe.source = source;
-            probe.queryBox = queryBox;
+            probe.qMinX = qMinX;
+            probe.qMinY = qMinY;
+            probe.qMinZ = qMinZ;
+            probe.qMaxX = qMaxX;
+            probe.qMaxY = qMaxY;
+            probe.qMaxZ = qMaxZ;
             probe.error = false;
             try {
-                int match = index.anyCollidableMatch(queryBox, probe);
+                int match = index.anyCollidableMatchCoords(qMinX, qMinY, qMinZ, qMaxX, qMaxY, qMaxZ, probe);
                 return match == 0 && !probe.error;
             } finally {
                 probe.source = null;
-                probe.queryBox = null;
             }
         } finally {
             NephritisProfiler.record(NephritisProfiler.Bucket.COLLIDER_QUERY, start);
@@ -389,6 +403,9 @@ public final class EntityQueryIndex {
             tripOffThread();
             return;
         }
+        if (entity instanceof Villager) {
+            VillagerJobSiteIndex.onVillagerChange(level);
+        }
         WorldIndex index = worldIfInitialized(level);
         if (index != null) index.add(entity);
     }
@@ -399,12 +416,16 @@ public final class EntityQueryIndex {
             tripOffThread();
             return;
         }
+        if (entity instanceof Villager) {
+            VillagerJobSiteIndex.onVillagerChange(level);
+        }
         WorldIndex index = worldIfInitialized(level);
         if (index != null) index.remove(entity);
     }
 
     public static void onServerStopping() {
         disabledByOffThread = false;
+        VillagerJobSiteIndex.onServerStopping();
         clearWorlds();
     }
 
@@ -428,6 +449,7 @@ public final class EntityQueryIndex {
 
     public static void onLevelUnload(ServerLevel level) {
         if (level == null) return;
+        VillagerJobSiteIndex.onLevelUnload(level);
         synchronized (WORLDS) {
             if (WORLDS.remove(level) != null) {
                 if (lastLevel == level) {
@@ -494,7 +516,7 @@ public final class EntityQueryIndex {
         //? if forge || (neoforge && <=1.21.1) {
         return !level.getPartEntities().isEmpty();
         //? } else {
-        /*return !level.getDragons().isEmpty();
+        /*return !((ServerLevelDragonPartsAccessor) level).nephritis$dragonParts().isEmpty();
         *///? }
     }
 
@@ -748,11 +770,12 @@ public final class EntityQueryIndex {
             }
         }
 
-        private int anyCollidableMatch(AABB query, Predicate<Entity> matcher) {
+        private int anyCollidableMatchCoords(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                                             Predicate<Entity> matcher) {
             if (collidableGrid == null) return 0;
             long start = System.nanoTime();
             try {
-                return collidableGrid.anyMatch(query.minX, query.minY, query.minZ, query.maxX, query.maxY, query.maxZ, matcher);
+                return collidableGrid.anyMatch(minX, minY, minZ, maxX, maxY, maxZ, matcher);
             } finally {
                 NephritisProfiler.record(NephritisProfiler.Bucket.ENTITY_QUERY, start);
             }

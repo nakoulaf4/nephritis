@@ -38,10 +38,8 @@ public abstract class SectionStorageMixin<R> implements PoiColumnCacheBridge {
         this.nephritis$invalidatePoiColumn(sectionKey);
     }
 
-    //? if >=1.21.1 {
-    /*@Inject(method = "remove(J)V", at = @At("HEAD"))
-    private void nephritis$onRemove(long sectionKey, CallbackInfo ci) {
+    @Inject(method = "setDirty(J)V", at = @At("HEAD"))
+    private void nephritis$onSetDirty(long sectionKey, CallbackInfo ci) {
         this.nephritis$invalidatePoiColumn(sectionKey);
     }
-    *///? }
 }

@@ -97,6 +97,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "SimpleBitStorageMixin",
         "ZeroBitStorageMixin",
         "LevelChunkGetBlockMixin",
+        "LevelGetBlockStateFastMixin",
         "VoxelShapeMixin",
         "ShapesFastMixin",
         "BlockCollisionsMixin",
@@ -110,13 +111,26 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "SimpleBitStorageMixin",
         "ZeroBitStorageMixin",
         "LevelChunkGetBlockMixin",
+        "LevelGetBlockStateFastMixin",
         "VoxelShapeMixin",
         "ShapesFastMixin",
         "BlockCollisionsMixin",
         "FluidStateMixin",
         "EntityTickListMixin",
         "ChunkSkyLightSourcesMixin",
-        "HeightmapFastMixin"
+        "HeightmapFastMixin",
+        "EntitySectionGridMixin",
+        "EntityBoundsSyncMixin",
+        "PalettedContainerFastMixin"
+    );
+
+    private static final Set<String> STATE_HOLDER_MOD_IDS = Set.of(
+        "ferritecore",
+        "modernfix"
+    );
+
+    private static final Set<String> MODERNFIX_MOD_IDS = Set.of(
+        "modernfix"
     );
 
     private static final Set<String> LIGHT_ENGINE_MOD_IDS = Set.of(
@@ -201,6 +215,10 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     private static volatile String detectedSectionFlow;
     private static volatile String detectedExplosionMod;
     private static volatile String detectedLightMod;
+    private static volatile String detectedStateHolderMod;
+    private static volatile String detectedModernFix;
+    private static volatile boolean asyncEntityActiveFast;
+    private static volatile boolean eagerYieldEntityQueryFast;
     private static volatile NetworkOptions network;
     private static volatile NetworkOptions.Yields networkYields = NetworkOptions.Yields.NONE;
     private static final Set<String> SKIPPED_MIXINS = Collections.synchronizedSet(new LinkedHashSet<>());
@@ -333,7 +351,9 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         ensureDetected();
         if (detectedSublevelPhysics != null
             && ("EntityFluidSkipMixin".equals(simpleName) || "LevelChunkSectionFluidMixin".equals(simpleName)
-                || "EntityCubeCollisionMixin".equals(simpleName) || "BlockCollisionsMixin".equals(simpleName))) {
+                || "EntityCubeCollisionMixin".equals(simpleName) || "BlockCollisionsMixin".equals(simpleName)
+                || "EntityInsideAndStreamFastMixin".equals(simpleName)
+                || "ItemEntityRestingMixin".equals(simpleName) || "ArrowStuckCacheMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.debug("Sub-level physics compat ({}): yielding mixin {}", detectedSublevelPhysics, simpleName);
             return false;
@@ -343,9 +363,21 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             LOGGER.debug("SectionFlow compat ({}): yielding mixin {}", detectedSectionFlow, simpleName);
             return false;
         }
-        if (detectedGa2 != null && ("LevelChunkSectionFluidMixin".equals(simpleName) || "LevelChunkSectionMetaMixin".equals(simpleName))) {
+        if (detectedGa2 != null && ("LevelChunkSectionFluidMixin".equals(simpleName) || "LevelChunkSectionMetaMixin".equals(simpleName)
+            || "EntityInsideAndStreamFastMixin".equals(simpleName) || "ItemEntityRestingMixin".equals(simpleName)
+            || "ArrowStuckCacheMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.debug("GA2 compat ({}): yielding mixin {}", detectedGa2, simpleName);
+            return false;
+        }
+        if (detectedStateHolderMod != null && ("StateHolderFastMixin".equals(simpleName) || "PropertyIdMixin".equals(simpleName))) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.debug("StateHolder compat ({}): yielding mixin {}", detectedStateHolderMod, simpleName);
+            return false;
+        }
+        if (detectedModernFix != null && "PalettedContainerFastMixin".equals(simpleName)) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.debug("ModernFix compat ({}): yielding mixin {}", detectedModernFix, simpleName);
             return false;
         }
         if (detectedLightMod != null && "ChunkSkyLightSourcesMixin".equals(simpleName)) {
@@ -363,7 +395,8 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             LOGGER.debug("Moonrise compat ({}): yielding mixin {}", detectedMoonrise, simpleName);
             return false;
         }
-        if (detectedAsyncEntity != null && "EntityTickListMixin".equals(simpleName)) {
+        if (detectedAsyncEntity != null && ("EntityTickListMixin".equals(simpleName)
+            || "EntitySectionGridMixin".equals(simpleName) || "EntityBoundsSyncMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.debug("Async-entity compat ({}): yielding mixin {}", detectedAsyncEntity, simpleName);
             return false;
@@ -526,13 +559,15 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     }
 
     public static boolean isAsyncEntityModActive() {
+        if (initialized) return asyncEntityActiveFast;
         ensureDetected();
-        return detectedAsyncEntity != null;
+        return asyncEntityActiveFast;
     }
 
     public static boolean shouldYieldEntityQuery() {
+        if (initialized) return eagerYieldEntityQueryFast;
         ensureDetected();
-        return detectedEagerYieldEntityQuery != null;
+        return eagerYieldEntityQueryFast;
     }
 
     public static String detectedMoonriseMod() {
@@ -677,6 +712,10 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             detectedSectionFlow = detectAnyMod(SECTIONFLOW_MOD_IDS);
             detectedExplosionMod = detectAnyMod(EXPLOSION_MOD_IDS);
             detectedLightMod = detectAnyMod(LIGHT_ENGINE_MOD_IDS);
+            detectedStateHolderMod = detectAnyMod(STATE_HOLDER_MOD_IDS);
+            detectedModernFix = detectAnyMod(MODERNFIX_MOD_IDS);
+            asyncEntityActiveFast = detectedAsyncEntity != null;
+            eagerYieldEntityQueryFast = detectedEagerYieldEntityQuery != null;
             String yieldCodecs = detectAnyMod(Set.of(
                 "krypton", "krypton_fnp", "krypton_hybrid", "kryptonhybrid", "krypton_reprocessing",
                 "velonet", "kryptonplus", "neb", "nebw", "notenoughbandwidth", "networkop",
