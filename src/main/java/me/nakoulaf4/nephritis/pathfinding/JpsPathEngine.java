@@ -10,6 +10,7 @@ import me.nakoulaf4.nephritis.pathfinding.jps.GoalField;
 import me.nakoulaf4.nephritis.pathfinding.jps.Pos;
 import me.nakoulaf4.nephritis.pathfinding.jps.SharedSearch;
 import me.nakoulaf4.nephritis.pathfinding.jps.WJps;
+import me.nakoulaf4.nephritis.world.SectionVersionStamp;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Mth;
@@ -221,7 +222,7 @@ public final class JpsPathEngine {
             syncFallbackCount = 0;
         }
 
-        void drainAsyncOutcomes(long currentEpoch) {
+        void drainAsyncOutcomes(Level level, long currentEpoch, long currentRestartEpoch) {
             if (asyncStateEpoch != currentEpoch) {
                 asyncStateEpoch = currentEpoch;
                 asyncInFlightCount = 0;
@@ -239,7 +240,11 @@ public final class JpsPathEngine {
                             asyncErrs, out.error);
                     }
                 }
-                if (out.epoch != currentEpoch) {
+                boolean validEpoch = out.epoch == currentEpoch
+                    || (out.restartEpoch == currentRestartEpoch
+                        && out.sectionStamp instanceof SectionVersionStamp stamp
+                        && stamp.matches(level));
+                if (!validEpoch) {
                     if (out.field != null) AsyncGoalFieldWorker.recycle(out.field);
                     continue;
                 }
@@ -248,6 +253,7 @@ public final class JpsPathEngine {
                     goalFieldAsyncFallbacks.increment();
                     markSyncFallback(out.targetKey, out.rulesKey);
                 } else {
+                    out.field.epoch = currentEpoch;
                     installGoalField(out.field);
                     goalFieldBuilds.increment();
                     goalFieldAsyncBuilds.increment();
@@ -347,14 +353,23 @@ public final class JpsPathEngine {
             }
         }
 
-        GoalField findGoalField(long epoch, long target, long rulesKey) {
+        GoalField findGoalField(Level level, long epoch, long restartEpoch, long target, long rulesKey) {
             if (goalFields == null) return null;
             int limit = Math.min(goalFields.length, goalFieldSlots);
             for (int i = 0; i < limit; i++) {
                 GoalField f = goalFields[i];
-                if (f != null && f.epoch == epoch && f.targetKey == target && f.rulesKey == rulesKey) {
-                    f.lastUse = ++fieldClock;
-                    return f;
+                if (f != null && f.targetKey == target && f.rulesKey == rulesKey) {
+                    if (f.epoch == epoch) {
+                        f.lastUse = ++fieldClock;
+                        return f;
+                    }
+                    if (f.restartEpoch == restartEpoch
+                        && f.sectionStamp instanceof SectionVersionStamp stamp
+                        && stamp.matches(level)) {
+                        f.epoch = epoch;
+                        f.lastUse = ++fieldClock;
+                        return f;
+                    }
                 }
             }
             return null;
@@ -644,7 +659,8 @@ public final class JpsPathEngine {
                 me.nakoulaf4.nephritis.pathfinding.jps.ChangeLog log = ((ChangeLogHolder) level).nephritis$pathChangeLog();
                 slot.search.open(log, now, cacheTtl);
                 long epoch = slot.search.epoch();
-                slot.drainAsyncOutcomes(epoch);
+                long restartEpoch = slot.search.restartEpoch();
+                slot.drainAsyncOutcomes(level, epoch, restartEpoch);
 
                 int startCode = slot.search.cellIfCached(sx, sy, sz);
                 if (startCode != JpsTerrain.PLAIN) return DECLINED;
@@ -655,7 +671,7 @@ public final class JpsPathEngine {
                 if (result != null) {
                     hitMemo = true;
                 } else if (fieldEligible) {
-                    GoalField field = slot.findGoalField(epoch, targetKey, rulesKey);
+                    GoalField field = slot.findGoalField(level, epoch, restartEpoch, targetKey, rulesKey);
                     if (field != null) {
                         result = field.extract(sx, sy, sz, config.maxRange, config.maxNodes);
                         if (result != null) {
@@ -852,7 +868,8 @@ public final class JpsPathEngine {
                         long weightBits = memoable ? Double.doubleToRawLongBits(config.hWeight) : 0L;
                         long rulesKey = fieldEligible ? goalFieldRulesKey(config) : 0L;
                         long epoch = slot.search.epoch();
-                        slot.drainAsyncOutcomes(epoch);
+                        long restartEpoch = slot.search.restartEpoch();
+                        slot.drainAsyncOutcomes(level, epoch, restartEpoch);
                         WJps.Result remembered = memoable ? slot.recall(epoch, startKey, targetKey, limA, limB, weightBits) : null;
                         try {
                             if (remembered != null) {
@@ -861,13 +878,19 @@ public final class JpsPathEngine {
                                 memoHits.increment();
                             } else {
                                 if (fieldEligible) {
-                                    GoalField field = slot.findGoalField(epoch, targetKey, rulesKey);
+                                    GoalField field = slot.findGoalField(level, epoch, restartEpoch, targetKey, rulesKey);
                                     if (field == null) {
                                         int hotIdx = slot.findHotPromoteSlot(epoch, targetKey, rulesKey, startKey);
                                         if (hotIdx >= 0) {
                                             boolean promoteReached = slot.hotReached[hotIdx];
                                             long promoteBestEnd = slot.hotBestEnd[hotIdx];
                                             int fieldRadius = Math.min(Math.max((int) Math.ceil(config.maxRange), GOAL_FIELD_MIN_RADIUS), GOAL_FIELD_MAX_RADIUS);
+                                            int stampPad = fieldRadius + 2;
+                                            SectionVersionStamp fieldStamp = SectionVersionStamp.capture(
+                                                level,
+                                                target.getX() - stampPad, target.getY() - stampPad, target.getZ() - stampPad,
+                                                target.getX() + stampPad, target.getY() + stampPad, target.getZ() + stampPad
+                                            );
                                             boolean tryAsync = asyncGoalFieldEnabled
                                                 && slot.search.blocks() > 0
                                                 && !slot.needsSyncFallback(epoch, targetKey, rulesKey);
@@ -878,7 +901,7 @@ public final class JpsPathEngine {
                                                 } else {
                                                     CellCache snap = slot.search.snapshot(target.getX(), target.getY(), target.getZ(), fieldRadius);
                                                     if (AsyncGoalFieldWorker.submit(
-                                                        snap, epoch, targetKey, rulesKey,
+                                                        snap, epoch, restartEpoch, fieldStamp, targetKey, rulesKey,
                                                         target.getX(), target.getY(), target.getZ(),
                                                         !promoteReached,
                                                         Pos.x(promoteBestEnd), Pos.y(promoteBestEnd), Pos.z(promoteBestEnd),
@@ -911,6 +934,8 @@ public final class JpsPathEngine {
                                                         goalFieldPartialBuilds.increment();
                                                     }
                                                     field.epoch = slot.search.epoch();
+                                                    field.restartEpoch = slot.search.restartEpoch();
+                                                    field.sectionStamp = fieldStamp;
                                                 } finally {
                                                     walk.done();
                                                     walk.prepare(view, mob);

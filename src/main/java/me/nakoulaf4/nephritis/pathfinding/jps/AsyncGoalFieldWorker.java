@@ -19,6 +19,8 @@ public final class AsyncGoalFieldWorker {
 
     public static final class Outcome {
         public final long epoch;
+        public final long restartEpoch;
+        public final Object sectionStamp;
         public final long targetKey;
         public final long rulesKey;
         public final boolean partial;
@@ -26,9 +28,11 @@ public final class AsyncGoalFieldWorker {
         public final boolean fallbackNeeded;
         public final Throwable error;
 
-        private Outcome(long epoch, long targetKey, long rulesKey, boolean partial,
+        private Outcome(long epoch, long restartEpoch, Object sectionStamp, long targetKey, long rulesKey, boolean partial,
                         GoalField field, boolean fallbackNeeded, Throwable error) {
             this.epoch = epoch;
+            this.restartEpoch = restartEpoch;
+            this.sectionStamp = sectionStamp;
             this.targetKey = targetKey;
             this.rulesKey = rulesKey;
             this.partial = partial;
@@ -37,12 +41,12 @@ public final class AsyncGoalFieldWorker {
             this.error = error;
         }
 
-        static Outcome success(long epoch, long targetKey, long rulesKey, boolean partial, GoalField field) {
-            return new Outcome(epoch, targetKey, rulesKey, partial, field, false, null);
+        static Outcome success(long epoch, long restartEpoch, Object sectionStamp, long targetKey, long rulesKey, boolean partial, GoalField field) {
+            return new Outcome(epoch, restartEpoch, sectionStamp, targetKey, rulesKey, partial, field, false, null);
         }
 
-        static Outcome fallback(long epoch, long targetKey, long rulesKey, boolean partial, Throwable error) {
-            return new Outcome(epoch, targetKey, rulesKey, partial, null, true, error);
+        static Outcome fallback(long epoch, long restartEpoch, Object sectionStamp, long targetKey, long rulesKey, boolean partial, Throwable error) {
+            return new Outcome(epoch, restartEpoch, sectionStamp, targetKey, rulesKey, partial, null, true, error);
         }
     }
 
@@ -105,6 +109,8 @@ public final class AsyncGoalFieldWorker {
     public static boolean submit(
         CellCache snapshot,
         long epoch,
+        long restartEpoch,
+        Object sectionStamp,
         long targetKey,
         long rulesKey,
         int gx,
@@ -133,6 +139,8 @@ public final class AsyncGoalFieldWorker {
             boolean handedOff = false;
             try {
                 field.epoch = epoch;
+                field.restartEpoch = restartEpoch;
+                field.sectionStamp = sectionStamp;
                 field.targetKey = targetKey;
                 field.rulesKey = rulesKey;
                 if (partial) {
@@ -141,11 +149,11 @@ public final class AsyncGoalFieldWorker {
                     field.build(snapshot, gx, gy, gz, cfg, radius, maxNodes);
                 }
                 handedOff = true;
-                onComplete.accept(Outcome.success(epoch, targetKey, rulesKey, partial, field));
+                onComplete.accept(Outcome.success(epoch, restartEpoch, sectionStamp, targetKey, rulesKey, partial, field));
             } catch (CellCache.SnapshotMiss miss) {
-                onComplete.accept(Outcome.fallback(epoch, targetKey, rulesKey, partial, null));
+                onComplete.accept(Outcome.fallback(epoch, restartEpoch, sectionStamp, targetKey, rulesKey, partial, null));
             } catch (Throwable t) {
-                onComplete.accept(Outcome.fallback(epoch, targetKey, rulesKey, partial, t));
+                onComplete.accept(Outcome.fallback(epoch, restartEpoch, sectionStamp, targetKey, rulesKey, partial, t));
             } finally {
                 if (!handedOff) recycle(field);
             }

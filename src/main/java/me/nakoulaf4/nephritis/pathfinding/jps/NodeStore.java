@@ -7,7 +7,9 @@ public final class NodeStore {
 
     private long[] hkeys = new long[1024];
     private int[] hvals = new int[1024];
+    private int[] hgen = new int[1024];
     private int hmask = 1023;
+    private int gen = 1;
 
     public int size;
     public long[] pos = new long[512];
@@ -19,54 +21,18 @@ public final class NodeStore {
     public byte[] state = new byte[512];
     public int[] heapPos = new int[512];
 
-    public int[] eHead = new int[512];
-    public int[] eNext = new int[1024];
-    public int[] eTo = new int[1024];
-    public double[] eCost = new double[1024];
-    public byte[] eDir = new byte[1024];
-    public int eCount;
-    public int[] mark = new int[512];
-
     private int[] heap = new int[512];
     public int heapSize;
 
-    public NodeStore() {
-        Arrays.fill(hvals, -1);
-    }
+    public NodeStore() {}
 
     public void clear() {
-        Arrays.fill(hvals, -1);
+        if (++gen == 0) {
+            Arrays.fill(hgen, 0);
+            gen = 1;
+        }
         size = 0;
         heapSize = 0;
-        eCount = 0;
-    }
-
-    public void addEdge(int u, int v, double cost, int dir) {
-        if (eCount == eTo.length) {
-            int n = eTo.length * 2;
-            eNext = Arrays.copyOf(eNext, n);
-            eTo = Arrays.copyOf(eTo, n);
-            eCost = Arrays.copyOf(eCost, n);
-            eDir = Arrays.copyOf(eDir, n);
-        }
-        int e = eCount++;
-        eTo[e] = v;
-        eCost[e] = cost;
-        eDir[e] = (byte) dir;
-        eNext[e] = eHead[u];
-        eHead[u] = e;
-    }
-
-    public void resetNode(int i) {
-        g[i] = Double.POSITIVE_INFINITY;
-        f[i] = Double.POSITIVE_INFINITY;
-        h[i] = 0;
-        parent[i] = NIL;
-        dirIn[i] = -1;
-        state[i] = 0;
-        heapPos[i] = -1;
-        eHead[i] = -1;
-        mark[i] = 0;
     }
 
     private static int hash(long k, int mask) {
@@ -74,22 +40,28 @@ public final class NodeStore {
     }
 
     public int find(long p) {
-        int h = hash(p, hmask);
+        final long[] hkeys = this.hkeys;
+        final int[] hgen = this.hgen;
+        final int gNow = this.gen;
+        final int mask = this.hmask;
+        int slot = hash(p, mask);
         while (true) {
-            int v = hvals[h];
-            if (v < 0) return NIL;
-            if (hkeys[h] == p) return v;
-            h = (h + 1) & hmask;
+            if (hgen[slot] != gNow) return NIL;
+            if (hkeys[slot] == p) return hvals[slot];
+            slot = (slot + 1) & mask;
         }
     }
 
     public int findOrCreate(long p) {
-        int slot = hash(p, hmask);
+        final long[] hkeys = this.hkeys;
+        final int[] hgen = this.hgen;
+        final int gNow = this.gen;
+        final int mask = this.hmask;
+        int slot = hash(p, mask);
         while (true) {
-            int v = hvals[slot];
-            if (v < 0) break;
-            if (hkeys[slot] == p) return v;
-            slot = (slot + 1) & hmask;
+            if (hgen[slot] != gNow) break;
+            if (hkeys[slot] == p) return hvals[slot];
+            slot = (slot + 1) & mask;
         }
         if (size == pos.length) growNodes();
         int i = size++;
@@ -101,10 +73,9 @@ public final class NodeStore {
         dirIn[i] = -1;
         state[i] = 0;
         heapPos[i] = -1;
-        eHead[i] = -1;
-        mark[i] = 0;
         hkeys[slot] = p;
         hvals[slot] = i;
+        hgen[slot] = gNow;
         if (size * 2 > hkeys.length) rehash();
         return i;
     }
@@ -119,28 +90,30 @@ public final class NodeStore {
         dirIn = Arrays.copyOf(dirIn, n);
         state = Arrays.copyOf(state, n);
         heapPos = Arrays.copyOf(heapPos, n);
-        eHead = Arrays.copyOf(eHead, n);
-        mark = Arrays.copyOf(mark, n);
         heap = Arrays.copyOf(heap, n);
     }
 
     private void rehash() {
         int n = hkeys.length * 2;
-        hkeys = new long[n];
-        hvals = new int[n];
-        Arrays.fill(hvals, -1);
-        hmask = n - 1;
-        for (int i = 0; i < size; i++) {
-            int h = hash(pos[i], hmask);
-            while (hvals[h] >= 0) h = (h + 1) & hmask;
-            hkeys[h] = pos[i];
-            hvals[h] = i;
+        long[] nk = new long[n];
+        int[] nv = new int[n];
+        int[] ng = new int[n];
+        int mask = n - 1;
+        final long[] pos = this.pos;
+        final int count = this.size;
+        for (int i = 0; i < count; i++) {
+            long k = pos[i];
+            int slot = hash(k, mask);
+            while (ng[slot] != 0) slot = (slot + 1) & mask;
+            nk[slot] = k;
+            nv[slot] = i;
+            ng[slot] = 1;
         }
-    }
-
-    private boolean less(int a, int b) {
-        double fa = f[a], fb = f[b];
-        return fa < fb || (fa == fb && g[a] > g[b]);
+        this.hkeys = nk;
+        this.hvals = nv;
+        this.hgen = ng;
+        this.hmask = mask;
+        this.gen = 1;
     }
 
     public boolean heapEmpty() {

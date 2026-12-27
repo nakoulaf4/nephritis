@@ -9,6 +9,8 @@ public final class GoalField {
 
     private final NodeStore ns = new NodeStore();
     public long epoch = Long.MIN_VALUE;
+    public long restartEpoch = Long.MIN_VALUE;
+    public Object sectionStamp;
     public long targetKey;
     public long rulesKey;
     public int gx, gy, gz;
@@ -290,6 +292,8 @@ public final class GoalField {
 
     public void invalidate() {
         epoch = Long.MIN_VALUE;
+        restartEpoch = Long.MIN_VALUE;
+        sectionStamp = null;
         empty = false;
         partial = false;
         bestH = 0.0;

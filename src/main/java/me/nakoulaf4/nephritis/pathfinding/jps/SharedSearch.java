@@ -14,6 +14,7 @@ public final class SharedSearch implements ChangeLog.Sink {
     private boolean stale;
 
     private long epoch;
+    private long restartEpoch;
 
     private CellCache cachedSnapshot;
     private long cachedSnapshotEpoch = Long.MIN_VALUE;
@@ -88,10 +89,15 @@ public final class SharedSearch implements ChangeLog.Sink {
         return epoch;
     }
 
+    public long restartEpoch() {
+        return restartEpoch;
+    }
+
     public void distrust() {
         stale = true;
         cachedSnapshot = null;
         epoch++;
+        restartEpoch++;
     }
 
     public int blocks() {
@@ -133,6 +139,7 @@ public final class SharedSearch implements ChangeLog.Sink {
         born = now;
         stale = false;
         epoch++;
+        restartEpoch++;
     }
 
     @Override

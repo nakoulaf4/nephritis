@@ -3,6 +3,7 @@ package me.nakoulaf4.nephritis.mixin.gale;
 import me.nakoulaf4.nephritis.gale.GaleOptimizations;
 import me.nakoulaf4.nephritis.gale.TagBitSetIndex;
 import me.nakoulaf4.nephritis.gale.TagKeyBitAccess;
+import me.nakoulaf4.nephritis.pathfinding.PathTypeFastAccess;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.TagKey;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,6 +23,7 @@ public abstract class HolderReferenceTagMixin<T> {
     @Inject(method = "bindTags(Ljava/util/Collection;)V", at = @At("TAIL"))
     private void nephritis$buildTagBits(Collection<TagKey<T>> tags, CallbackInfo ci) {
         this.nephritis$tagBits = TagBitSetIndex.buildBitSet(tags);
+        PathTypeFastAccess.invalidate();
     }
 
     @Inject(method = "is(Lnet/minecraft/tags/TagKey;)Z", at = @At("HEAD"), cancellable = true)

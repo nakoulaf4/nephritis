@@ -74,13 +74,15 @@ public abstract class SensingCacheMixin {
         if (dtx * dtx + dty * dty + dtz * dtz > MAX_MOVE_SQR) return;
 
         ChangeLog log = ((ChangeLogHolder) level).nephritis$pathChangeLog();
-        int minX = Mth.floor(Math.min(mx, tx)) - 1;
-        int minY = Mth.floor(Math.min(my, ty)) - 1;
-        int minZ = Mth.floor(Math.min(mz, tz)) - 1;
-        int maxX = Mth.floor(Math.max(mx, tx)) + 1;
-        int maxY = Mth.floor(Math.max(my, ty)) + 1;
-        int maxZ = Mth.floor(Math.max(mz, tz)) + 1;
-        if (log.anyInBox(nephritis$logHead, minX, minY, minZ, maxX, maxY, maxZ)) return;
+        if (log.head() != nephritis$logHead) {
+            int minX = Mth.floor(Math.min(mx, tx)) - 1;
+            int minY = Mth.floor(Math.min(my, ty)) - 1;
+            int minZ = Mth.floor(Math.min(mz, tz)) - 1;
+            int maxX = Mth.floor(Math.max(mx, tx)) + 1;
+            int maxY = Mth.floor(Math.max(my, ty)) + 1;
+            int maxZ = Mth.floor(Math.max(mz, tz)) + 1;
+            if (log.anyInBox(nephritis$logHead, minX, minY, minZ, maxX, maxY, maxZ)) return;
+        }
 
         if (nephritis$result) {
             this.seen.add(id);

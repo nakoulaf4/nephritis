@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.mixin;
 
 import me.nakoulaf4.nephritis.explosion.ExplosionLithiumBridge;
+import me.nakoulaf4.nephritis.compat.ForeignMixinGuard;
 import me.nakoulaf4.nephritis.network.NetworkOptions;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -91,7 +92,36 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "BrainMixin",
         "PoiSectionAccessor",
         "SectionStorageMixin",
-        "PoiManagerMixin"
+        "PoiManagerMixin",
+        "BlockStatePathTypeMixin",
+        "SimpleBitStorageMixin",
+        "ZeroBitStorageMixin",
+        "LevelChunkGetBlockMixin",
+        "VoxelShapeMixin",
+        "ShapesFastMixin",
+        "BlockCollisionsMixin",
+        "FluidStateMixin",
+        "EntityTickListMixin",
+        "HeightmapFastMixin"
+    );
+
+    private static final Set<String> MOONRISE_YIELD_ALWAYS = Set.of(
+        "LevelEntityQueryMixin",
+        "SimpleBitStorageMixin",
+        "ZeroBitStorageMixin",
+        "LevelChunkGetBlockMixin",
+        "VoxelShapeMixin",
+        "ShapesFastMixin",
+        "BlockCollisionsMixin",
+        "FluidStateMixin",
+        "EntityTickListMixin",
+        "ChunkSkyLightSourcesMixin",
+        "HeightmapFastMixin"
+    );
+
+    private static final Set<String> LIGHT_ENGINE_MOD_IDS = Set.of(
+        "scalablelux",
+        "starlight"
     );
 
     private static final Set<String> SUBLEVEL_PHYSICS_MOD_IDS = Set.of(
@@ -170,6 +200,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     private static volatile String detectedMoonrise;
     private static volatile String detectedSectionFlow;
     private static volatile String detectedExplosionMod;
+    private static volatile String detectedLightMod;
     private static volatile NetworkOptions network;
     private static volatile NetworkOptions.Yields networkYields = NetworkOptions.Yields.NONE;
     private static final Set<String> SKIPPED_MIXINS = Collections.synchronizedSet(new LinkedHashSet<>());
@@ -289,6 +320,11 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             return false;
         }
         *///? }
+        //? if <1.21.1 {
+        if ("BlockStatePathTypeMixin".equals(simpleName)) {
+            return false;
+        }
+        //? }
         //? if >=26.1 {
         /*if ("LevelChunkSectionFluidMixin".equals(simpleName) || "EntityFluidSkipMixin".equals(simpleName)) {
             return false;
@@ -297,7 +333,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         ensureDetected();
         if (detectedSublevelPhysics != null
             && ("EntityFluidSkipMixin".equals(simpleName) || "LevelChunkSectionFluidMixin".equals(simpleName)
-                || "EntityCubeCollisionMixin".equals(simpleName))) {
+                || "EntityCubeCollisionMixin".equals(simpleName) || "BlockCollisionsMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.debug("Sub-level physics compat ({}): yielding mixin {}", detectedSublevelPhysics, simpleName);
             return false;
@@ -307,9 +343,14 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             LOGGER.debug("SectionFlow compat ({}): yielding mixin {}", detectedSectionFlow, simpleName);
             return false;
         }
-        if (detectedGa2 != null && "LevelChunkSectionFluidMixin".equals(simpleName)) {
+        if (detectedGa2 != null && ("LevelChunkSectionFluidMixin".equals(simpleName) || "LevelChunkSectionMetaMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
-            LOGGER.debug("GA2 compat ({}): yielding mixin {} (FluidCheckSkip falls back to maybeHas)", detectedGa2, simpleName);
+            LOGGER.debug("GA2 compat ({}): yielding mixin {}", detectedGa2, simpleName);
+            return false;
+        }
+        if (detectedLightMod != null && "ChunkSkyLightSourcesMixin".equals(simpleName)) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.debug("Light-engine compat ({}): yielding mixin {}", detectedLightMod, simpleName);
             return false;
         }
         if (detectedItemMerge != null && "ItemEntityMergeMixin".equals(simpleName)) {
@@ -317,9 +358,14 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             LOGGER.debug("Item-merge compat ({}): yielding mixin {}", detectedItemMerge, simpleName);
             return false;
         }
-        if (detectedMoonrise != null && "LevelEntityQueryMixin".equals(simpleName)) {
+        if (detectedMoonrise != null && MOONRISE_YIELD_ALWAYS.contains(simpleName)) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.debug("Moonrise compat ({}): yielding mixin {}", detectedMoonrise, simpleName);
+            return false;
+        }
+        if (detectedAsyncEntity != null && "EntityTickListMixin".equals(simpleName)) {
+            SKIPPED_MIXINS.add(simpleName);
+            LOGGER.debug("Async-entity compat ({}): yielding mixin {}", detectedAsyncEntity, simpleName);
             return false;
         }
         if (detectedEagerYieldEntityQuery != null
@@ -349,8 +395,13 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        String simple = simpleName(mixinClassName);
+        if ("EntityForeignProbeMixin".equals(simple)) {
+            ForeignMixinGuard.checkCubeCollision(targetClass);
+            ForeignMixinGuard.checkFluidSkip(targetClass);
+        }
         //? if <1.21.4 {
-        if ("ExplosionLithiumBridgeMixin".equals(simpleName(mixinClassName))) {
+        if ("ExplosionLithiumBridgeMixin".equals(simple)) {
             wireLithiumExplosionBridge(targetClass);
         }
         //? }
@@ -625,6 +676,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             detectedMoonrise = detectAnyMod(MOONRISE_MOD_IDS);
             detectedSectionFlow = detectAnyMod(SECTIONFLOW_MOD_IDS);
             detectedExplosionMod = detectAnyMod(EXPLOSION_MOD_IDS);
+            detectedLightMod = detectAnyMod(LIGHT_ENGINE_MOD_IDS);
             String yieldCodecs = detectAnyMod(Set.of(
                 "krypton", "krypton_fnp", "krypton_hybrid", "kryptonhybrid", "krypton_reprocessing",
                 "velonet", "kryptonplus", "neb", "nebw", "notenoughbandwidth", "networkop",

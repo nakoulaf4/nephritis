@@ -25,7 +25,6 @@ public class WJps {
 
     int goalNode = -1;
     double goalG = Double.POSITIVE_INFINITY;
-    boolean recordEdges, reopen;
     boolean keepCache;
     int lastEnd;
     long searchBase;
@@ -58,6 +57,13 @@ public class WJps {
     }
 
     public Result search(int sx, int sy, int sz, int gx, int gy, int gz, Config cfg) {
+        if (Math.abs(sx - gx) + Math.abs(sy - gy) + Math.abs(sz - gz) <= cfg.reach) {
+            Result r = new Result();
+            r.reached = true;
+            r.cost = 0.0;
+            r.path = new long[] { Pos.pack(sx, sy, sz) };
+            return r;
+        }
         init(sx, sy, sz, gx, gy, gz, cfg);
         startNode = ns.findOrCreate(Pos.pack(sx, sy, sz));
         ns.g[startNode] = 0;
@@ -67,10 +73,6 @@ public class WJps {
         ns.heapPush(startNode);
         best = startNode;
         bestH = ns.h[startNode];
-        if (inGoal(sx, sy, sz)) {
-            goalNode = startNode;
-            goalG = 0;
-        }
         int goal = run();
         return build(goal);
     }
@@ -146,7 +148,6 @@ public class WJps {
     }
 
     void expand(int u, int ux, int uy, int uz) {
-        if (recordEdges) ns.eHead[u] = -1;
         int info = Nbhd.info(cache, ux, uy, uz);
         if (!Nbhd.plain(info) || nearRange(ux, uy, uz)) {
             unitExpand(u, ux, uy, uz);
@@ -174,11 +175,9 @@ public class WJps {
 
     void terminal(int u, int d, int x, int y, int z, double len) {
         double hr = rawH(x, y, z);
-        boolean improves = hr < bestH - EPS;
-        if (!recordEdges && !improves) return;
+        if (!(hr < bestH - EPS)) return;
         int t = ns.findOrCreate(Pos.pack(x, y, z));
         double ng = ns.g[u] + len;
-        if (recordEdges) ns.addEdge(u, t, len, d);
         if (ns.g[t] == Double.POSITIVE_INFINITY) {
             ns.g[t] = ng;
             ns.h[t] = hr;
@@ -186,10 +185,8 @@ public class WJps {
             ns.parent[t] = u;
             ns.dirIn[t] = (byte) d;
             ns.state[t] = 3;
-            if (improves) {
-                best = t;
-                bestH = hr;
-            }
+            best = t;
+            bestH = hr;
         } else {
             relaxTo(u, t, x, y, z, ng, d);
         }
@@ -389,7 +386,6 @@ public class WJps {
 
     void relax(int u, int x, int y, int z, double ng, int d) {
         int v = ns.findOrCreate(Pos.pack(x, y, z));
-        if (recordEdges) ns.addEdge(u, v, ng - ns.g[u], d);
         relaxTo(u, v, x, y, z, ng, d);
     }
 
@@ -397,7 +393,7 @@ public class WJps {
         double og = ns.g[v];
         boolean better = ng < og - EPS;
         int st = ns.state[v];
-        if ((st == 1 || st == 2) && (!reopen || !better)) return;
+        if (st == 1 || st == 2) return;
         boolean fresh = og == Double.POSITIVE_INFINITY;
 
         if (y != Pos.y(ns.pos[u])) d = FULL;

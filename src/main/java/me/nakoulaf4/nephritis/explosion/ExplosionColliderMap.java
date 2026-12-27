@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.explosion;
 
 import me.nakoulaf4.nephritis.mixin.explosion.BlockBehaviourAccessor;
+import me.nakoulaf4.nephritis.world.SectionVersionStamp;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -32,6 +33,7 @@ public final class ExplosionColliderMap {
     private static int epoch = Integer.MIN_VALUE, calls;
     private static long time = Long.MIN_VALUE;
     private static boolean built;
+    private static SectionVersionStamp sectionStamp;
     private static int bx, by, bz;
     private static final int[] SAT = new int[S * S * S];
     private static final byte[] CELL = new byte[N * N * N];
@@ -115,7 +117,7 @@ public final class ExplosionColliderMap {
         if (!(lvl instanceof ServerLevel sl) || !ExplosionOptimizer.isServerThread(lvl)) return -1;
         long t = lvl.getGameTime();
         int curEpoch = ExplosionSeenCache.blockEpoch();
-        if (lvl != level || c.x != cx || c.y != cy || c.z != cz || epoch != curEpoch || time != t) {
+        if (lvl != level || c.x != cx || c.y != cy || c.z != cz || time != t) {
             level = lvl;
             cx = c.x;
             cy = c.y;
@@ -124,6 +126,16 @@ public final class ExplosionColliderMap {
             time = t;
             calls = 0;
             built = false;
+            sectionStamp = null;
+        } else if (epoch != curEpoch) {
+            if (built && sectionStamp != null && sectionStamp.matches(lvl)) {
+                epoch = curEpoch;
+            } else {
+                epoch = curEpoch;
+                calls = 0;
+                built = false;
+                sectionStamp = null;
+            }
         }
         if (!built) {
             if (++calls < THRESHOLD) return -1;
@@ -139,10 +151,17 @@ public final class ExplosionColliderMap {
     }
 
     public static boolean readyFor(Level lvl, Vec3 c) {
-        return built && ExplosionOptimizer.isServerThread(lvl) && lvl == level
-            && c.x == cx && c.y == cy && c.z == cz
-            && epoch == ExplosionSeenCache.blockEpoch()
-            && time == lvl.getGameTime();
+        if (!built || !ExplosionOptimizer.isServerThread(lvl) || lvl != level
+            || c.x != cx || c.y != cy || c.z != cz || time != lvl.getGameTime()) {
+            return false;
+        }
+        int curEpoch = ExplosionSeenCache.blockEpoch();
+        if (epoch == curEpoch) return true;
+        if (sectionStamp != null && sectionStamp.matches(lvl)) {
+            epoch = curEpoch;
+            return true;
+        }
+        return false;
     }
 
     public static int cell(int x, int y, int z) {
@@ -157,6 +176,7 @@ public final class ExplosionColliderMap {
         calls = 0;
         epoch = Integer.MIN_VALUE;
         time = Long.MIN_VALUE;
+        sectionStamp = null;
     }
 
     private static int at(int x, int y, int z) {
@@ -168,6 +188,7 @@ public final class ExplosionColliderMap {
         bx = Mth.floor(c.x) - H;
         by = Mth.floor(c.y) - H;
         bz = Mth.floor(c.z) - H;
+        sectionStamp = SectionVersionStamp.capture(l, bx, by, bz, bx + N - 1, by + N - 1, bz + N - 1);
         int minY = ExplosionOptimizer.minY(l), maxY = ExplosionOptimizer.maxYExclusive(l);
         Arrays.fill(SAT, 0);
         for (int ix = 0; ix < N; ix++) {

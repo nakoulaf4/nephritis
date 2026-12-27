@@ -3,6 +3,7 @@ package me.nakoulaf4.nephritis.explosion;
 import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import me.nakoulaf4.nephritis.world.BlockStateDryAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -428,12 +429,13 @@ public final class ExplosionRayEngine {
             st = si >= 0 && si < secs.length && !secs[si].hasOnlyAir()
                 ? secs[si].getBlockState(bx & 15, by & 15, bz & 15) : AIR;
         }
-        FluidState fl = st.getFluidState();
         if (direct) {
             ExplosionStats.resolveDirect++;
-            if (st.isAir() && fl.isEmpty()) return 0.0F;
+            if (st.isAir() && BlockStateDryAccess.isDry(st)) return 0.0F;
+            FluidState fl = st.getFluidState();
             return (Math.max(st.getBlock().getExplosionResistance(), fl.getExplosionResistance()) + 0.3F) * 0.3F;
         }
+        FluidState fl = st.getFluidState();
         ExplosionStats.resolveCalc++;
         Optional<Float> o = calc.getBlockExplosionResistance(explosion, level, new BlockPos(bx, by, bz), st, fl);
         return o.isPresent() ? (o.get() + 0.3F) * 0.3F : 0.0F;

@@ -1,6 +1,8 @@
 package me.nakoulaf4.nephritis.entity;
 
+import me.nakoulaf4.nephritis.compat.ForeignMixinGuard;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
+import me.nakoulaf4.nephritis.pathfinding.PathTypeFastAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -62,7 +64,7 @@ public final class CubeCollisionFastPath {
     }
 
     public static Vec3 collide(ServerLevel level, Entity entity, Vec3 delta) {
-        if (!enabled || entity == null || delta == null) return null;
+        if (!enabled || ForeignMixinGuard.cubeCollisionForeignMod() != null || entity == null || delta == null) return null;
         if (level.getClass() != ServerLevel.class || level.isDebug()) return null;
         //? if forge || neoforge {
         if (entity.isMultipartEntity()) {
@@ -256,7 +258,7 @@ public final class CubeCollisionFastPath {
             if (sIdx < 0 || sIdx >= chunkSections.length) return false;
             LevelChunkSection section = chunkSections[sIdx];
             if (section == null || section.hasOnlyAir()) return true;
-            if (section.maybeHas(OVERHANG) && hasLocalOverhang(section, cx0, cy0, cz0, ax, ay, az, bx, by, bz)) {
+            if (hasSectionLocalOverhang(section, cx0, cy0, cz0, ax, ay, az, bx, by, bz)) {
                 return false;
             }
             for (int k = az; k <= bz; k++) {
@@ -291,7 +293,7 @@ public final class CubeCollisionFastPath {
                         if (sIdx < 0 || sIdx >= chunkSections.length) return false;
                         LevelChunkSection section = chunkSections[sIdx];
                         if (section == null || section.hasOnlyAir()) continue;
-                        if (section.maybeHas(OVERHANG) && hasLocalOverhang(section, cx, cy, cz, ax, ay, az, bx, by, bz)) {
+                        if (hasSectionLocalOverhang(section, cx, cy, cz, ax, ay, az, bx, by, bz)) {
                             return false;
                         }
                         cached[sectionSlot(cx, cy, cz)] = section;
@@ -325,22 +327,75 @@ public final class CubeCollisionFastPath {
         return (cx & 1) | ((cy & 1) << 1) | ((cz & 1) << 2);
     }
 
-    private static boolean hasLocalOverhang(
+    private static boolean hasSectionLocalOverhang(
         LevelChunkSection section,
         int cx, int cy, int cz,
         int ax, int ay, int az,
         int bx, int by, int bz
     ) {
-        int x0 = Math.max(0, ax - 1 - (cx << 4));
-        int x1 = Math.min(15, bx + 1 - (cx << 4));
-        int y0 = Math.max(0, ay - 1 - (cy << 4));
-        int y1 = Math.min(15, by + 1 - (cy << 4));
-        int z0 = Math.max(0, az - 1 - (cz << 4));
-        int z1 = Math.min(15, bz + 1 - (cz << 4));
+        if (section instanceof PathTypeFastAccess.SectionPathMetaAccess meta) {
+            byte state = meta.nephritis$getOverhangState();
+            if (state == PathTypeFastAccess.OVERHANG_NONE) return false;
+            if (state == PathTypeFastAccess.OVERHANG_UPWARD_ONLY) {
+                return hasUpwardOverhangBelow(section, cx, cy, cz, ax, ay, az, bx, bz);
+            }
+            return hasLocalOverhangShell(section, cx, cy, cz, ax, ay, az, bx, by, bz);
+        }
+        return section.maybeHas(OVERHANG) && hasLocalOverhangShell(section, cx, cy, cz, ax, ay, az, bx, by, bz);
+    }
+
+    private static boolean hasUpwardOverhangBelow(
+        LevelChunkSection section,
+        int cx, int cy, int cz,
+        int ax, int ay, int az,
+        int bx, int bz
+    ) {
+        int ly = (ay - 1) - (cy << 4);
+        if (ly < 0 || ly > 15) return false;
+        int x0 = Math.max(0, ax - (cx << 4));
+        int x1 = Math.min(15, bx - (cx << 4));
+        int z0 = Math.max(0, az - (cz << 4));
+        int z1 = Math.min(15, bz - (cz << 4));
+        for (int k = z0; k <= z1; k++) {
+            for (int i = x0; i <= x1; i++) {
+                if (section.getBlockState(i, ly, k).hasLargeCollisionShape()) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasLocalOverhangShell(
+        LevelChunkSection section,
+        int cx, int cy, int cz,
+        int ax, int ay, int az,
+        int bx, int by, int bz
+    ) {
+        int baseX = cx << 4;
+        int baseY = cy << 4;
+        int baseZ = cz << 4;
+        int minX = ax - 1, maxX = bx + 1;
+        int minY = ay - 1, maxY = by + 1;
+        int minZ = az - 1, maxZ = bz + 1;
+        int x0 = Math.max(0, minX - baseX);
+        int x1 = Math.min(15, maxX - baseX);
+        int y0 = Math.max(0, minY - baseY);
+        int y1 = Math.min(15, maxY - baseY);
+        int z0 = Math.max(0, minZ - baseZ);
+        int z1 = Math.min(15, maxZ - baseZ);
         for (int j = y0; j <= y1; j++) {
+            int wy = baseY + j;
+            int ey = (wy == minY || wy == maxY) ? 1 : 0;
             for (int k = z0; k <= z1; k++) {
+                int wz = baseZ + k;
+                int eyz = ey + ((wz == minZ || wz == maxZ) ? 1 : 0);
                 for (int i = x0; i <= x1; i++) {
-                    if (OVERHANG.test(section.getBlockState(i, j, k))) return true;
+                    int wx = baseX + i;
+                    int edges = eyz + ((wx == minX || wx == maxX) ? 1 : 0);
+                    if (edges == 0 || edges == 3) continue;
+                    BlockState st = section.getBlockState(i, j, k);
+                    if (edges == 1 ? st.hasLargeCollisionShape() : st.is(Blocks.MOVING_PISTON)) {
+                        return true;
+                    }
                 }
             }
         }
@@ -432,6 +487,10 @@ public final class CubeCollisionFastPath {
         String yielded = NephritisMixinPlugin.detectedMovementConflictMod();
         if (yielded != null) {
             return "YIELDED (" + yielded + ")";
+        }
+        String foreign = ForeignMixinGuard.cubeCollisionForeignMod();
+        if (foreign != null) {
+            return "YIELDED (foreign:" + foreign + ")";
         }
         long h = hits.sum();
         long m = misses.sum();
