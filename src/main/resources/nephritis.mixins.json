@@ -68,7 +68,6 @@
     "SimpleBitStorageMixin",
     "ZeroBitStorageMixin",
     "LevelChunkGetBlockMixin",
-    "LevelGetBlockStateFastMixin",
     "FluidStateMixin",
     "EntityTickListMixin",
     "EntityForeignProbeMixin",

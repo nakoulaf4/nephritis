@@ -57,14 +57,11 @@ public final class SupportingBlockFastPath {
     }
 
     private static double[] resolveSimpleBox(ServerLevel level, BlockPos.MutableBlockPos pos, BlockState state) {
-        double[] cached = STATIC_BOX_CACHE.get(state);
-        if (cached != null) return cached;
         if (state.isCollisionShapeFullBlock(level, pos)) {
-            if (isVanillaBlock(state.getBlock())) {
-                STATIC_BOX_CACHE.putIfAbsent(state, FULL_CUBE_BOX);
-            }
             return FULL_CUBE_BOX;
         }
+        double[] cached = STATIC_BOX_CACHE.get(state);
+        if (cached != null) return cached;
         Block block = state.getBlock();
         if (!isStaticSingleBoxBlock(block)) {
             return NON_SIMPLE_BOX;
@@ -89,10 +86,6 @@ public final class SupportingBlockFastPath {
         return NON_SIMPLE_BOX;
     }
 
-    private static boolean isVanillaBlock(Block block) {
-        return block.getClass().getName().startsWith("net.minecraft.");
-    }
-
     public static Optional<BlockPos> find(ServerLevel level, Entity entity, AABB box) {
         if (!enabled || entity == null || box == null) return null;
         if (box.maxY - box.minY > 1.0E-3D || Math.abs(entity.getY() - box.maxY) > 1.0E-4D) {
@@ -100,7 +93,7 @@ public final class SupportingBlockFastPath {
             return null;
         }
         int by = Mth.floor(box.minY - 1.0E-7D);
-        int byMax = Mth.floor(box.maxY + 1.0E-7D);
+        int byMax = Math.max(by, Mth.ceil(box.maxY) - 1);
         //? if >=1.21.4 {
         /*if (level.isOutsideBuildHeight(by)) {
         *///? } else {
@@ -143,12 +136,10 @@ public final class SupportingBlockFastPath {
                                 double bMaxX = cbx + sb[3], bMaxY = cby + sb[4], bMaxZ = cbz + sb[5];
                                 if (ex > bMinX + 1.0E-6D && ex < bMaxX - 1.0E-6D
                                     && ez > bMinZ + 1.0E-6D && ez < bMaxZ - 1.0E-6D
-                                    && box.minY < bMaxY && box.maxY > bMinY) {
-                                    // Check if block above at cby+1 isn't closer (only if byMax > cby)
-                                    if (byMax == cby) {
-                                        hits.incrementAndGet();
-                                        return Optional.of(new BlockPos(cbx, cby, cbz));
-                                    }
+                                    && box.minY < bMaxY && box.maxY > bMinY
+                                    && box.maxY <= cby + 1.0D) {
+                                    hits.incrementAndGet();
+                                    return Optional.of(new BlockPos(cbx, cby, cbz));
                                 }
                             }
                         }
@@ -217,8 +208,12 @@ public final class SupportingBlockFastPath {
                 }
             }
         }
+        if (!found) {
+            misses.incrementAndGet();
+            return null;
+        }
         hits.incrementAndGet();
-        return found ? Optional.of(new BlockPos(bestX, bestY, bestZ)) : Optional.empty();
+        return Optional.of(new BlockPos(bestX, bestY, bestZ));
     }
 
     public static String status() {

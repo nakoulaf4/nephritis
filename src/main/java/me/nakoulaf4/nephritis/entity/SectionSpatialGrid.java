@@ -321,34 +321,21 @@ public final class SectionSpatialGrid {
         int cMinZ = clampCell((Mth.floor(qMinZ) - secMinZ) >> 1);
         int cMaxZ = clampCell((Mth.floor(qMaxZ) - secMinZ) >> 1);
         int cellCount = (cMaxX - cMinX + 1) * (cMaxZ - cMinZ + 1);
+        if (cellCount > 9) return null;
 
         Entity[] matches = this.matchScratch;
         int mCount = 0;
 
         queryDepth++;
         try {
-            if (cellCount >= 36) {
-                for (int s = 0; s < size; s++) {
-                    if (exactType != null && types[s] != exactType) continue;
-                    if (intersectsSlot(s, qMinX, qMinY, qMinZ, qMaxX, qMaxY, qMaxZ)) {
-                        Entity e = entities[s];
-                        if (exactType != null || filter.tryCast((T) e) != null) {
-                            if (mCount == matches.length) matches = growScratch();
-                            matches[mCount++] = e;
-                        }
-                    }
-                }
-            } else if (cellCount == 1) {
+            if (cellCount == 1) {
                 int cell = (cMinZ << 3) | cMinX;
                 for (int node = cellHead[cell]; node != -1; node = nodeNext[node]) {
                     int s = node >>> 2;
                     if (exactType != null && types[s] != exactType) continue;
                     if (intersectsSlot(s, qMinX, qMinY, qMinZ, qMaxX, qMaxY, qMaxZ)) {
-                        Entity e = entities[s];
-                        if (exactType != null || filter.tryCast((T) e) != null) {
-                            if (mCount == matches.length) matches = growScratch();
-                            matches[mCount++] = e;
-                        }
+                        if (mCount == matches.length) matches = growScratch();
+                        matches[mCount++] = entities[s];
                     }
                 }
                 for (int i = 0; i < overflowSize; i++) {
@@ -356,10 +343,8 @@ public final class SectionSpatialGrid {
                     if (exactType != null && types[s] != exactType) continue;
                     Entity e = entities[s];
                     if (intersectsLive(e, qMinX, qMinY, qMinZ, qMaxX, qMaxY, qMaxZ)) {
-                        if (exactType != null || filter.tryCast((T) e) != null) {
-                            if (mCount == matches.length) matches = growScratch();
-                            matches[mCount++] = e;
-                        }
+                        if (mCount == matches.length) matches = growScratch();
+                        matches[mCount++] = e;
                     }
                 }
             } else {
@@ -373,11 +358,8 @@ public final class SectionSpatialGrid {
                             seenStamp[s] = st;
                             if (exactType != null && types[s] != exactType) continue;
                             if (intersectsSlot(s, qMinX, qMinY, qMinZ, qMaxX, qMaxY, qMaxZ)) {
-                                Entity e = entities[s];
-                                if (exactType != null || filter.tryCast((T) e) != null) {
-                                    if (mCount == matches.length) matches = growScratch();
-                                    matches[mCount++] = e;
-                                }
+                                if (mCount == matches.length) matches = growScratch();
+                                matches[mCount++] = entities[s];
                             }
                         }
                     }
@@ -387,10 +369,8 @@ public final class SectionSpatialGrid {
                     if (exactType != null && types[s] != exactType) continue;
                     Entity e = entities[s];
                     if (intersectsLive(e, qMinX, qMinY, qMinZ, qMaxX, qMaxY, qMaxZ)) {
-                        if (exactType != null || filter.tryCast((T) e) != null) {
-                            if (mCount == matches.length) matches = growScratch();
-                            matches[mCount++] = e;
-                        }
+                        if (mCount == matches.length) matches = growScratch();
+                        matches[mCount++] = e;
                     }
                 }
             }
