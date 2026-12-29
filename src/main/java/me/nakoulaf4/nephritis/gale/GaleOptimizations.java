@@ -1,18 +1,16 @@
 package me.nakoulaf4.nephritis.gale;
 
-import java.util.concurrent.atomic.AtomicLong;
-
 public final class GaleOptimizations {
     private static final String ENABLED_PROP = "nephritis.gale.enabled";
     private static volatile boolean enabled = readBoolean(ENABLED_PROP, true);
 
-    public static final AtomicLong TAG_BIT_HITS = new AtomicLong();
-    public static final AtomicLong DESPAWN_FAST_HITS = new AtomicLong();
-    public static final AtomicLong SPEED_FACTOR_SKIPS = new AtomicLong();
-    public static final AtomicLong TARGET_RANGE_SKIPS = new AtomicLong();
-    public static final AtomicLong EMPTY_EFFECTS_SKIPS = new AtomicLong();
-    public static final AtomicLong ENDERMAN_CHUNK_GUARDS = new AtomicLong();
-    public static final AtomicLong SECONDARY_POI_SKIPS = new AtomicLong();
+    public static long TAG_BIT_HITS;
+    public static long DESPAWN_FAST_HITS;
+    public static long SPEED_FACTOR_SKIPS;
+    public static long TARGET_RANGE_SKIPS;
+    public static long EMPTY_EFFECTS_SKIPS;
+    public static long ENDERMAN_CHUNK_GUARDS;
+    public static long SECONDARY_POI_SKIPS;
 
     private GaleOptimizations() {}
 
@@ -30,13 +28,13 @@ public final class GaleOptimizations {
 
     public static String status() {
         return (enabled ? "ON" : "OFF")
-            + " tagBitHits=" + TAG_BIT_HITS.get()
-            + " despawnFast=" + DESPAWN_FAST_HITS.get()
-            + " speedSkips=" + SPEED_FACTOR_SKIPS.get()
-            + " targetRangeSkips=" + TARGET_RANGE_SKIPS.get()
-            + " emptyEffectsSkips=" + EMPTY_EFFECTS_SKIPS.get()
-            + " secondaryPoiSkips=" + SECONDARY_POI_SKIPS.get()
-            + " endermanGuards=" + ENDERMAN_CHUNK_GUARDS.get();
+            + " tagBitHits=" + TAG_BIT_HITS
+            + " despawnFast=" + DESPAWN_FAST_HITS
+            + " speedSkips=" + SPEED_FACTOR_SKIPS
+            + " targetRangeSkips=" + TARGET_RANGE_SKIPS
+            + " emptyEffectsSkips=" + EMPTY_EFFECTS_SKIPS
+            + " secondaryPoiSkips=" + SECONDARY_POI_SKIPS
+            + " endermanGuards=" + ENDERMAN_CHUNK_GUARDS;
     }
 
     private static boolean readBoolean(String prop, boolean fallback) {

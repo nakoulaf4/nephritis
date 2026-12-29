@@ -37,6 +37,24 @@ public abstract class LevelChunkSectionMetaMixin implements PathTypeFastAccess.S
     @Unique
     private volatile byte nephritis$colliderState = SectionBlockMeta.META_UNKNOWN;
 
+    @Unique
+    private volatile byte nephritis$climbableState = SectionBlockMeta.META_UNKNOWN;
+
+    @Unique
+    private volatile byte nephritis$unitSpeedState = SectionBlockMeta.META_UNKNOWN;
+
+    @Unique
+    private int nephritis$nonAirYMask;
+
+    @Unique
+    private int nephritis$nonAirYMaskVer = -1;
+
+    @Unique
+    private long[] nephritis$nonAirBits;
+
+    @Unique
+    private int nephritis$nonAirBitsVer = -1;
+
     @Override
     public int nephritis$getWriteVersion() {
         return this.nephritis$writeVersion;
@@ -73,6 +91,91 @@ public abstract class LevelChunkSectionMetaMixin implements PathTypeFastAccess.S
             : SectionBlockMeta.META_NONE;
         this.nephritis$colliderState = v;
         return v;
+    }
+
+    @Override
+    public byte nephritis$getClimbableState() {
+        byte v = this.nephritis$climbableState;
+        if (v != SectionBlockMeta.META_UNKNOWN) return v;
+        v = this.states.maybeHas(SectionBlockMeta.HAS_CLIMBABLE)
+            ? SectionBlockMeta.META_PRESENT
+            : SectionBlockMeta.META_NONE;
+        this.nephritis$climbableState = v;
+        return v;
+    }
+
+    @Override
+    public byte nephritis$getUnitSpeedState() {
+        byte v = this.nephritis$unitSpeedState;
+        if (v != SectionBlockMeta.META_UNKNOWN) return v;
+        v = this.states.maybeHas(SectionBlockMeta.HAS_NON_UNIT_SPEED)
+            ? SectionBlockMeta.META_PRESENT
+            : SectionBlockMeta.META_NONE;
+        this.nephritis$unitSpeedState = v;
+        return v;
+    }
+
+    @Override
+    public int nephritis$getNonAirYMask() {
+        int ver = this.nephritis$writeVersion;
+        if (this.nephritis$nonAirYMaskVer == ver) {
+            return this.nephritis$nonAirYMask;
+        }
+        PalettedContainer<BlockState> st = this.states;
+        int mask = 0;
+        for (int ly = 0; ly < 16; ly++) {
+            layerLoop:
+            for (int lz = 0; lz < 16; lz++) {
+                for (int lx = 0; lx < 16; lx++) {
+                    if (!st.get(lx, ly, lz).isAir()) {
+                        mask |= (1 << ly);
+                        break layerLoop;
+                    }
+                }
+            }
+        }
+        this.nephritis$nonAirYMask = mask;
+        this.nephritis$nonAirYMaskVer = ver;
+        return mask;
+    }
+
+    @Override
+    public long[] nephritis$getNonAirBits() {
+        int ver = this.nephritis$writeVersion;
+        long[] bits = this.nephritis$nonAirBits;
+        if (bits != null && this.nephritis$nonAirBitsVer == ver) {
+            return bits;
+        }
+        if (bits == null) {
+            bits = new long[64];
+            this.nephritis$nonAirBits = bits;
+        } else {
+            java.util.Arrays.fill(bits, 0L);
+        }
+        PalettedContainer<BlockState> st = this.states;
+        int yMask = 0;
+        for (int ly = 0; ly < 16; ly++) {
+            int yBase = ly << 8;
+            boolean anyY = false;
+            for (int lz = 0; lz < 16; lz++) {
+                int yzBase = yBase | (lz << 4);
+                int wordIdx = yzBase >>> 6;
+                int shiftBase = yzBase & 63;
+                long word = bits[wordIdx];
+                for (int lx = 0; lx < 16; lx++) {
+                    if (!st.get(lx, ly, lz).isAir()) {
+                        word |= (1L << (shiftBase + lx));
+                        anyY = true;
+                    }
+                }
+                bits[wordIdx] = word;
+            }
+            if (anyY) yMask |= (1 << ly);
+        }
+        this.nephritis$nonAirYMask = yMask;
+        this.nephritis$nonAirYMaskVer = ver;
+        this.nephritis$nonAirBitsVer = ver;
+        return bits;
     }
 
     @Override
@@ -157,6 +260,26 @@ public abstract class LevelChunkSectionMetaMixin implements PathTypeFastAccess.S
                 nephritis$colliderState = SectionBlockMeta.META_UNKNOWN;
             }
         }
+        byte clm = nephritis$climbableState;
+        if (clm == SectionBlockMeta.META_NONE) {
+            if (SectionBlockMeta.isClimbableCandidate(state)) {
+                nephritis$climbableState = SectionBlockMeta.META_PRESENT;
+            }
+        } else if (clm == SectionBlockMeta.META_PRESENT) {
+            if (oldState != null && SectionBlockMeta.isClimbableCandidate(oldState)) {
+                nephritis$climbableState = SectionBlockMeta.META_UNKNOWN;
+            }
+        }
+        byte spd = nephritis$unitSpeedState;
+        if (spd == SectionBlockMeta.META_NONE) {
+            if (SectionBlockMeta.isNonUnitSpeed(state)) {
+                nephritis$unitSpeedState = SectionBlockMeta.META_PRESENT;
+            }
+        } else if (spd == SectionBlockMeta.META_PRESENT) {
+            if (oldState != null && SectionBlockMeta.isNonUnitSpeed(oldState)) {
+                nephritis$unitSpeedState = SectionBlockMeta.META_UNKNOWN;
+            }
+        }
     }
 
     @Inject(method = "recalcBlockCounts()V", at = @At("TAIL"))
@@ -166,6 +289,8 @@ public abstract class LevelChunkSectionMetaMixin implements PathTypeFastAccess.S
         nephritis$insideEffectState = SectionBlockMeta.META_UNKNOWN;
         nephritis$fireLavaState = SectionBlockMeta.META_UNKNOWN;
         nephritis$colliderState = SectionBlockMeta.META_UNKNOWN;
+        nephritis$climbableState = SectionBlockMeta.META_UNKNOWN;
+        nephritis$unitSpeedState = SectionBlockMeta.META_UNKNOWN;
         int nextVer = this.nephritis$writeVersion + 1;
         this.nephritis$writeVersion = nextVer <= 0 ? 1 : nextVer;
     }
@@ -177,6 +302,8 @@ public abstract class LevelChunkSectionMetaMixin implements PathTypeFastAccess.S
         nephritis$insideEffectState = SectionBlockMeta.META_UNKNOWN;
         nephritis$fireLavaState = SectionBlockMeta.META_UNKNOWN;
         nephritis$colliderState = SectionBlockMeta.META_UNKNOWN;
+        nephritis$climbableState = SectionBlockMeta.META_UNKNOWN;
+        nephritis$unitSpeedState = SectionBlockMeta.META_UNKNOWN;
         int nextVer = this.nephritis$writeVersion + 1;
         this.nephritis$writeVersion = nextVer <= 0 ? 1 : nextVer;
     }

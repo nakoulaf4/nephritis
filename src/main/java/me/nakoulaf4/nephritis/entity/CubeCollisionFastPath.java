@@ -131,7 +131,7 @@ public final class CubeCollisionFastPath {
         float stepHeight = 0.0F;
         boolean mayStepUp = false;
         try {
-            if (!collect(level, s, ax, ay, az, bx, by, bz, minX, minY, minZ, maxX, maxY, maxZ)) {
+            if (!collect(level, entity, s, ax, ay, az, bx, by, bz, minX, minY, minZ, maxX, maxY, maxZ)) {
                 misses++;
                 return null;
             }
@@ -235,6 +235,7 @@ public final class CubeCollisionFastPath {
 
     private static boolean collect(
         ServerLevel level,
+        Entity entity,
         Scratch s,
         int ax, int ay, int az,
         int bx, int by, int bz,
@@ -249,7 +250,7 @@ public final class CubeCollisionFastPath {
         int cz1 = (bz + 1) >> 4;
 
         if (cx0 == cx1 && cy0 == cy1 && cz0 == cz1) {
-            LevelChunk chunk = level.getChunkSource().getChunkNow(cx0, cz0);
+            LevelChunk chunk = NephritisThreadScratch.get().getTickChunk(level, cx0, cz0);
             if (chunk == null || chunk.getClass() != LevelChunk.class) return false;
             int sIdx = level.getSectionIndex(cy0 << 4);
             LevelChunkSection[] chunkSections = chunk.getSections();
@@ -259,12 +260,26 @@ public final class CubeCollisionFastPath {
             if (hasSectionLocalOverhang(section, cx0, cy0, cz0, ax, ay, az, bx, by, bz)) {
                 return false;
             }
-            for (int k = az; k <= bz; k++) {
-                int lk = k & 15;
-                for (int j = ay; j <= by; j++) {
-                    int lj = j & 15;
+            int yMask = 0xFFFF;
+            long[] nonAirBits = null;
+            if (section instanceof PathTypeFastAccess.SectionPathMetaAccess meta) {
+                yMask = meta.nephritis$getNonAirYMask();
+                nonAirBits = meta.nephritis$getNonAirBits();
+            }
+            for (int j = ay; j <= by; j++) {
+                int lj = j & 15;
+                if ((yMask & (1 << lj)) == 0) continue;
+                int yBase = lj << 8;
+                for (int k = az; k <= bz; k++) {
+                    int lk = k & 15;
+                    int yzBase = yBase | (lk << 4);
                     for (int i = ax; i <= bx; i++) {
-                        BlockState state = section.getBlockState(i & 15, lj, lk);
+                        int li = i & 15;
+                        if (nonAirBits != null) {
+                            int bIdx = yzBase | li;
+                            if ((nonAirBits[bIdx >>> 6] & (1L << bIdx)) == 0L) continue;
+                        }
+                        BlockState state = section.getBlockState(li, lj, lk);
                         if (state.isAir()) continue;
                         if (!isSimpleCube(level, state)) return false;
                         if (minX < i + 1 && maxX > i && minY < j + 1 && maxY > j && minZ < k + 1 && maxZ > k) {

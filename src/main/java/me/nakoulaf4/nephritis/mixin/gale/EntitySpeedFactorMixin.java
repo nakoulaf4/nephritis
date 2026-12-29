@@ -1,5 +1,6 @@
 package me.nakoulaf4.nephritis.mixin.gale;
 
+import me.nakoulaf4.nephritis.entity.EntitySectionCacheAccess;
 import me.nakoulaf4.nephritis.gale.GaleOptimizations;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -24,9 +25,12 @@ public abstract class EntitySpeedFactorMixin {
         if (GaleOptimizations.isEnabled()) {
             Vec3 dm = self.getDeltaMovement();
             if (dm.x >= -1.0E-6D && dm.x <= 1.0E-6D && dm.z >= -1.0E-6D && dm.z <= 1.0E-6D) {
-                GaleOptimizations.SPEED_FACTOR_SKIPS.incrementAndGet();
+                GaleOptimizations.SPEED_FACTOR_SKIPS++;
                 return 1.0F;
             }
+        }
+        if (self instanceof EntitySectionCacheAccess home && home.nephritis$isHomeUnitSpeedFactor()) {
+            return 1.0F;
         }
         return this.getBlockSpeedFactor();
     }

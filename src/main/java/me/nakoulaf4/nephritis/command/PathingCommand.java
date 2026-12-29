@@ -44,7 +44,7 @@ final class PathingCommand {
                     .then(Commands.literal("on").executes(ctx -> goalFieldPartial(ctx.getSource(), true)))
                     .then(Commands.literal("off").executes(ctx -> goalFieldPartial(ctx.getSource(), false))))
                 .then(Commands.literal("slots")
-                    .then(Commands.argument("count", IntegerArgumentType.integer(1, 32))
+                    .then(Commands.argument("count", IntegerArgumentType.integer(1, 1024))
                         .executes(ctx -> goalFieldSlots(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count")))))
                 .then(Commands.literal("maxnodes")
                     .then(Commands.argument("count", IntegerArgumentType.integer(256, 8192))

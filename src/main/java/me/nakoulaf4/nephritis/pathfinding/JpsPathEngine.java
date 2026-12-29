@@ -53,19 +53,20 @@ public final class JpsPathEngine {
 
     private static final int MAX_SHARED_BLOCKS = 16384;
 
-    private static final int MEMO_BUCKETS = 2048;
+    private static final int MEMO_BUCKETS = 8192;
     private static final int MEMO_MASK = MEMO_BUCKETS - 1;
     private static final int MEMO_SLOTS = MEMO_BUCKETS * 2;
 
-    private static final int DEFAULT_GOAL_FIELD_SLOTS = 16;
+    private static final int DEFAULT_GOAL_FIELD_SLOTS = 512;
     private static final int MIN_GOAL_FIELD_SLOTS = 1;
-    private static final int MAX_GOAL_FIELD_SLOTS = 32;
-    private static final int HOT_TRACKER_SLOTS = 32;
+    private static final int MAX_GOAL_FIELD_SLOTS = 1024;
+    private static final int HOT_TRACKER_SLOTS = 1024;
+    private static final int ASYNC_TRACK_SLOTS = 128;
     private static final int GOAL_FIELD_PROMOTE_HITS = 2;
     private static final int GOAL_FIELD_MIN_BUDGET = 64;
     private static final int GOAL_FIELD_MIN_RADIUS = 24;
     private static final int GOAL_FIELD_MAX_RADIUS = 40;
-    private static final int DEFAULT_GOAL_FIELD_MAX_NODES = 2500;
+    private static final int DEFAULT_GOAL_FIELD_MAX_NODES = 5120;
     private static final int MIN_GOAL_FIELD_MAX_NODES = 256;
     private static final int MAX_GOAL_FIELD_MAX_NODES = 8192;
     private static final int GOAL_FIELD_PARTIAL_MIN_EXPANDED = 32;
@@ -167,6 +168,8 @@ public final class JpsPathEngine {
         int memoFlip;
 
         GoalField[] goalFields;
+        int[] gfTable;
+        int gfMask;
         long[] hotTarget;
         long[] hotRules;
         long[] hotLastStart;
@@ -216,6 +219,7 @@ public final class JpsPathEngine {
                     if (f != null) f.invalidate();
                 }
             }
+            if (gfTable != null) java.util.Arrays.fill(gfTable, 0);
             asyncCompleted.clear();
             asyncStateEpoch = Long.MIN_VALUE;
             asyncInFlightCount = 0;
@@ -278,10 +282,10 @@ public final class JpsPathEngine {
                 syncFallbackCount = 0;
             }
             if (asyncInFlightTarget == null) {
-                asyncInFlightTarget = new long[HOT_TRACKER_SLOTS];
-                asyncInFlightRules = new long[HOT_TRACKER_SLOTS];
+                asyncInFlightTarget = new long[ASYNC_TRACK_SLOTS];
+                asyncInFlightRules = new long[ASYNC_TRACK_SLOTS];
             }
-            if (asyncInFlightCount < HOT_TRACKER_SLOTS) {
+            if (asyncInFlightCount < ASYNC_TRACK_SLOTS) {
                 asyncInFlightTarget[asyncInFlightCount] = target;
                 asyncInFlightRules[asyncInFlightCount] = rules;
                 asyncInFlightCount++;
@@ -310,16 +314,47 @@ public final class JpsPathEngine {
 
         void markSyncFallback(long target, long rules) {
             if (syncFallbackTarget == null) {
-                syncFallbackTarget = new long[HOT_TRACKER_SLOTS];
-                syncFallbackRules = new long[HOT_TRACKER_SLOTS];
+                syncFallbackTarget = new long[ASYNC_TRACK_SLOTS];
+                syncFallbackRules = new long[ASYNC_TRACK_SLOTS];
             }
             for (int i = 0; i < syncFallbackCount; i++) {
                 if (syncFallbackTarget[i] == target && syncFallbackRules[i] == rules) return;
             }
-            if (syncFallbackCount < HOT_TRACKER_SLOTS) {
+            if (syncFallbackCount < ASYNC_TRACK_SLOTS) {
                 syncFallbackTarget[syncFallbackCount] = target;
                 syncFallbackRules[syncFallbackCount] = rules;
                 syncFallbackCount++;
+            }
+        }
+
+        private static int gfHash(long target, long rules, int mask) {
+            long h = (target * 0x9E3779B97F4A7C15L) ^ Long.rotateLeft(rules * 0xBF58476D1CE4E5B9L, 21);
+            h ^= (h >>> 33);
+            return (int) h & mask;
+        }
+
+        private void rebuildGfTable() {
+            if (goalFields == null) {
+                gfTable = null;
+                gfMask = 0;
+                return;
+            }
+            int cap = goalFields.length;
+            int tSize = 32;
+            while (tSize < cap * 2) tSize <<= 1;
+            if (gfTable == null || gfTable.length != tSize) {
+                gfTable = new int[tSize];
+                gfMask = tSize - 1;
+            } else {
+                java.util.Arrays.fill(gfTable, 0);
+            }
+            int mask = gfMask;
+            for (int i = 0; i < cap; i++) {
+                GoalField f = goalFields[i];
+                if (f == null || f.epoch == Long.MIN_VALUE) continue;
+                int slot = gfHash(f.targetKey, f.rulesKey, mask);
+                while (gfTable[slot] != 0) slot = (slot + 1) & mask;
+                gfTable[slot] = i + 1;
             }
         }
 
@@ -336,48 +371,75 @@ public final class JpsPathEngine {
             long oldest = Long.MAX_VALUE;
             for (int i = 0; i < cap; i++) {
                 GoalField f = goalFields[i];
-                if (f == null || f.epoch != built.epoch || (f.targetKey == built.targetKey && f.rulesKey == built.rulesKey)) {
+                if (f != null && f.targetKey == built.targetKey && f.rulesKey == built.rulesKey) {
                     idx = i;
                     break;
                 }
-                if (f.lastUse < oldest) {
-                    oldest = f.lastUse;
-                    idx = i;
+            }
+            if (idx < 0) {
+                for (int i = 0; i < cap; i++) {
+                    GoalField f = goalFields[i];
+                    if (f == null || f.epoch == Long.MIN_VALUE) {
+                        idx = i;
+                        break;
+                    }
+                    if (f.lastUse < oldest) {
+                        oldest = f.lastUse;
+                        idx = i;
+                    }
                 }
             }
             GoalField evicted = goalFields[idx];
             built.lastUse = ++fieldClock;
             goalFields[idx] = built;
+            rebuildGfTable();
             if (evicted != null && evicted != built) {
                 AsyncGoalFieldWorker.recycle(evicted);
             }
         }
 
         GoalField findGoalField(Level level, long epoch, long restartEpoch, long target, long rulesKey) {
-            if (goalFields == null) return null;
+            int[] tbl = this.gfTable;
+            if (goalFields == null || tbl == null) return null;
+            int mask = this.gfMask;
             int limit = Math.min(goalFields.length, goalFieldSlots);
-            for (int i = 0; i < limit; i++) {
-                GoalField f = goalFields[i];
-                if (f != null && f.targetKey == target && f.rulesKey == rulesKey) {
-                    if (f.epoch == epoch) {
-                        f.lastUse = ++fieldClock;
-                        return f;
-                    }
-                    if (f.restartEpoch == restartEpoch
-                        && f.sectionStamp instanceof SectionVersionStamp stamp
-                        && stamp.matches(level)) {
-                        f.epoch = epoch;
-                        f.lastUse = ++fieldClock;
-                        return f;
+            int slot = gfHash(target, rulesKey, mask);
+            while (true) {
+                int e = tbl[slot];
+                if (e == 0) return null;
+                int i = e - 1;
+                if (i < limit) {
+                    GoalField f = goalFields[i];
+                    if (f != null && f.targetKey == target && f.rulesKey == rulesKey) {
+                        if (f.epoch == epoch) {
+                            f.lastUse = ++fieldClock;
+                            return f;
+                        }
+                        if (f.restartEpoch == restartEpoch
+                            && f.sectionStamp instanceof SectionVersionStamp stamp
+                            && stamp.matches(level)) {
+                            f.epoch = epoch;
+                            f.lastUse = ++fieldClock;
+                            return f;
+                        }
+                        return null;
                     }
                 }
+                slot = (slot + 1) & mask;
             }
-            return null;
+        }
+
+        private static int hotBucket(long target, long rulesKey) {
+            long h = (target * 0x9E3779B97F4A7C15L) ^ Long.rotateLeft(rulesKey * 0xBF58476D1CE4E5B9L, 19);
+            h ^= (h >>> 33);
+            return (int) h & (HOT_TRACKER_SLOTS - 1);
         }
 
         int findHotPromoteSlot(long epoch, long target, long rulesKey, long start) {
             if (hotEpoch != epoch || hotTarget == null) return -1;
-            for (int i = 0; i < HOT_TRACKER_SLOTS; i++) {
+            int base = hotBucket(target, rulesKey);
+            for (int probe = 0; probe < 8; probe++) {
+                int i = (base + probe) & (HOT_TRACKER_SLOTS - 1);
                 if (hotHits[i] >= GOAL_FIELD_PROMOTE_HITS && hotTarget[i] == target && hotRules[i] == rulesKey
                     && hotLastStart[i] != start) {
                     return i;
@@ -401,8 +463,10 @@ public final class JpsPathEngine {
                 java.util.Arrays.fill(hotHits, 0);
                 hotEpoch = epoch;
             }
+            int base = hotBucket(target, rulesKey);
             int empty = -1;
-            for (int i = 0; i < HOT_TRACKER_SLOTS; i++) {
+            for (int probe = 0; probe < 8; probe++) {
+                int i = (base + probe) & (HOT_TRACKER_SLOTS - 1);
                 if (hotHits[i] > 0 && hotTarget[i] == target && hotRules[i] == rulesKey) {
                     if (hotLastStart[i] != start) {
                         hotLastStart[i] = start;
@@ -419,7 +483,7 @@ public final class JpsPathEngine {
                 }
                 if (hotHits[i] == 0 && empty < 0) empty = i;
             }
-            int idx = empty >= 0 ? empty : (hotClock++ & (HOT_TRACKER_SLOTS - 1));
+            int idx = empty >= 0 ? empty : ((base + (hotClock++ & 7)) & (HOT_TRACKER_SLOTS - 1));
             hotTarget[idx] = target;
             hotRules[idx] = rulesKey;
             hotLastStart[idx] = start;
@@ -438,26 +502,39 @@ public final class JpsPathEngine {
                 }
                 goalFields = resized;
             }
-            GoalField chosen = null;
+            int chosenIdx = -1;
+            long oldest = Long.MAX_VALUE;
             for (int i = 0; i < cap; i++) {
                 GoalField f = goalFields[i];
-                if (f == null) {
-                    chosen = new GoalField();
-                    goalFields[i] = chosen;
+                if (f != null && f.targetKey == target && f.rulesKey == rulesKey) {
+                    chosenIdx = i;
                     break;
-                }
-                if (f.epoch != epoch) {
-                    chosen = f;
-                    break;
-                }
-                if (chosen == null || f.lastUse < chosen.lastUse) {
-                    chosen = f;
                 }
             }
+            if (chosenIdx < 0) {
+                for (int i = 0; i < cap; i++) {
+                    GoalField f = goalFields[i];
+                    if (f == null) {
+                        goalFields[i] = new GoalField();
+                        chosenIdx = i;
+                        break;
+                    }
+                    if (f.epoch != epoch) {
+                        chosenIdx = i;
+                        break;
+                    }
+                    if (f.lastUse < oldest) {
+                        oldest = f.lastUse;
+                        chosenIdx = i;
+                    }
+                }
+            }
+            GoalField chosen = goalFields[chosenIdx];
             chosen.epoch = epoch;
             chosen.targetKey = target;
             chosen.rulesKey = rulesKey;
             chosen.lastUse = ++fieldClock;
+            rebuildGfTable();
             return chosen;
         }
 
@@ -651,6 +728,7 @@ public final class JpsPathEngine {
             long limB = memoable ? limitsKeyB(config) : 0L;
             long weightBits = memoable ? Double.doubleToRawLongBits(config.hWeight) : 0L;
             long rulesKey = fieldEligible ? goalFieldRulesKey(config) : 0L;
+            long partialRulesKey = fieldEligible ? canonicalPartialRulesKey(config) : 0L;
             long now = level.getGameTime();
 
             synchronized (slot) {
@@ -672,6 +750,12 @@ public final class JpsPathEngine {
                     hitMemo = true;
                 } else if (fieldEligible) {
                     GoalField field = slot.findGoalField(level, epoch, restartEpoch, targetKey, rulesKey);
+                    if (field == null && config.reach <= 1) {
+                        GoalField pf = slot.findGoalField(level, epoch, restartEpoch, targetKey, partialRulesKey);
+                        if (pf != null && pf.partial && pf.bestH > config.reach + 0.5) {
+                            field = pf;
+                        }
+                    }
                     if (field != null) {
                         result = field.extract(sx, sy, sz, config.maxRange, config.maxNodes);
                         if (result != null) {
@@ -867,6 +951,7 @@ public final class JpsPathEngine {
                         long limB = memoable ? limitsKeyB(config) : 0L;
                         long weightBits = memoable ? Double.doubleToRawLongBits(config.hWeight) : 0L;
                         long rulesKey = fieldEligible ? goalFieldRulesKey(config) : 0L;
+                        long partialRulesKey = fieldEligible ? canonicalPartialRulesKey(config) : 0L;
                         long epoch = slot.search.epoch();
                         long restartEpoch = slot.search.restartEpoch();
                         slot.drainAsyncOutcomes(level, epoch, restartEpoch);
@@ -879,11 +964,24 @@ public final class JpsPathEngine {
                             } else {
                                 if (fieldEligible) {
                                     GoalField field = slot.findGoalField(level, epoch, restartEpoch, targetKey, rulesKey);
+                                    if (field == null && config.reach <= 1) {
+                                        GoalField pf = slot.findGoalField(level, epoch, restartEpoch, targetKey, partialRulesKey);
+                                        if (pf != null && pf.partial && pf.bestH > config.reach + 0.5) {
+                                            field = pf;
+                                        }
+                                    }
                                     if (field == null) {
+                                        long promoteRules = rulesKey;
                                         int hotIdx = slot.findHotPromoteSlot(epoch, targetKey, rulesKey, startKey);
+                                        if (hotIdx < 0 && config.reach <= 1) {
+                                            hotIdx = slot.findHotPromoteSlot(epoch, targetKey, partialRulesKey, startKey);
+                                            if (hotIdx >= 0) promoteRules = partialRulesKey;
+                                        }
                                         if (hotIdx >= 0) {
                                             boolean promoteReached = slot.hotReached[hotIdx];
                                             long promoteBestEnd = slot.hotBestEnd[hotIdx];
+                                            long storeRules = (!promoteReached && config.reach <= 1 && slot.hotBestH[hotIdx] > 2.0)
+                                                ? partialRulesKey : promoteRules;
                                             int fieldRadius = Math.min(Math.max((int) Math.ceil(config.maxRange), GOAL_FIELD_MIN_RADIUS), GOAL_FIELD_MAX_RADIUS);
                                             int stampPad = fieldRadius + 2;
                                             SectionVersionStamp fieldStamp = SectionVersionStamp.capture(
@@ -893,22 +991,22 @@ public final class JpsPathEngine {
                                             );
                                             boolean tryAsync = asyncGoalFieldEnabled
                                                 && slot.search.blocks() > 0
-                                                && !slot.needsSyncFallback(epoch, targetKey, rulesKey);
+                                                && !slot.needsSyncFallback(epoch, targetKey, storeRules);
                                             boolean submittedAsync = false;
                                             if (tryAsync) {
-                                                if (slot.isAsyncInFlight(epoch, targetKey, rulesKey)) {
+                                                if (slot.isAsyncInFlight(epoch, targetKey, storeRules)) {
                                                     submittedAsync = true;
                                                 } else {
                                                     CellCache snap = slot.search.snapshot(target.getX(), target.getY(), target.getZ(), fieldRadius);
                                                     if (AsyncGoalFieldWorker.submit(
-                                                        snap, epoch, restartEpoch, fieldStamp, targetKey, rulesKey,
+                                                        snap, epoch, restartEpoch, fieldStamp, targetKey, storeRules,
                                                         target.getX(), target.getY(), target.getZ(),
                                                         !promoteReached,
                                                         Pos.x(promoteBestEnd), Pos.y(promoteBestEnd), Pos.z(promoteBestEnd),
                                                         config, fieldRadius, goalFieldMaxNodes,
                                                         slot.asyncCompleted::add
                                                     )) {
-                                                        slot.markAsyncInFlight(epoch, targetKey, rulesKey);
+                                                        slot.markAsyncInFlight(epoch, targetKey, storeRules);
                                                         submittedAsync = true;
                                                     } else {
                                                         goalFieldAsyncFallbacks.increment();
@@ -919,7 +1017,7 @@ public final class JpsPathEngine {
                                                 int pad = fieldRadius + 8;
                                                 PathNavigationRegion fieldView = new PathNavigationRegion(
                                                     level, target.offset(-pad, -pad, -pad), target.offset(pad, pad, pad));
-                                                field = slot.acquireGoalField(epoch, targetKey, rulesKey);
+                                                field = slot.acquireGoalField(epoch, targetKey, storeRules);
                                                 walk.done();
                                                 walk.prepare(fieldView, mob);
                                                 terrain.bind(walk, fieldView, mob, pool.table);
@@ -972,7 +1070,8 @@ public final class JpsPathEngine {
                                                 target.getZ() - Pos.z(endCell)
                                             );
                                             if (h > 0.0 && h <= GOAL_FIELD_PARTIAL_MAX_H) {
-                                                slot.recordHotTarget(postEpoch, targetKey, rulesKey, startKey, false, endCell, h);
+                                                long recRules = (config.reach <= 1 && h > 2.0) ? partialRulesKey : rulesKey;
+                                                slot.recordHotTarget(postEpoch, targetKey, recRules, startKey, false, endCell, h);
                                             }
                                         }
                                     }
@@ -1044,7 +1143,14 @@ public final class JpsPathEngine {
     }
 
     private static long goalFieldRulesKey(Config c) {
-        return ((long) (c.reach & 0xFFFF) << 48)
+        return ((long) (c.reach & 0x7FFF) << 48)
+            | ((long) (c.maxFall & 0xFFFF) << 32)
+            | ((long) (c.maxStepUp & 0xFFFF) << 16)
+            | (c.jump16 & 0xFFFFL);
+    }
+
+    private static long canonicalPartialRulesKey(Config c) {
+        return (1L << 63)
             | ((long) (c.maxFall & 0xFFFF) << 32)
             | ((long) (c.maxStepUp & 0xFFFF) << 16)
             | (c.jump16 & 0xFFFFL);

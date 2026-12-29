@@ -3,6 +3,7 @@ package me.nakoulaf4.nephritis.entity;
 import me.nakoulaf4.nephritis.compat.ForeignMixinGuard;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.world.BlockStateDryAccess;
+import me.nakoulaf4.nephritis.world.SectionBlockMeta;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -42,6 +43,41 @@ public final class FluidCheckSkip {
         if (entity.isInWater()) return false;
 
         AABB box = entity.getBoundingBox();
+        int bx = entity.getBlockX();
+        int by = entity.getBlockY();
+        int bz = entity.getBlockZ();
+        int sx0 = bx & ~15;
+        int sy0 = by & ~15;
+        int sz0 = bz & ~15;
+        if (box.minX >= sx0 && box.maxX <= sx0 + 16
+            && box.minY >= sy0 && box.maxY <= sy0 + 16
+            && box.minZ >= sz0 && box.maxZ <= sz0 + 16) {
+            LevelChunk chunk = NephritisThreadScratch.get().getTickChunk(level, bx >> 4, bz >> 4);
+            if (chunk == null) return false;
+            int secIdx = level.getSectionIndex(by);
+            LevelChunkSection[] sections = chunk.getSections();
+            if (secIdx < 0 || secIdx >= sections.length) {
+                skips++;
+                return true;
+            }
+            LevelChunkSection section = sections[secIdx];
+            if (section == null || section.hasOnlyAir() || !sectionHasFluid(section)) {
+                skips++;
+                return true;
+            }
+            int minX = Mth.floor(box.minX + 0.001D);
+            int maxX = Mth.ceil(box.maxX - 0.001D) - 1;
+            int minY = Mth.floor(box.minY + 0.001D);
+            int maxY = Mth.ceil(box.maxY - 0.001D) - 1;
+            int minZ = Mth.floor(box.minZ + 0.001D);
+            int maxZ = Mth.ceil(box.maxZ - 0.001D) - 1;
+            if (maxX < minX || maxY < minY || maxZ < minZ) {
+                skips++;
+                return true;
+            }
+            return probeSingleSection(section, minX, maxX, minY, maxY, minZ, maxZ);
+        }
+
         int minX = Mth.floor(box.minX + 0.001D);
         int maxX = Mth.ceil(box.maxX - 0.001D) - 1;
         int minY = Mth.floor(box.minY + 0.001D);
@@ -61,7 +97,7 @@ public final class FluidCheckSkip {
         int maxSy = level.getSectionIndex(maxY);
 
         if (minCx == maxCx && minCz == maxCz && minSy == maxSy) {
-            LevelChunk chunk = level.getChunkSource().getChunkNow(minCx, minCz);
+            LevelChunk chunk = NephritisThreadScratch.get().getTickChunk(level, minCx, minCz);
             if (chunk == null) return false;
             LevelChunkSection[] sections = chunk.getSections();
             if (minSy < 0 || minSy >= sections.length) {
@@ -147,6 +183,47 @@ public final class FluidCheckSkip {
     }
     //? }
 
+    public static boolean isPointDry(Entity entity, double x, double y, double z) {
+        //? if >=26.1 {
+        /*return false;
+        *///? } else {
+        if (!enabled || ForeignMixinGuard.fluidSkipForeignMod() != null || entity == null) return false;
+        Level level = entity.level();
+        if (level == null || level.isClientSide()) return false;
+        int bx = Mth.floor(x);
+        int by = Mth.floor(y);
+        int bz = Mth.floor(z);
+        LevelChunk chunk = NephritisThreadScratch.get().getTickChunk(level, bx >> 4, bz >> 4);
+        if (chunk == null) return false;
+        int sy = level.getSectionIndex(by);
+        LevelChunkSection[] sections = chunk.getSections();
+        if (sy < 0 || sy >= sections.length) return true;
+        LevelChunkSection sec = sections[sy];
+        return sec == null || sec.hasOnlyAir() || !sectionHasFluid(sec);
+        //? }
+    }
+
+    public static boolean isBubbleColumnAbsent(Entity entity) {
+        //? if >=26.1 {
+        /*return false;
+        *///? } else {
+        if (!enabled || ForeignMixinGuard.fluidSkipForeignMod() != null || entity == null) return false;
+        Level level = entity.level();
+        if (level == null || level.isClientSide()) return false;
+        int bx = entity.getBlockX();
+        int by = entity.getBlockY();
+        int bz = entity.getBlockZ();
+        LevelChunk chunk = NephritisThreadScratch.get().getTickChunk(level, bx >> 4, bz >> 4);
+        if (chunk == null) return false;
+        int sy = level.getSectionIndex(by);
+        LevelChunkSection[] sections = chunk.getSections();
+        if (sy < 0 || sy >= sections.length) return true;
+        LevelChunkSection sec = sections[sy];
+        return sec == null || sec.hasOnlyAir()
+            || (!sectionHasFluid(sec) && SectionBlockMeta.sectionHasNoInsideEffects(sec));
+        //? }
+    }
+
     public static String status() {
         //? if >=26.1 {
         /*return "NATIVE (MC 26.1+)";
@@ -169,11 +246,15 @@ public final class FluidCheckSkip {
         //? }
     }
 
-    private static boolean sectionHasFluid(LevelChunkSection section) {
+    public static boolean sectionHasFluid(LevelChunkSection section) {
+        //? if >=26.1 {
+        /*return true;
+        *///? } else {
         if (section instanceof FluidSectionAccess access) {
             return access.nephritis$hasAnyFluid();
         }
         return section.maybeHas(HAS_FLUID);
+        //? }
     }
 
     private static boolean readBoolean(String prop, boolean fallback) {

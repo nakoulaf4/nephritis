@@ -7,7 +7,14 @@ public final class GoalField {
     private static final double SHELL_TOL = 0.05;
     private static final int MAX_SHELL_RADIUS = 6;
 
-    private final NodeStore ns = new NodeStore();
+    private static final ThreadLocal<NodeStore> BUILD_NS = ThreadLocal.withInitial(NodeStore::new);
+
+    private long[] cPos;
+    private int[] cParent;
+    private float[] cCost;
+    private int[] cTable;
+    private int cMask;
+
     public long epoch = Long.MIN_VALUE;
     public long restartEpoch = Long.MIN_VALUE;
     public Object sectionStamp;
@@ -24,7 +31,8 @@ public final class GoalField {
     public double bestH;
 
     public void build(CellCache cache, int gx, int gy, int gz, Config cfg, int radius, int maxNodes) {
-        initBuild(cache, gx, gy, gz, cfg, radius, false, 0.0);
+        NodeStore ns = BUILD_NS.get();
+        initBuild(ns, cache, gx, gy, gz, cfg, radius, false, 0.0);
         long baseTerrainCalls = cache.terrainCalls;
 
         final int minY = Math.max(cache.minY(), gy - radius);
@@ -44,18 +52,19 @@ public final class GoalField {
                 for (int dz = -remZ; dz <= remZ; dz++) {
                     int z = gz + dz;
                     if (z < minZ || z > maxZ) continue;
-                    seed(cache, x, y, z);
+                    seed(ns, cache, x, y, z);
                 }
             }
         }
 
-        expandReverse(cache, cfg, minX, maxX, minY, maxY, minZ, maxZ, radius, maxNodes, baseTerrainCalls);
+        expandReverse(ns, cache, cfg, minX, maxX, minY, maxY, minZ, maxZ, radius, maxNodes, baseTerrainCalls);
     }
 
     public void buildPartial(CellCache cache, int gx, int gy, int gz, int bx, int by, int bz,
                              Config cfg, int radius, int maxNodes) {
+        NodeStore ns = BUILD_NS.get();
         double targetH = Pos.h(gx - bx, gy - by, gz - bz);
-        initBuild(cache, gx, gy, gz, cfg, radius, true, targetH);
+        initBuild(ns, cache, gx, gy, gz, cfg, radius, true, targetH);
         long baseTerrainCalls = cache.terrainCalls;
 
         final int minY = Math.max(cache.minY(), gy - radius);
@@ -64,7 +73,7 @@ public final class GoalField {
         final int minZ = gz - radius, maxZ = gz + radius;
 
         if (bx >= minX && bx <= maxX && by >= minY && by <= maxY && bz >= minZ && bz <= maxZ) {
-            seed(cache, bx, by, bz);
+            seed(ns, cache, bx, by, bz);
         }
 
         int shellR = Math.min((int) Math.ceil(targetH) + 1, MAX_SHELL_RADIUS);
@@ -83,15 +92,15 @@ public final class GoalField {
                     if (Math.abs(dx) + Math.abs(y - gy) + Math.abs(dz) <= reach) continue;
                     double h = Pos.h(dx, gy - y, dz);
                     if (h < hMin || h > hMax) continue;
-                    seed(cache, x, y, z);
+                    seed(ns, cache, x, y, z);
                 }
             }
         }
 
-        expandReverse(cache, cfg, minX, maxX, minY, maxY, minZ, maxZ, radius, maxNodes, baseTerrainCalls);
+        expandReverse(ns, cache, cfg, minX, maxX, minY, maxY, minZ, maxZ, radius, maxNodes, baseTerrainCalls);
     }
 
-    private void initBuild(CellCache cache, int gx, int gy, int gz, Config cfg, int radius,
+    private void initBuild(NodeStore ns, CellCache cache, int gx, int gy, int gz, Config cfg, int radius,
                            boolean partial, double bestH) {
         this.gx = gx;
         this.gy = gy;
@@ -102,11 +111,16 @@ public final class GoalField {
         this.empty = false;
         this.partial = partial;
         this.bestH = bestH;
+        this.cPos = null;
+        this.cParent = null;
+        this.cCost = null;
+        this.cTable = null;
+        this.cMask = 0;
         cache.configure(cfg);
         ns.clear();
     }
 
-    private void seed(CellCache cache, int x, int y, int z) {
+    private void seed(NodeStore ns, CellCache cache, int x, int y, int z) {
         int c;
         try {
             c = cache.cell(x, y, z);
@@ -123,7 +137,7 @@ public final class GoalField {
         ns.heapPush(node);
     }
 
-    private void expandReverse(CellCache cache, Config cfg,
+    private void expandReverse(NodeStore ns, CellCache cache, Config cfg,
                                int minX, int maxX, int minY, int maxY, int minZ, int maxZ,
                                int radius, int maxNodes, long baseTerrainCalls) {
         if (ns.heapEmpty()) {
@@ -201,26 +215,26 @@ public final class GoalField {
                 long h2G = dxG * dxG + dzG * dzG;
                 if (h2G > r2) continue;
 
-                missedInner += relaxPred(cache, cfg, v, vy, gv, malusV, ux, vy, uz, d, h2G, r2);
+                missedInner += relaxPred(ns, cache, cfg, v, vy, gv, malusV, ux, vy, uz, d, h2G, r2);
 
                 for (int k = 1; k <= stepDownMax; k++) {
                     int uy = vy - k;
                     if (uy >= minY) {
-                        missedInner += relaxPred(cache, cfg, v, vy, gv, malusV, ux, uy, uz, d, h2G, r2);
+                        missedInner += relaxPred(ns, cache, cfg, v, vy, gv, malusV, ux, uy, uz, d, h2G, r2);
                     }
                 }
 
                 for (int k = 1; k <= fallMax; k++) {
                     int uy = vy + k;
                     if (uy <= maxY) {
-                        missedInner += relaxPred(cache, cfg, v, vy, gv, malusV, ux, uy, uz, d, h2G, r2);
+                        missedInner += relaxPred(ns, cache, cfg, v, vy, gv, malusV, ux, uy, uz, d, h2G, r2);
                     }
                 }
 
                 for (int k = 1; k <= descendMax; k++) {
                     int uy = vy + k;
                     if (uy <= maxY) {
-                        missedInner += relaxPred(cache, cfg, v, vy, gv, malusV, ux, uy, uz, d, h2G, r2);
+                        missedInner += relaxPred(ns, cache, cfg, v, vy, gv, malusV, ux, uy, uz, d, h2G, r2);
                     }
                 }
             }
@@ -233,9 +247,56 @@ public final class GoalField {
             }
         }
         this.terrainCalls = cache.terrainCalls - baseTerrainCalls;
+        compactFrom(ns);
     }
 
-    private int relaxPred(CellCache cache, Config cfg, int v, int vy, double gv, double malusV,
+    private void compactFrom(NodeStore ns) {
+        final int n = ns.size;
+        final byte[] st = ns.state;
+        final int[] remap = ns.heapPos;
+        int count = 0;
+        for (int i = 0; i < n; i++) {
+            if (st[i] == 1) {
+                remap[i] = count++;
+            } else {
+                remap[i] = NodeStore.NIL;
+            }
+        }
+        if (count == 0) {
+            this.empty = true;
+            return;
+        }
+        long[] pos = new long[count];
+        int[] parent = new int[count];
+        float[] cost = new float[count];
+        int cap = 16;
+        while (cap < count * 2) cap <<= 1;
+        int mask = cap - 1;
+        int[] table = new int[cap];
+
+        final long[] srcPos = ns.pos;
+        final int[] srcParent = ns.parent;
+        final double[] srcG = ns.g;
+        for (int i = 0; i < n; i++) {
+            int idx = remap[i];
+            if (idx < 0) continue;
+            long k = srcPos[i];
+            pos[idx] = k;
+            int oldPar = srcParent[i];
+            parent[idx] = oldPar >= 0 ? remap[oldPar] : NodeStore.NIL;
+            cost[idx] = (float) srcG[i];
+            int slot = (int) ((k * 0x9E3779B97F4A7C15L) >>> 36) & mask;
+            while (table[slot] != 0) slot = (slot + 1) & mask;
+            table[slot] = idx + 1;
+        }
+        this.cPos = pos;
+        this.cParent = parent;
+        this.cCost = cost;
+        this.cTable = table;
+        this.cMask = mask;
+    }
+
+    private int relaxPred(NodeStore ns, CellCache cache, Config cfg, int v, int vy, double gv, double malusV,
                           int ux, int uy, int uz, int d, long h2G, long r2) {
         long dyG = uy - gy;
         if (h2G + dyG * dyG > r2) return 0;
@@ -260,18 +321,33 @@ public final class GoalField {
     }
 
     public WJps.Result extract(int sx, int sy, int sz, double maxRange, int maxSteps) {
-        if (empty) return null;
+        final int[] table = this.cTable;
+        if (empty || table == null) return null;
         if (partial && Pos.h(gx - sx, gy - sy, gz - sz) < bestH - SHELL_TOL) {
             return null;
         }
-        int start = ns.find(Pos.pack(sx, sy, sz));
-        if (start < 0 || ns.state[start] != 1) return null;
+        final long[] pos = this.cPos;
+        final int mask = this.cMask;
+        final long key = Pos.pack(sx, sy, sz);
+        int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> 36) & mask;
+        int start = -1;
+        while (true) {
+            int e = table[slot];
+            if (e == 0) return null;
+            int idx = e - 1;
+            if (pos[idx] == key) {
+                start = idx;
+                break;
+            }
+            slot = (slot + 1) & mask;
+        }
 
+        final int[] parent = this.cParent;
         long r2 = (long) (maxRange * maxRange);
         int steps = 0;
         int limit = maxSteps + 1;
-        for (int cur = start; cur != NodeStore.NIL; cur = ns.parent[cur]) {
-            long p = ns.pos[cur];
+        for (int cur = start; cur != NodeStore.NIL; cur = parent[cur]) {
+            long p = pos[cur];
             long dx = Pos.x(p) - sx, dy = Pos.y(p) - sy, dz = Pos.z(p) - sz;
             if (dx * dx + dy * dy + dz * dz > r2) return null;
             if (++steps > limit) return null;
@@ -279,14 +355,14 @@ public final class GoalField {
 
         long[] path = new long[steps];
         int i = 0;
-        for (int cur = start; cur != NodeStore.NIL; cur = ns.parent[cur]) {
-            path[i++] = ns.pos[cur];
+        for (int cur = start; cur != NodeStore.NIL; cur = parent[cur]) {
+            path[i++] = pos[cur];
         }
 
         WJps.Result r = new WJps.Result();
         r.path = path;
         r.reached = !partial;
-        r.cost = ns.g[start];
+        r.cost = this.cCost[start];
         return r;
     }
 
@@ -298,6 +374,10 @@ public final class GoalField {
         partial = false;
         bestH = 0.0;
         expanded = 0;
-        ns.clear();
+        cPos = null;
+        cParent = null;
+        cCost = null;
+        cTable = null;
+        cMask = 0;
     }
 }

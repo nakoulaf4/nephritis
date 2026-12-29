@@ -8,7 +8,6 @@ import net.minecraft.world.entity.boss.wither.WitherBoss;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicLong;
 
 public final class DynamicAiThrottle {
     public static final int TICK_FULL = 0;
@@ -25,10 +24,10 @@ public final class DynamicAiThrottle {
     private static volatile int startDistance = clampDist(Integer.getInteger(START_DIST_PROP, 24));
     private static volatile int maxTickFreq = clampFreq(Integer.getInteger(MAX_FREQ_PROP, 20));
 
-    private static final AtomicLong slowed = new AtomicLong();
-    private static final AtomicLong slowGoals = new AtomicLong();
-    private static final AtomicLong slowMove = new AtomicLong();
-    private static final AtomicLong ticked = new AtomicLong();
+    private static long slowed;
+    private static long slowGoals;
+    private static long slowMove;
+    private static long ticked;
 
     private DynamicAiThrottle() {}
 
@@ -66,39 +65,43 @@ public final class DynamicAiThrottle {
             || mob.isLeashed()
             || mob instanceof EnderDragon
             || mob instanceof WitherBoss) {
-            ticked.incrementAndGet();
+            ticked++;
             return TICK_FULL;
         }
 
-        int sd = startDistance;
-        double startDistSq = (double) sd * (double) sd;
-        List<ServerPlayer> players = level.players();
-        double minDistSq = Double.MAX_VALUE;
-        double mx = mob.getX();
-        double my = mob.getY();
-        double mz = mob.getZ();
-        for (int i = 0, n = players.size(); i < n; i++) {
-            ServerPlayer p = players.get(i);
-            if (p.isSpectator()) continue;
-            double dx = p.getX() - mx;
-            double dy = p.getY() - my;
-            double dz = p.getZ() - mz;
-            double d = dx * dx + dy * dy + dz * dz;
-            if (d <= startDistSq) {
-                ticked.incrementAndGet();
-                return TICK_FULL;
-            }
-            if (d < minDistSq) minDistSq = d;
-        }
-
         int maxFreq = maxTickFreq;
+        List<ServerPlayer> players = level.players();
         int freq;
-        if (minDistSq == Double.MAX_VALUE) {
+        int n = players.size();
+        if (n == 0) {
             freq = maxFreq;
         } else {
-            double excess = minDistSq - startDistSq;
-            freq = 1 + (int) (excess / ACTIVATION_DIST_MOD);
-            if (freq > maxFreq) freq = maxFreq;
+            int sd = startDistance;
+            double startDistSq = (double) sd * (double) sd;
+            double minDistSq = Double.MAX_VALUE;
+            double mx = mob.getX();
+            double my = mob.getY();
+            double mz = mob.getZ();
+            for (int i = 0; i < n; i++) {
+                ServerPlayer p = players.get(i);
+                if (p.isSpectator()) continue;
+                double dx = p.getX() - mx;
+                double dy = p.getY() - my;
+                double dz = p.getZ() - mz;
+                double d = dx * dx + dy * dy + dz * dz;
+                if (d <= startDistSq) {
+                    ticked++;
+                    return TICK_FULL;
+                }
+                if (d < minDistSq) minDistSq = d;
+            }
+            if (minDistSq == Double.MAX_VALUE) {
+                freq = maxFreq;
+            } else {
+                double excess = minDistSq - startDistSq;
+                freq = 1 + (int) (excess / ACTIVATION_DIST_MOD);
+                if (freq > maxFreq) freq = maxFreq;
+            }
         }
 
         boolean inFluid = mob.isInWater() || mob.isInLava();
@@ -111,18 +114,18 @@ public final class DynamicAiThrottle {
 
         int phase = mob.tickCount + mob.getId();
         if (freq <= 1 || (phase % freq) == 0) {
-            ticked.incrementAndGet();
+            ticked++;
             return TICK_FULL;
         }
 
-        slowed.incrementAndGet();
+        slowed++;
         int subFreq = Math.max(2, freq >> 1);
         if (inFluid || (phase % subFreq) == 0) {
-            slowGoals.incrementAndGet();
+            slowGoals++;
             return TICK_SLOW_GOALS;
         }
         if (!mob.getNavigation().isDone() || mob.getMoveControl().hasWanted()) {
-            slowMove.incrementAndGet();
+            slowMove++;
             return TICK_SLOW_MOVE;
         }
         return TICK_SLOW_IDLE;
@@ -133,8 +136,8 @@ public final class DynamicAiThrottle {
     }
 
     public static String status() {
-        long s = slowed.get();
-        long t = ticked.get();
+        long s = slowed;
+        long t = ticked;
         long total = s + t;
         double rate = total == 0L ? 0.0D : (100.0D * s) / total;
         return (enabled ? "ON" : "OFF")
@@ -142,7 +145,7 @@ public final class DynamicAiThrottle {
             + " startDist=" + startDistance
             + " maxFreq=" + maxTickFreq
             + " slowed=" + s + "/" + total
-            + String.format(Locale.ROOT, " (%.1f%%; goals=%d, move=%d)", rate, slowGoals.get(), slowMove.get());
+            + String.format(Locale.ROOT, " (%.1f%%; goals=%d, move=%d)", rate, slowGoals, slowMove);
     }
 
     private static int clampDist(int v) {

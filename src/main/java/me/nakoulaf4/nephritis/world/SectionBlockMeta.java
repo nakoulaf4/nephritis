@@ -1,13 +1,17 @@
 package me.nakoulaf4.nephritis.world;
 
+import me.nakoulaf4.nephritis.entity.EntitySectionCacheAccess;
+import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
 import me.nakoulaf4.nephritis.explosion.ExplosionColliderMap;
 import me.nakoulaf4.nephritis.pathfinding.PathTypeFastAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -57,9 +61,39 @@ public final class SectionBlockMeta {
 
     private static final String ON_INSIDE_NAME = resolveOnInsideBlockName();
 
+    private static final ClassValue<Boolean> BLOCK_OVERRIDES_IS_LADDER = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> cls) {
+            for (Class<?> k = cls; k != null && k != Block.class && k != BlockBehaviour.class && k != Object.class; k = k.getSuperclass()) {
+                for (Method m : k.getDeclaredMethods()) {
+                    if ("isLadder".equals(m.getName())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    };
+
+    private static final ClassValue<Boolean> VANILLA_BLOCK_CLASS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> cls) {
+            return cls.getName().startsWith("net.minecraft.");
+        }
+    };
+
+    private static final ClassValue<Boolean> SAFE_UNIT_SPEED_MOB = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> cls) {
+            return Mob.class.isAssignableFrom(cls) && cls.getName().startsWith("net.minecraft.");
+        }
+    };
+
     public static final Predicate<BlockState> HAS_INSIDE_EFFECT = SectionBlockMeta::hasInsideEffect;
     public static final Predicate<BlockState> HAS_FIRE_OR_LAVA = SectionBlockMeta::isFireOrLava;
     public static final Predicate<BlockState> HAS_EXPLOSION_COLLIDER = SectionBlockMeta::isExplosionCollider;
+    public static final Predicate<BlockState> HAS_CLIMBABLE = SectionBlockMeta::isClimbableCandidate;
+    public static final Predicate<BlockState> HAS_NON_UNIT_SPEED = SectionBlockMeta::isNonUnitSpeed;
 
     private SectionBlockMeta() {}
 
@@ -86,6 +120,80 @@ public final class SectionBlockMeta {
     public static boolean isExplosionCollider(BlockState state) {
         if (state == null || state.isAir()) return false;
         return !ExplosionColliderMap.isFreeState(state);
+    }
+
+    public static boolean isClimbableCandidate(BlockState state) {
+        if (state == null || state.isAir()) return false;
+        if (state.is(BlockTags.CLIMBABLE) || state.getBlock() instanceof TrapDoorBlock) return true;
+        return BLOCK_OVERRIDES_IS_LADDER.get(state.getBlock().getClass());
+    }
+
+    public static boolean isSafeUnitSpeedMob(Entity entity) {
+        return entity != null && SAFE_UNIT_SPEED_MOB.get(entity.getClass());
+    }
+
+    public static boolean isNonUnitSpeed(BlockState state) {
+        if (state == null || state.isAir()) return false;
+        if (state.is(Blocks.WATER) || state.is(Blocks.BUBBLE_COLUMN) || state.is(BlockTags.SOUL_SPEED_BLOCKS)) {
+            return true;
+        }
+        Block b = state.getBlock();
+        if (b.getSpeedFactor() != 1.0F) return true;
+        return !VANILLA_BLOCK_CLASS.get(b.getClass());
+    }
+
+    public static boolean sectionHasUnitSpeedFactor(LevelChunkSection section) {
+        if (section == null || section.hasOnlyAir()) return true;
+        if (section instanceof PathTypeFastAccess.SectionPathMetaAccess meta) {
+            return meta.nephritis$getUnitSpeedState() == META_NONE;
+        }
+        return false;
+    }
+
+    public static int computeHomeFlags(LevelChunkSection section) {
+        if (section == null || section.hasOnlyAir()) {
+            return EntitySectionCacheAccess.FLAG_ALL_CLEAN;
+        }
+        int flags = EntitySectionCacheAccess.FLAG_VALID;
+        //? if <26.1 {
+        if (!FluidCheckSkip.sectionHasFluid(section)) {
+            flags |= EntitySectionCacheAccess.FLAG_NO_FLUID;
+        }
+        //? }
+        if (section instanceof PathTypeFastAccess.SectionPathMetaAccess meta) {
+            if (meta.nephritis$getClimbableState() == META_NONE) {
+                flags |= EntitySectionCacheAccess.FLAG_NO_CLIMBABLE;
+            }
+            if (meta.nephritis$getInsideEffectState() == META_NONE) {
+                flags |= EntitySectionCacheAccess.FLAG_NO_INSIDE;
+            }
+            if (meta.nephritis$getFireLavaState() == META_NONE) {
+                flags |= EntitySectionCacheAccess.FLAG_NO_FIRE_LAVA;
+            }
+            if (meta.nephritis$getUnitSpeedState() == META_NONE) {
+                flags |= EntitySectionCacheAccess.FLAG_UNIT_SPEED;
+            }
+        }
+        return flags;
+    }
+
+    public static boolean sectionHasNoClimbable(LevelChunkSection section) {
+        if (section == null || section.hasOnlyAir()) return true;
+        if (section instanceof PathTypeFastAccess.SectionPathMetaAccess meta) {
+            return meta.nephritis$getClimbableState() == META_NONE;
+        }
+        return false;
+    }
+
+    public static boolean isYBandAir(LevelChunkSection section, int secY, int minWorldY, int maxWorldY) {
+        if (section == null || section.hasOnlyAir()) return true;
+        if (!(section instanceof PathTypeFastAccess.SectionPathMetaAccess meta)) return false;
+        int baseY = secY << 4;
+        int lo = Math.max(0, minWorldY - baseY);
+        int hi = Math.min(15, maxWorldY - baseY);
+        if (lo > hi) return true;
+        int bandMask = ((2 << hi) - 1) & (-(1 << lo));
+        return (meta.nephritis$getNonAirYMask() & bandMask) == 0;
     }
 
     public static boolean sectionHasNoInsideEffects(LevelChunkSection section) {

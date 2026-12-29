@@ -19,7 +19,7 @@ public abstract class LivingEntityEffectsMixin {
     @Inject(method = "tickEffects()V", at = @At("HEAD"), cancellable = true)
     private void nephritis$skipEmptyEffects(CallbackInfo ci) {
         if (GaleOptimizations.isEnabled() && this.activeEffects.isEmpty() && !this.effectsDirty) {
-            GaleOptimizations.EMPTY_EFFECTS_SKIPS.incrementAndGet();
+            GaleOptimizations.EMPTY_EFFECTS_SKIPS++;
             ci.cancel();
         }
     }

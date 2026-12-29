@@ -36,7 +36,7 @@ public abstract class TargetingConditionsMixin {
         if (r > 0.0D) {
             double maxR = Math.max(r, 2.0D);
             if (targeter.distanceToSqr(target) > maxR * maxR) {
-                GaleOptimizations.TARGET_RANGE_SKIPS.incrementAndGet();
+                GaleOptimizations.TARGET_RANGE_SKIPS++;
                 cir.setReturnValue(false);
             }
         }

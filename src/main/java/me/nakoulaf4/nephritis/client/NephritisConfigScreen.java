@@ -134,11 +134,12 @@ public final class NephritisConfigScreen extends Screen {
                 "Heuristic weight: 1.00 = strictly optimal, 1.50 = vanilla-like & fast."
             ));
 
+            int slotStep = Math.max(1, Math.min(64, (draft.goalFieldSlots + 8) / 16));
             addRenderableWidget(new IntStepSlider(
-                col2, row0 + rowStep * 3, colW, 20, 1, 32, draft.goalFieldSlots,
-                s -> "GoalField Slots: " + s,
-                s -> draft.goalFieldSlots = s,
-                "LRU GoalField slots per mob kind (16 avoids thrashing when target moves)."
+                col2, row0 + rowStep * 3, colW, 20, 1, 64, slotStep,
+                s -> "GoalField Slots: " + (s * 16),
+                s -> draft.goalFieldSlots = s * 16,
+                "Compact LRU GoalField slots per mob kind (higher values cover moving target tracks)."
             ));
 
             int nodeStep = Math.max(1, Math.min(32, (draft.goalFieldMaxNodes + 128) / 256));

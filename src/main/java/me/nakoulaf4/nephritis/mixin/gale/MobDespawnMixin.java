@@ -33,7 +33,7 @@ public abstract class MobDespawnMixin extends LivingEntity {
         }
         if (level.players().isEmpty()) {
             this.nephritis$lastDespawnPlayer = null;
-            GaleOptimizations.DESPAWN_FAST_HITS.incrementAndGet();
+            GaleOptimizations.DESPAWN_FAST_HITS++;
             return null;
         }
         Player cached = this.nephritis$lastDespawnPlayer;
@@ -44,7 +44,7 @@ public abstract class MobDespawnMixin extends LivingEntity {
             int soft = this.getType().getCategory().getNoDespawnDistance();
             double softSq = (double) soft * (double) soft;
             if (cached.distanceToSqr(this) < softSq) {
-                GaleOptimizations.DESPAWN_FAST_HITS.incrementAndGet();
+                GaleOptimizations.DESPAWN_FAST_HITS++;
                 return cached;
             }
         }

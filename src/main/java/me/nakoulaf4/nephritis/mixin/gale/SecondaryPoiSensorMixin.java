@@ -40,7 +40,7 @@ public abstract class SecondaryPoiSensorMixin {
         //? }
         Brain<?> brain = entity.getBrain();
         if (secondaryPoi.isEmpty()) {
-            GaleOptimizations.SECONDARY_POI_SKIPS.incrementAndGet();
+            GaleOptimizations.SECONDARY_POI_SKIPS++;
             brain.eraseMemory(MemoryModuleType.SECONDARY_JOB_SITE);
             ci.cancel();
             return;

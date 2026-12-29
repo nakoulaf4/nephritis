@@ -17,7 +17,7 @@ public abstract class EnderManTeleportMixin {
         EnderMan self = (EnderMan) (Object) this;
         if (self.level() instanceof ServerLevel sl) {
             if (sl.getChunkSource().getChunkNow(Mth.floor(x) >> 4, Mth.floor(z) >> 4) == null) {
-                GaleOptimizations.ENDERMAN_CHUNK_GUARDS.incrementAndGet();
+                GaleOptimizations.ENDERMAN_CHUNK_GUARDS++;
                 cir.setReturnValue(false);
             }
         }

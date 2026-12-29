@@ -10,9 +10,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 public final class AsyncGoalFieldWorker {
-    private static final int QUEUE_CAPACITY = 8;
+    private static final int QUEUE_CAPACITY = 64;
     private static final int MAX_WORKERS = 2;
-    private static final int MAX_RECYCLED_FIELDS = 16;
+    private static final int MAX_RECYCLED_FIELDS = 64;
 
     private static final ConcurrentLinkedQueue<GoalField> RECYCLE_POOL = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger RECYCLED_COUNT = new AtomicInteger();
@@ -61,7 +61,7 @@ public final class AsyncGoalFieldWorker {
         synchronized (AsyncGoalFieldWorker.class) {
             p = executor;
             if (p != null && !p.isShutdown()) return p;
-            int threads = Math.min(MAX_WORKERS, Math.max(1, Runtime.getRuntime().availableProcessors() / 4));
+            int threads = Math.min(MAX_WORKERS, Math.max(2, Runtime.getRuntime().availableProcessors() / 2));
             ThreadFactory factory = r -> {
                 Thread t = new Thread(r, "Nephritis-PathWorker-" + THREAD_ID.getAndIncrement());
                 t.setDaemon(true);

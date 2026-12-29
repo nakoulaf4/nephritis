@@ -1,5 +1,7 @@
 package me.nakoulaf4.nephritis.entity;
 
+import me.nakoulaf4.nephritis.pathfinding.PathTypeFastAccess;
+import me.nakoulaf4.nephritis.world.SectionBlockMeta;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
@@ -52,12 +54,15 @@ public final class FastLineOfSight {
         int bx = Mth.floor(startX);
         int by = Mth.floor(startY);
         int bz = Mth.floor(startZ);
+        int endBy = Mth.floor(endY);
+        int minRayY = Math.min(by, endBy);
+        int maxRayY = Math.max(by, endBy);
 
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockState caveAir = Blocks.CAVE_AIR.defaultBlockState();
         BlockState voidAir = Blocks.VOID_AIR.defaultBlockState();
 
-        ServerChunkCache chunkSource = level.getChunkSource();
+        NephritisThreadScratch scratch = NephritisThreadScratch.get();
         int curCx = Integer.MIN_VALUE;
         int curCz = Integer.MIN_VALUE;
         int curSecY = Integer.MIN_VALUE;
@@ -65,6 +70,7 @@ public final class FastLineOfSight {
         LevelChunkSection[] curSections = null;
         LevelChunkSection curSection = null;
         boolean curSectionEmpty = true;
+        long[] curNonAirBits = null;
 
         BlockPos.MutableBlockPos mpos = null;
         CollisionContext collisionCtx = null;
@@ -74,7 +80,7 @@ public final class FastLineOfSight {
         int cx = bx >> 4;
         int cz = bz >> 4;
         int secY = by >> 4;
-        LevelChunk chunk = chunkSource.getChunkNow(cx, cz);
+        LevelChunk chunk = scratch.getTickChunk(level, cx, cz);
         if (chunk == null) return -1;
         curCx = cx;
         curCz = cz;
@@ -83,30 +89,41 @@ public final class FastLineOfSight {
         curSecIdx = level.getSectionIndex(by);
         if (curSecIdx >= 0 && curSecIdx < curSections.length) {
             curSection = curSections[curSecIdx];
-            curSectionEmpty = (curSection == null || curSection.hasOnlyAir());
+            curSectionEmpty = (curSection == null || curSection.hasOnlyAir()
+                || SectionBlockMeta.isYBandAir(curSection, secY, minRayY, maxRayY));
+            if (!curSectionEmpty && curSection instanceof PathTypeFastAccess.SectionPathMetaAccess meta) {
+                curNonAirBits = meta.nephritis$getNonAirBits();
+            }
         } else {
             curSection = null;
             curSectionEmpty = true;
         }
         if (!curSectionEmpty) {
-            BlockState state = curSection.getBlockState(bx & 15, by & 15, bz & 15);
-            if (state != air && state != caveAir && state != voidAir) {
-                if (CubeCollisionFastPath.isSimpleCube(level, state)) {
-                    if (clipUnitCube(x1, y1, z1, x2, y2, z2, bx, by, bz)) {
-                        SensingCache.recordFastRay();
-                        return 0;
-                    }
-                } else {
-                    mpos = NephritisThreadScratch.get().mposLos;
-                    mpos.set(bx, by, bz);
-                    collisionCtx = CollisionContext.of(self);
-                    VoxelShape shape = state.getCollisionShape(level, mpos, collisionCtx);
-                    if (!shape.isEmpty()) {
-                        fromVec = new Vec3(x1, y1, z1);
-                        toVec = new Vec3(x2, y2, z2);
-                        if (shape.clip(fromVec, toVec, mpos) != null) {
+            boolean maybeNonAir = true;
+            if (curNonAirBits != null) {
+                int bIdx = ((by & 15) << 8) | ((bz & 15) << 4) | (bx & 15);
+                maybeNonAir = (curNonAirBits[bIdx >>> 6] & (1L << bIdx)) != 0L;
+            }
+            if (maybeNonAir) {
+                BlockState state = curSection.getBlockState(bx & 15, by & 15, bz & 15);
+                if (state != air && state != caveAir && state != voidAir) {
+                    if (CubeCollisionFastPath.isSimpleCube(level, state)) {
+                        if (clipUnitCube(x1, y1, z1, x2, y2, z2, bx, by, bz)) {
                             SensingCache.recordFastRay();
                             return 0;
+                        }
+                    } else {
+                        mpos = scratch.mposLos;
+                        mpos.set(bx, by, bz);
+                        collisionCtx = CollisionContext.of(self);
+                        VoxelShape shape = state.getCollisionShape(level, mpos, collisionCtx);
+                        if (!shape.isEmpty()) {
+                            fromVec = new Vec3(x1, y1, z1);
+                            toVec = new Vec3(x2, y2, z2);
+                            if (shape.clip(fromVec, toVec, mpos) != null) {
+                                SensingCache.recordFastRay();
+                                return 0;
+                            }
                         }
                     }
                 }
@@ -126,6 +143,33 @@ public final class FastLineOfSight {
         double tMaxY = tDeltaY * (sy > 0 ? 1.0D - Mth.frac(startY) : Mth.frac(startY));
         double tMaxZ = tDeltaZ * (sz > 0 ? 1.0D - Mth.frac(startZ) : Mth.frac(startZ));
 
+        if (curSectionEmpty) {
+            double tExitX = sx == 0 ? Double.MAX_VALUE : (((sx > 0 ? ((curCx << 4) + 16) : (curCx << 4)) - startX) / dx);
+            double tExitY = sy == 0 ? Double.MAX_VALUE : (((sy > 0 ? ((curSecY << 4) + 16) : (curSecY << 4)) - startY) / dy);
+            double tExitZ = sz == 0 ? Double.MAX_VALUE : (((sz > 0 ? ((curCz << 4) + 16) : (curCz << 4)) - startZ) / dz);
+            double tBound = Math.min(tExitX, Math.min(tExitY, tExitZ));
+            if (tBound > 1.0D) {
+                SensingCache.recordFastRay();
+                return 1;
+            }
+            if (sx != 0 && tMaxX < tBound) {
+                int k = (int) ((tBound - tMaxX) / tDeltaX);
+                if (k > 0) { bx += sx * k; tMaxX += tDeltaX * k; }
+            }
+            if (sy != 0 && tMaxY < tBound) {
+                int k = (int) ((tBound - tMaxY) / tDeltaY);
+                if (k > 0) { by += sy * k; tMaxY += tDeltaY * k; }
+            }
+            if (sz != 0 && tMaxZ < tBound) {
+                int k = (int) ((tBound - tMaxZ) / tDeltaZ);
+                if (k > 0) { bz += sz * k; tMaxZ += tDeltaZ * k; }
+            }
+        }
+
+        int curBaseX = curCx << 4;
+        int curBaseY = curSecY << 4;
+        int curBaseZ = curCz << 4;
+
         while (tMaxX <= 1.0D || tMaxY <= 1.0D || tMaxZ <= 1.0D) {
             if (tMaxX < tMaxY) {
                 if (tMaxX < tMaxZ) {
@@ -143,30 +187,66 @@ public final class FastLineOfSight {
                 tMaxZ += tDeltaZ;
             }
 
-            cx = bx >> 4;
-            cz = bz >> 4;
-            secY = by >> 4;
-            boolean chunkChanged = (cx != curCx || cz != curCz);
-            if (chunkChanged) {
-                chunk = chunkSource.getChunkNow(cx, cz);
-                if (chunk == null) return -1;
-                curCx = cx;
-                curCz = cz;
-                curSections = chunk.getSections();
-            }
-            if (chunkChanged || secY != curSecY) {
+            if ((((bx ^ curBaseX) | (by ^ curBaseY) | (bz ^ curBaseZ)) & ~15) != 0) {
+                cx = bx >> 4;
+                cz = bz >> 4;
+                secY = by >> 4;
+                boolean chunkChanged = (cx != curCx || cz != curCz);
+                if (chunkChanged) {
+                    chunk = scratch.getTickChunk(level, cx, cz);
+                    if (chunk == null) return -1;
+                    curCx = cx;
+                    curCz = cz;
+                    curBaseX = cx << 4;
+                    curBaseZ = cz << 4;
+                    curSections = chunk.getSections();
+                }
                 curSecY = secY;
+                curBaseY = secY << 4;
                 curSecIdx = level.getSectionIndex(by);
+                curNonAirBits = null;
                 if (curSecIdx >= 0 && curSecIdx < curSections.length) {
                     curSection = curSections[curSecIdx];
-                    curSectionEmpty = (curSection == null || curSection.hasOnlyAir());
+                    curSectionEmpty = (curSection == null || curSection.hasOnlyAir()
+                        || SectionBlockMeta.isYBandAir(curSection, secY, minRayY, maxRayY));
+                    if (!curSectionEmpty && curSection instanceof PathTypeFastAccess.SectionPathMetaAccess meta) {
+                        curNonAirBits = meta.nephritis$getNonAirBits();
+                    }
                 } else {
                     curSection = null;
                     curSectionEmpty = true;
                 }
+                if (curSectionEmpty) {
+                    double tExitX = sx == 0 ? Double.MAX_VALUE : (((sx > 0 ? (curBaseX + 16) : curBaseX) - startX) / dx);
+                    double tExitY = sy == 0 ? Double.MAX_VALUE : (((sy > 0 ? (curBaseY + 16) : curBaseY) - startY) / dy);
+                    double tExitZ = sz == 0 ? Double.MAX_VALUE : (((sz > 0 ? (curBaseZ + 16) : curBaseZ) - startZ) / dz);
+                    double tBound = Math.min(tExitX, Math.min(tExitY, tExitZ));
+                    if (tBound > 1.0D) {
+                        SensingCache.recordFastRay();
+                        return 1;
+                    }
+                    if (sx != 0 && tMaxX < tBound) {
+                        int k = (int) ((tBound - tMaxX) / tDeltaX);
+                        if (k > 0) { bx += sx * k; tMaxX += tDeltaX * k; }
+                    }
+                    if (sy != 0 && tMaxY < tBound) {
+                        int k = (int) ((tBound - tMaxY) / tDeltaY);
+                        if (k > 0) { by += sy * k; tMaxY += tDeltaY * k; }
+                    }
+                    if (sz != 0 && tMaxZ < tBound) {
+                        int k = (int) ((tBound - tMaxZ) / tDeltaZ);
+                        if (k > 0) { bz += sz * k; tMaxZ += tDeltaZ * k; }
+                    }
+                    continue;
+                }
+            } else if (curSectionEmpty) {
+                continue;
             }
-            if (curSectionEmpty) continue;
 
+            if (curNonAirBits != null) {
+                int bIdx = ((by & 15) << 8) | ((bz & 15) << 4) | (bx & 15);
+                if ((curNonAirBits[bIdx >>> 6] & (1L << bIdx)) == 0L) continue;
+            }
             BlockState state = curSection.getBlockState(bx & 15, by & 15, bz & 15);
             if (state == air || state == caveAir || state == voidAir) continue;
 

@@ -115,9 +115,10 @@ public final class SupportingBlockFastPath {
         int minZ = Mth.floor(box.minZ - 1.0E-7D);
         int maxZ = Mth.floor(box.maxZ + 1.0E-7D);
 
+        NephritisThreadScratch scratch = NephritisThreadScratch.get();
         int secIdx = level.getSectionIndex(cby);
         if (fx > 1.0E-6D && fx < 0.999999D && fz > 1.0E-6D && fz < 0.999999D) {
-            LevelChunk chunk = level.getChunkSource().getChunkNow(cbx >> 4, cbz >> 4);
+            LevelChunk chunk = scratch.getTickChunk(level, cbx >> 4, cbz >> 4);
             if (chunk != null) {
                 LevelChunkSection[] sections = chunk.getSections();
                 if (secIdx >= 0 && secIdx < sections.length) {
@@ -157,7 +158,7 @@ public final class SupportingBlockFastPath {
             misses++;
             return null;
         }
-        LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+        LevelChunk chunk = scratch.getTickChunk(level, cx, cz);
         if (chunk == null) {
             misses++;
             return null;

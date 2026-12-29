@@ -33,6 +33,10 @@ public final class PathTypeFastAccess {
         byte nephritis$getInsideEffectState();
         byte nephritis$getFireLavaState();
         byte nephritis$getColliderState();
+        byte nephritis$getClimbableState();
+        byte nephritis$getUnitSpeedState();
+        int nephritis$getNonAirYMask();
+        long[] nephritis$getNonAirBits();
     }
 
     public static final byte HAZARD_UNKNOWN = 0;

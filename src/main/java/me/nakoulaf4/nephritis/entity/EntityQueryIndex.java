@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 
 public final class EntityQueryIndex {
@@ -89,12 +88,12 @@ public final class EntityQueryIndex {
     private static volatile boolean anyCollidable;
     private static volatile boolean anyItems;
 
-    private static final AtomicLong queries = new AtomicLong();
-    private static final AtomicLong candidateQueries = new AtomicLong();
-    private static final AtomicLong emptyQueries = new AtomicLong();
-    private static final AtomicLong emptyTypedSkips = new AtomicLong();
-    private static final AtomicLong oracleChecks = new AtomicLong();
-    private static final AtomicLong oracleMismatches = new AtomicLong();
+    private static long queries;
+    private static long candidateQueries;
+    private static long emptyQueries;
+    private static long emptyTypedSkips;
+    private static long oracleChecks;
+    private static long oracleMismatches;
 
     private static final ThreadLocal<Boolean> BYPASS = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<CollisionProbe> COLLISION_PROBE = ThreadLocal.withInitial(CollisionProbe::new);
@@ -191,7 +190,7 @@ public final class EntityQueryIndex {
             || !isServerThread(level) || hasPartEntities(level)) return null;
         long start = System.nanoTime();
         try {
-            queries.incrementAndGet();
+            queries++;
             WorldIndex index = world(level, true);
             List<Entity> candidates = index.candidates(bounds);
             if (candidates == null) return null;
@@ -203,12 +202,12 @@ public final class EntityQueryIndex {
                 if (ADASTRA_MULTIPART != null && ADASTRA_MULTIPART.isInstance(entity)) return null;
                 if (predicate == null || predicate.test(entity)) result.add(entity);
             }
-            candidateQueries.incrementAndGet();
-            if (result.isEmpty()) emptyQueries.incrementAndGet();
+            candidateQueries++;
+            if (result.isEmpty()) emptyQueries++;
 
             if (shouldSampleOracle()) {
                 List<Entity> vanilla = vanillaRaw(level, except, bounds, predicate);
-                oracleChecks.incrementAndGet();
+                oracleChecks++;
                 if (!sameMembership(result, vanilla)) {
                     tripOracle("raw entity query", level, bounds);
                     return vanilla;
@@ -229,30 +228,42 @@ public final class EntityQueryIndex {
 
         if (!isEnabled() || oracleTripped || typeTest == null || bounds == null
             || !isServerThread(level) || hasPartEntities(level)) return null;
-        if (!candidatesEnabled) {
-            WorldIndex index = world(level, false);
-            if (index == null || index.adAstraMultipartCount > 0) return null;
+        WorldIndex preIndex = world(level, false);
+        if (preIndex != null) {
+            if (preIndex.adAstraMultipartCount > 0) return null;
             if (typeTest instanceof EntityType<?> entityType) {
-                if (entityType != EntityType.PLAYER && index.countOfType(entityType) == 0) {
-                    emptyTypedSkips.incrementAndGet();
-                    emptyQueries.incrementAndGet();
+                if (entityType != EntityType.PLAYER && preIndex.countOfType(entityType) == 0) {
+                    emptyTypedSkips++;
+                    emptyQueries++;
                     return new ArrayList<>(0);
                 }
-                return null;
+                if (!candidatesEnabled) return null;
+                if (entityType != EntityType.PLAYER && preIndex.countOfType(entityType) * 8 < preIndex.tracked.size()) {
+                    return null;
+                }
+            } else {
+                Class<?> baseClass = typeTest.getBaseClass();
+                if (baseClass != null && baseClass != Entity.class && !Player.class.isAssignableFrom(baseClass)) {
+                    int classCnt = preIndex.countOfClass(baseClass);
+                    if (classCnt == 0) {
+                        emptyTypedSkips++;
+                        emptyQueries++;
+                        return new ArrayList<>(0);
+                    }
+                    if (!candidatesEnabled) return null;
+                    if (classCnt * 8 < preIndex.tracked.size()) {
+                        return null;
+                    }
+                } else if (!candidatesEnabled) {
+                    return null;
+                }
             }
-            Class<?> baseClass = typeTest.getBaseClass();
-            if (baseClass != null && baseClass != Entity.class
-                && !Player.class.isAssignableFrom(baseClass)
-                && index.countOfClass(baseClass) == 0) {
-                emptyTypedSkips.incrementAndGet();
-                emptyQueries.incrementAndGet();
-                return new ArrayList<>(0);
-            }
+        } else if (!candidatesEnabled) {
             return null;
         }
         long start = System.nanoTime();
         try {
-            queries.incrementAndGet();
+            queries++;
             WorldIndex index = world(level, true);
             List<Entity> candidates = index.candidates(bounds);
             if (candidates == null) return null;
@@ -266,12 +277,12 @@ public final class EntityQueryIndex {
                 if (cast == null) continue;
                 if (predicate == null || predicate.test(cast)) result.add(cast);
             }
-            candidateQueries.incrementAndGet();
-            if (result.isEmpty()) emptyQueries.incrementAndGet();
+            candidateQueries++;
+            if (result.isEmpty()) emptyQueries++;
 
             if (shouldSampleOracle()) {
                 List<T> vanilla = vanillaTyped(level, typeTest, bounds, predicate);
-                oracleChecks.incrementAndGet();
+                oracleChecks++;
                 if (!sameMembership(result, vanilla)) {
                     tripOracle("typed entity query", level, bounds);
                     return vanilla;
@@ -389,12 +400,12 @@ public final class EntityQueryIndex {
             + " candidates=" + (candidatesEnabled ? "ON" : "OFF")
             + " oracle=" + (oracleEnabled ? "ON" : "OFF")
             + " tripped=" + (oracleTripped ? "YES" : "NO")
-            + " queries=" + queries.get()
-            + " candidate=" + candidateQueries.get()
-            + " empty=" + emptyQueries.get()
-            + " emptyTyped=" + emptyTypedSkips.get()
-            + " oracleChecks=" + oracleChecks.get()
-            + " mismatches=" + oracleMismatches.get();
+            + " queries=" + queries
+            + " candidate=" + candidateQueries
+            + " empty=" + emptyQueries
+            + " emptyTyped=" + emptyTypedSkips
+            + " oracleChecks=" + oracleChecks
+            + " mismatches=" + oracleMismatches;
     }
 
     public static void onEntityJoin(ServerLevel level, Entity entity) {
@@ -589,11 +600,11 @@ public final class EntityQueryIndex {
     }
 
     private static boolean shouldSampleOracle() {
-        return oracleEnabled && !oracleTripped && (queries.get() & ORACLE_MASK) == 0L;
+        return oracleEnabled && !oracleTripped && (queries & ORACLE_MASK) == 0L;
     }
 
     private static void tripOracle(String kind, ServerLevel level, AABB bounds) {
-        oracleMismatches.incrementAndGet();
+        oracleMismatches++;
         oracleTripped = true;
         candidatesEnabled = false;
         Nephritis.LOGGER.error(

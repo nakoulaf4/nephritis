@@ -415,7 +415,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         if (detectedSublevelPhysics != null
             && ("EntityFluidSkipMixin".equals(simpleName) || "LevelChunkSectionFluidMixin".equals(simpleName)
                 || "EntityCubeCollisionMixin".equals(simpleName) || "BlockCollisionsMixin".equals(simpleName)
-                || "EntityInsideAndStreamFastMixin".equals(simpleName)
+                || "EntityInsideAndStreamFastMixin".equals(simpleName) || "LivingEntityClimbableMixin".equals(simpleName)
                 || "ItemEntityRestingMixin".equals(simpleName) || "ArrowStuckCacheMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.debug("Sub-level physics compat ({}): yielding mixin {}", detectedSublevelPhysics, simpleName);
@@ -427,8 +427,8 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             return false;
         }
         if (detectedGa2 != null && ("LevelChunkSectionFluidMixin".equals(simpleName) || "LevelChunkSectionMetaMixin".equals(simpleName)
-            || "EntityInsideAndStreamFastMixin".equals(simpleName) || "ItemEntityRestingMixin".equals(simpleName)
-            || "ArrowStuckCacheMixin".equals(simpleName))) {
+            || "EntityInsideAndStreamFastMixin".equals(simpleName) || "LivingEntityClimbableMixin".equals(simpleName)
+            || "ItemEntityRestingMixin".equals(simpleName) || "ArrowStuckCacheMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.debug("GA2 compat ({}): yielding mixin {}", detectedGa2, simpleName);
             return false;
@@ -459,7 +459,8 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             return false;
         }
         if (detectedAsyncEntity != null && ("EntityTickListMixin".equals(simpleName)
-            || "EntitySectionGridMixin".equals(simpleName) || "EntityBoundsSyncMixin".equals(simpleName))) {
+            || "EntitySectionGridMixin".equals(simpleName) || "EntityBoundsSyncMixin".equals(simpleName)
+            || "AttributeMapFastMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.debug("Async-entity compat ({}): yielding mixin {}", detectedAsyncEntity, simpleName);
             return false;

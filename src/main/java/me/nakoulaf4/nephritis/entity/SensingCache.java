@@ -1,7 +1,5 @@
 package me.nakoulaf4.nephritis.entity;
 
-import java.util.concurrent.atomic.AtomicLong;
-
 public final class SensingCache {
     private static final String ENABLED_PROP = "nephritis.sensing.cache";
     private static final String TTL_PROP = "nephritis.sensing.ttl";
@@ -9,9 +7,9 @@ public final class SensingCache {
     private static volatile boolean enabled = readBoolean(ENABLED_PROP, true);
     private static volatile int ttlTicks = clampTtl(Integer.getInteger(TTL_PROP, 6));
 
-    private static final AtomicLong hits = new AtomicLong();
-    private static final AtomicLong misses = new AtomicLong();
-    private static final AtomicLong fastRays = new AtomicLong();
+    private static long hits;
+    private static long misses;
+    private static long fastRays;
 
     private SensingCache() {}
 
@@ -32,27 +30,27 @@ public final class SensingCache {
     }
 
     public static void recordHit() {
-        hits.incrementAndGet();
+        hits++;
     }
 
     public static void recordMiss() {
-        misses.incrementAndGet();
+        misses++;
     }
 
     public static void recordFastRay() {
-        fastRays.incrementAndGet();
+        fastRays++;
     }
 
     public static String status() {
-        long h = hits.get();
-        long m = misses.get();
+        long h = hits;
+        long m = misses;
         long total = h + m;
         double rate = total == 0L ? 0.0D : (100.0D * h) / total;
         return (enabled ? "ON" : "OFF")
             + " ttl=" + ttlTicks + "t"
             + " cacheHits=" + h + "/" + total
             + String.format(java.util.Locale.ROOT, " (%.1f%%)", rate)
-            + " fastRay=" + fastRays.get();
+            + " fastRay=" + fastRays;
     }
 
     private static int clampTtl(int v) {

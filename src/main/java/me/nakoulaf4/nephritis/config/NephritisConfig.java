@@ -144,7 +144,7 @@ public final class NephritisConfig {
             GOAL_FIELD_PARTIAL.set(parseBool(values.get("pathfinding.goalFieldPartialEnabled"), NephritisPreset.BALANCED.goalFieldPartialEnabled));
             ASYNC_PATHFINDING.set(parseBool(values.get("pathfinding.asyncGoalField"), NephritisPreset.BALANCED.asyncPathfinding));
             DISTANCE_LOD.set(parseBool(values.get("pathfinding.distanceLod"), NephritisPreset.BALANCED.distanceLod));
-            GOAL_FIELD_SLOTS.set(clampInt(parseInt(values.get("pathfinding.goalFieldSlots"), NephritisPreset.BALANCED.goalFieldSlots), 1, 32));
+            GOAL_FIELD_SLOTS.set(clampInt(parseInt(values.get("pathfinding.goalFieldSlots"), NephritisPreset.BALANCED.goalFieldSlots), 1, 1024));
             GOAL_FIELD_MAX_NODES.set(clampInt(parseInt(values.get("pathfinding.goalFieldMaxNodes"), NephritisPreset.BALANCED.goalFieldMaxNodes), 256, 8192));
 
             CRAMMING_ENABLED.set(parseBool(values.get("entities.crammingEnabled"), NephritisPreset.BALANCED.crammingEnabled));

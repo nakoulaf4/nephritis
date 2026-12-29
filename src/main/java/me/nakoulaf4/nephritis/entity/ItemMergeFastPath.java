@@ -6,14 +6,13 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicLong;
 
 public final class ItemMergeFastPath {
     private static final String ENABLED_PROP = "nephritis.entity.itemmerge";
 
     private static volatile boolean enabled = readBoolean(ENABLED_PROP, true);
-    private static final AtomicLong skipped = new AtomicLong();
-    private static final AtomicLong scanned = new AtomicLong();
+    private static long skipped;
+    private static long scanned;
 
     private ItemMergeFastPath() {}
 
@@ -34,10 +33,10 @@ public final class ItemMergeFastPath {
             box.minX - 0.5D, box.minY, box.minZ - 0.5D,
             box.maxX + 0.5D, box.maxY, box.maxZ + 0.5D
         )) {
-            skipped.incrementAndGet();
+            skipped++;
             return true;
         }
-        scanned.incrementAndGet();
+        scanned++;
         return false;
     }
 
@@ -48,8 +47,8 @@ public final class ItemMergeFastPath {
         if (NephritisMixinPlugin.shouldYieldEntityQuery()) {
             return "YIELDED (" + NephritisMixinPlugin.detectedAsyncEntityMod() + ")";
         }
-        long s = skipped.get();
-        long c = scanned.get();
+        long s = skipped;
+        long c = scanned;
         long total = s + c;
         double rate = total == 0L ? 0.0D : (100.0D * s) / total;
         return (enabled ? "ON" : "OFF")
