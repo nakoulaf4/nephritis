@@ -41,6 +41,8 @@ public abstract class GoalSelectorFastMixin {
     @Unique private static final boolean NEPHRITIS_BITMASK_OK = NEPHRITIS_FLAGS.length <= 30;
 
     @Unique private WrappedGoal[] nephritis$flatGoals;
+    @Unique private int nephritis$everyTickMask;
+    @Unique private int nephritis$knownVanillaMask;
     @Unique private int nephritis$cachedSize = -1;
     @Unique private final WrappedGoal[] nephritis$lockedArr = new WrappedGoal[NEPHRITIS_FLAGS.length];
     @Unique private int nephritis$disabledMask;
@@ -88,11 +90,25 @@ public abstract class GoalSelectorFastMixin {
             return;
         }
         WrappedGoal[] arr = new WrappedGoal[sz];
+        int etMask = 0;
+        int knownMask = 0;
         int i = 0;
         for (WrappedGoal wg : this.availableGoals) {
-            arr[i++] = wg;
+            arr[i] = wg;
+            if (i < 32) {
+                Goal g = wg.getGoal();
+                if (g != null && g.getClass().getName().startsWith("net.minecraft.")) {
+                    knownMask |= (1 << i);
+                    if (g.requiresUpdateEveryTick()) {
+                        etMask |= (1 << i);
+                    }
+                }
+            }
+            i++;
         }
         this.nephritis$flatGoals = arr;
+        this.nephritis$everyTickMask = etMask;
+        this.nephritis$knownVanillaMask = knownMask;
         this.nephritis$cachedSize = sz;
         this.nephritis$dirty = false;
         this.nephritis$disabledMask = nephritis$flagMask(this.disabledFlags);
@@ -161,7 +177,14 @@ public abstract class GoalSelectorFastMixin {
         }
         prof.pop();
 
-        this.tickRunningGoals(true);
+        prof.push("goalTick");
+        for (int i = 0; i < n; i++) {
+            WrappedGoal wg = goals[i];
+            if (wg.isRunning()) {
+                wg.tick();
+            }
+        }
+        prof.pop();
         ci.cancel();
     }
 
@@ -176,10 +199,22 @@ public abstract class GoalSelectorFastMixin {
         //? }
         prof.push("goalTick");
         WrappedGoal[] goals = this.nephritis$flatGoals;
-        for (int i = 0, n = goals.length; i < n; i++) {
-            WrappedGoal wg = goals[i];
-            if (wg.isRunning() && (tickAllRunning || wg.requiresUpdateEveryTick())) {
-                wg.tick();
+        int n = goals.length;
+        if (tickAllRunning) {
+            for (int i = 0; i < n; i++) {
+                WrappedGoal wg = goals[i];
+                if (wg.isRunning()) wg.tick();
+            }
+        } else {
+            int etMask = this.nephritis$everyTickMask;
+            int knownMask = this.nephritis$knownVanillaMask;
+            for (int i = 0; i < n; i++) {
+                WrappedGoal wg = goals[i];
+                if (!wg.isRunning()) continue;
+                int bit = i < 32 ? (1 << i) : 0;
+                if ((etMask & bit) != 0 || ((knownMask & bit) == 0 && wg.requiresUpdateEveryTick())) {
+                    wg.tick();
+                }
             }
         }
         prof.pop();

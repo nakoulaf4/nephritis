@@ -22,19 +22,16 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 public final class SupportingBlockFastPath {
     private static final String PROPERTY = "nephritis.entity.supportingfastpath";
     private static volatile boolean enabled = readBoolean(PROPERTY, true);
-    private static final ThreadLocal<BlockPos.MutableBlockPos> PROBE =
-        ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
     private static final double[] FULL_CUBE_BOX = { 0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D };
     private static final double[] NON_SIMPLE_BOX = new double[0];
     private static final ConcurrentHashMap<BlockState, double[]> STATIC_BOX_CACHE = new ConcurrentHashMap<>();
 
-    private static final AtomicLong hits = new AtomicLong();
-    private static final AtomicLong misses = new AtomicLong();
+    private static long hits;
+    private static long misses;
 
     private SupportingBlockFastPath() {}
 
@@ -89,7 +86,7 @@ public final class SupportingBlockFastPath {
     public static Optional<BlockPos> find(ServerLevel level, Entity entity, AABB box) {
         if (!enabled || entity == null || box == null) return null;
         if (box.maxY - box.minY > 1.0E-3D || Math.abs(entity.getY() - box.maxY) > 1.0E-4D) {
-            misses.incrementAndGet();
+            misses++;
             return null;
         }
         int by = Mth.floor(box.minY - 1.0E-7D);
@@ -99,7 +96,7 @@ public final class SupportingBlockFastPath {
         *///? } else {
         if (by < level.getMinBuildHeight() || by >= level.getMaxBuildHeight()) {
         //? }
-            misses.incrementAndGet();
+            misses++;
             return null;
         }
 
@@ -128,7 +125,7 @@ public final class SupportingBlockFastPath {
                     if (sec != null && !sec.hasOnlyAir()) {
                         BlockState state = sec.getBlockState(cbx & 15, cby & 15, cbz & 15);
                         if (!state.isAir()) {
-                            BlockPos.MutableBlockPos mpos = PROBE.get();
+                            BlockPos.MutableBlockPos mpos = NephritisThreadScratch.get().mposSupport;
                             mpos.set(cbx, cby, cbz);
                             double[] sb = resolveSimpleBox(level, mpos, state);
                             if (sb.length == 6) {
@@ -138,7 +135,7 @@ public final class SupportingBlockFastPath {
                                     && ez > bMinZ + 1.0E-6D && ez < bMaxZ - 1.0E-6D
                                     && box.minY < bMaxY && box.maxY > bMinY
                                     && box.maxY <= cby + 1.0D) {
-                                    hits.incrementAndGet();
+                                    hits++;
                                     return Optional.of(new BlockPos(cbx, cby, cbz));
                                 }
                             }
@@ -150,23 +147,23 @@ public final class SupportingBlockFastPath {
 
         // General small footprint fast path (up to 2x2x2 blocks, avoiding BlockCollisions + AbstractIterator)
         if ((maxX - minX) > 2 || (maxZ - minZ) > 2 || (byMax - by) > 1) {
-            misses.incrementAndGet();
+            misses++;
             return null;
         }
         // Only handle if all touched blocks are inside the same chunk (95%+ of calls)
         int cx = minX >> 4;
         int cz = minZ >> 4;
         if (cx != (maxX >> 4) || cz != (maxZ >> 4)) {
-            misses.incrementAndGet();
+            misses++;
             return null;
         }
         LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
         if (chunk == null) {
-            misses.incrementAndGet();
+            misses++;
             return null;
         }
         LevelChunkSection[] sections = chunk.getSections();
-        BlockPos.MutableBlockPos mpos = PROBE.get();
+        BlockPos.MutableBlockPos mpos = NephritisThreadScratch.get().mposSupport;
 
         double bestDistSq = Double.MAX_VALUE;
         int bestX = 0, bestY = 0, bestZ = 0;
@@ -187,7 +184,7 @@ public final class SupportingBlockFastPath {
                     double[] sb = resolveSimpleBox(level, mpos, st);
                     if (sb.length != 6) {
                         // Complex shape (stairs, fence, etc.) or modded block: defer to exact vanilla BlockCollisions
-                        misses.incrementAndGet();
+                        misses++;
                         return null;
                     }
                     if (box.minX < x + sb[3] && box.maxX > x + sb[0]
@@ -209,16 +206,16 @@ public final class SupportingBlockFastPath {
             }
         }
         if (!found) {
-            misses.incrementAndGet();
+            misses++;
             return null;
         }
-        hits.incrementAndGet();
+        hits++;
         return Optional.of(new BlockPos(bestX, bestY, bestZ));
     }
 
     public static String status() {
-        long h = hits.get();
-        long m = misses.get();
+        long h = hits;
+        long m = misses;
         long total = h + m;
         double rate = total == 0L ? 0.0D : (100.0D * h) / total;
         return (enabled ? "ON" : "OFF")

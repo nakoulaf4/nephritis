@@ -28,7 +28,6 @@ import net.minecraft.world.phys.shapes.Shapes;
 
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Predicate;
 
 public final class CubeCollisionFastPath {
@@ -40,11 +39,10 @@ public final class CubeCollisionFastPath {
         state -> state.hasLargeCollisionShape() || state.is(Blocks.MOVING_PISTON);
 
     private static volatile boolean enabled = readBoolean(PROPERTY, true);
-    private static final LongAdder hits = new LongAdder();
-    private static final LongAdder misses = new LongAdder();
-    private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+    private static long hits;
+    private static long misses;
 
-    private static final class Scratch {
+    static final class Scratch {
         final LevelChunkSection[] sections = new LevelChunkSection[8];
         final int[] x = new int[CAPACITY];
         final int[] y = new int[CAPACITY];
@@ -68,7 +66,7 @@ public final class CubeCollisionFastPath {
         if (level.getClass() != ServerLevel.class || level.isDebug()) return null;
         //? if forge || neoforge {
         if (entity.isMultipartEntity()) {
-            misses.increment();
+            misses++;
             return null;
         }
         //? }
@@ -95,7 +93,7 @@ public final class CubeCollisionFastPath {
         if (!(minX >= -30000000.0D && maxX <= 30000000.0D
             && minZ >= -30000000.0D && maxZ <= 30000000.0D
             && minY >= minBuild + 2 && maxY < maxBuild - 2)) {
-            misses.increment();
+            misses++;
             return null;
         }
 
@@ -106,7 +104,7 @@ public final class CubeCollisionFastPath {
         int az = Mth.floor(minZ - EPS);
         int bz = Mth.floor(maxZ + EPS);
         if (bx - ax >= SIDE || by - ay >= SIDE || bz - az >= SIDE) {
-            misses.increment();
+            misses++;
             return null;
         }
 
@@ -114,14 +112,14 @@ public final class CubeCollisionFastPath {
         if (minX <= border.getMinX() + 16.0D || maxX >= border.getMaxX() - 16.0D
             || minZ <= border.getMinZ() + 16.0D || maxZ >= border.getMaxZ() - 16.0D) {
             if (border.isInsideCloseToBorder(entity, new AABB(minX, minY, minZ, maxX, maxY, maxZ))) {
-                misses.increment();
+                misses++;
                 return null;
             }
         }
 
-        Scratch s = SCRATCH.get();
+        Scratch s = NephritisThreadScratch.get().cube;
         if (s.busy) {
-            misses.increment();
+            misses++;
             return null;
         }
         s.busy = true;
@@ -134,7 +132,7 @@ public final class CubeCollisionFastPath {
         boolean mayStepUp = false;
         try {
             if (!collect(level, s, ax, ay, az, bx, by, bz, minX, minY, minZ, maxX, maxY, maxZ)) {
-                misses.increment();
+                misses++;
                 return null;
             }
             int count = s.count;
@@ -215,7 +213,7 @@ public final class CubeCollisionFastPath {
         }
 
         if ((u != dx || w != dz) && !stepUpImpossible) {
-            misses.increment();
+            misses++;
             return null;
         }
         if (u != 0.0D || v != 0.0D || w != 0.0D || (u != dx || w != dz)) {
@@ -224,12 +222,12 @@ public final class CubeCollisionFastPath {
                     ? box.expandTowards(dx, mayStepUp ? Math.max(dy, stepHeight) : dy, dz)
                     : box.expandTowards(u, v, w);
                 if (!level.getEntityCollisions(entity, entityBox).isEmpty()) {
-                    misses.increment();
+                    misses++;
                     return null;
                 }
             }
         }
-        hits.increment();
+        hits++;
         if (u == 0.0D && v == 0.0D && w == 0.0D) return Vec3.ZERO;
         if (u == dx && v == dy && w == dz) return delta;
         return new Vec3(u, v, w);
@@ -492,8 +490,8 @@ public final class CubeCollisionFastPath {
         if (foreign != null) {
             return "YIELDED (foreign:" + foreign + ")";
         }
-        long h = hits.sum();
-        long m = misses.sum();
+        long h = hits;
+        long m = misses;
         long total = h + m;
         double rate = total == 0L ? 0.0D : (100.0D * h) / total;
         return (enabled ? "ON" : "OFF")

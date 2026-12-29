@@ -1,5 +1,6 @@
 package me.nakoulaf4.nephritis.mixin;
 
+import me.nakoulaf4.nephritis.entity.NephritisThreadScratch;
 import me.nakoulaf4.nephritis.world.SectionBlockMeta;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -32,10 +33,6 @@ public abstract class EntityInsideAndStreamFastMixin {
     @Shadow public abstract Level level();
     @Shadow public abstract AABB getBoundingBox();
     @Shadow public abstract Vec3 getEyePosition();
-
-    @Unique
-    private static final ThreadLocal<BlockPos.MutableBlockPos> NEPHRITIS_WALL_POS =
-        ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
 
     //? if <1.21.4 {
     @Inject(method = "checkInsideBlocks()V", at = @At("HEAD"), cancellable = true)
@@ -81,6 +78,9 @@ public abstract class EntityInsideAndStreamFastMixin {
     //? }
 
     //? if <1.21.5 {
+    @Unique
+    private static final Stream<BlockState> NEPHRITIS_FIRE_FREE = Stream.empty();
+
     @Redirect(
         method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
         at = @At(
@@ -105,7 +105,7 @@ public abstract class EntityInsideAndStreamFastMixin {
                 if (chunk != null) {
                     LevelChunkSection[] secs = chunk.getSections();
                     if (sy0 < 0 || sy0 >= secs.length || SectionBlockMeta.sectionHasNoFireOrLava(secs[sy0])) {
-                        return Stream.empty();
+                        return NEPHRITIS_FIRE_FREE;
                     }
                 }
             } else {
@@ -127,10 +127,23 @@ public abstract class EntityInsideAndStreamFastMixin {
                         }
                     }
                 }
-                if (allClear) return Stream.empty();
+                if (allClear) return NEPHRITIS_FIRE_FREE;
             }
         }
         return lvl.getBlockStatesIfLoaded(box);
+    }
+
+    @Redirect(
+        method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Ljava/util/stream/Stream;noneMatch(Ljava/util/function/Predicate;)Z"
+        ),
+        require = 0
+    )
+    private boolean nephritis$fastFireNoneMatch(Stream<BlockState> stream, java.util.function.Predicate<BlockState> predicate) {
+        if (stream == NEPHRITIS_FIRE_FREE) return true;
+        return stream.noneMatch(predicate);
     }
     //? }
 
@@ -155,7 +168,7 @@ public abstract class EntityInsideAndStreamFastMixin {
         int maxY = Mth.floor(eyeBox.maxY);
         int maxZ = Mth.floor(eyeBox.maxZ);
 
-        BlockPos.MutableBlockPos mpos = NEPHRITIS_WALL_POS.get();
+        BlockPos.MutableBlockPos mpos = NephritisThreadScratch.get().mposWall;
         VoxelShape eyeShape = null;
         LevelChunk cachedChunk = null;
         int cachedCx = Integer.MIN_VALUE;

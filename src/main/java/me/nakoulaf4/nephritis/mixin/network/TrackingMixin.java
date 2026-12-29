@@ -2,6 +2,7 @@ package me.nakoulaf4.nephritis.mixin.network;
 
 import me.nakoulaf4.nephritis.network.BitsetEntityTracker;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerPlayerConnection;
@@ -32,10 +33,46 @@ public abstract class TrackingMixin implements BitsetEntityTracker.TrackedHandle
     @Unique private int nephritis$slot = -1;
     @Unique private BitsetEntityTracker nephritis$tracker;
     @Unique private boolean nephritis$hadPassengers;
+    @Unique private byte nephritis$vanillaState;
+    @Unique private ServerPlayerConnection nephritis$soleViewer;
+    @Unique private ServerPlayerConnection[] nephritis$viewerArr;
+
+    @Unique
+    private boolean nephritis$isVanillaClass() {
+        byte s = this.nephritis$vanillaState;
+        if (s != 0) return s == 2;
+        boolean v = BitsetEntityTracker.isVanillaEntityClass(this.entity.getClass());
+        this.nephritis$vanillaState = v ? (byte) 2 : (byte) 1;
+        return v;
+    }
+
+    @Unique
+    private void nephritis$syncViewerCache() {
+        int sz = this.seenBy.size();
+        if (sz == 0) {
+            this.nephritis$soleViewer = null;
+            this.nephritis$viewerArr = null;
+        } else if (sz == 1) {
+            this.nephritis$soleViewer = this.seenBy.iterator().next();
+            this.nephritis$viewerArr = null;
+        } else {
+            this.nephritis$soleViewer = null;
+            this.nephritis$viewerArr = this.seenBy.toArray(new ServerPlayerConnection[sz]);
+        }
+    }
 
     @Override public Entity nephritis$entity() { return entity; }
     @Override public int nephritis$baseRange() { return range; }
-    @Override public int nephritis$effectiveRange() { return getEffectiveRange(); }
+    @Override public int nephritis$effectiveRange() {
+        if (nephritis$isVanillaClass()) {
+            List<Entity> passengers = this.entity.getPassengers();
+            if (passengers.isEmpty()) {
+                return scaledRange(this.range);
+            }
+            return scaledRange(nephritis$maxPassengerRange(this.range, passengers));
+        }
+        return getEffectiveRange();
+    }
     @Override public int nephritis$scaledRange(int base) { return scaledRange(base); }
     @Override public SectionPos nephritis$lastSectionPos() { return lastSectionPos; }
     @Override public void nephritis$setLastSectionPos(SectionPos pos) { this.lastSectionPos = pos; }
@@ -45,6 +82,7 @@ public abstract class TrackingMixin implements BitsetEntityTracker.TrackedHandle
 
     @Override public boolean nephritis$addViewer(ServerPlayer player) {
         if (this.seenBy.add(player.connection)) {
+            nephritis$syncViewerCache();
             this.serverEntity.addPairing(player);
             return true;
         }
@@ -53,6 +91,7 @@ public abstract class TrackingMixin implements BitsetEntityTracker.TrackedHandle
 
     @Override public boolean nephritis$removeViewer(ServerPlayer player) {
         if (this.seenBy.remove(player.connection)) {
+            nephritis$syncViewerCache();
             this.serverEntity.removePairing(player);
             return true;
         }
@@ -114,9 +153,42 @@ public abstract class TrackingMixin implements BitsetEntityTracker.TrackedHandle
         return max;
     }
 
+    //? if <=1.21.8 {
+    @Inject(method = "broadcast", at = @At("HEAD"), cancellable = true, require = 0)
+    private void nephritis$fastBroadcast(Packet<?> packet, CallbackInfo ci) {
+        int sz = this.seenBy.size();
+        if (sz == 0) {
+            ci.cancel();
+            return;
+        }
+        if (sz == 1) {
+            ServerPlayerConnection sole = this.nephritis$soleViewer;
+            if (sole != null && this.seenBy.contains(sole)) {
+                sole.send(packet);
+                ci.cancel();
+            }
+            return;
+        }
+        ServerPlayerConnection[] arr = this.nephritis$viewerArr;
+        if (arr != null && arr.length == sz) {
+            for (int i = 0; i < sz; i++) {
+                arr[i].send(packet);
+            }
+            ci.cancel();
+        }
+    }
+    //? }
+
+    @Inject(method = "broadcastRemoved", at = @At("TAIL"), require = 0)
+    private void nephritis$clearViewerCacheOnRemove(CallbackInfo ci) {
+        this.nephritis$soleViewer = null;
+        this.nephritis$viewerArr = null;
+    }
+
     // Keep BitsetEntityTracker bitset synchronized if an external mod calls updatePlayer/removePlayer directly.
     @Inject(method = "updatePlayer", at = @At("RETURN"), require = 0)
     private void nephritis$syncExternalUpdate(ServerPlayer player, CallbackInfo ci) {
+        nephritis$syncViewerCache();
         BitsetEntityTracker tracker = this.nephritis$tracker;
         if (tracker != null && !tracker.isExternalCallbackActive() && player != null && player != this.entity) {
             tracker.syncExternalSeen(this, player, this.seenBy.contains(player.connection));
@@ -125,6 +197,7 @@ public abstract class TrackingMixin implements BitsetEntityTracker.TrackedHandle
 
     @Inject(method = "removePlayer", at = @At("RETURN"), require = 0)
     private void nephritis$syncExternalRemove(ServerPlayer player, CallbackInfo ci) {
+        nephritis$syncViewerCache();
         BitsetEntityTracker tracker = this.nephritis$tracker;
         if (tracker != null && !tracker.isExternalCallbackActive() && player != null) {
             tracker.syncExternalSeen(this, player, false);

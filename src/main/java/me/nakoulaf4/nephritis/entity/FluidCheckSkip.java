@@ -11,7 +11,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 
-import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Predicate;
 
 public final class FluidCheckSkip {
@@ -19,8 +18,8 @@ public final class FluidCheckSkip {
     private static final Predicate<BlockState> HAS_FLUID = state -> !BlockStateDryAccess.isDry(state);
     private static final int MAX_DRY_CHECK_VOLUME = 27;
     private static volatile boolean enabled = readBoolean(PROPERTY, true);
-    private static final LongAdder skips = new LongAdder();
-    private static final LongAdder checks = new LongAdder();
+    private static long skips;
+    private static long checks;
 
     private FluidCheckSkip() {}
 
@@ -39,7 +38,7 @@ public final class FluidCheckSkip {
         if (!enabled || ForeignMixinGuard.fluidSkipForeignMod() != null || entity == null) return false;
         Level level = entity.level();
         if (level == null) return false;
-        checks.increment();
+        checks++;
         if (entity.isInWater()) return false;
 
         AABB box = entity.getBoundingBox();
@@ -50,7 +49,7 @@ public final class FluidCheckSkip {
         int minZ = Mth.floor(box.minZ + 0.001D);
         int maxZ = Mth.ceil(box.maxZ - 0.001D) - 1;
         if (maxX < minX || maxY < minY || maxZ < minZ) {
-            skips.increment();
+            skips++;
             return true;
         }
 
@@ -66,31 +65,44 @@ public final class FluidCheckSkip {
             if (chunk == null) return false;
             LevelChunkSection[] sections = chunk.getSections();
             if (minSy < 0 || minSy >= sections.length) {
-                skips.increment();
+                skips++;
                 return true;
             }
             LevelChunkSection section = sections[minSy];
             if (section == null || section.hasOnlyAir() || !sectionHasFluid(section)) {
-                skips.increment();
+                skips++;
                 return true;
             }
-            long vol = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
-            if (vol > MAX_DRY_CHECK_VOLUME) return false;
-            for (int y = minY; y <= maxY; y++) {
-                int ly = y & 15;
-                for (int z = minZ; z <= maxZ; z++) {
-                    int lz = z & 15;
-                    for (int x = minX; x <= maxX; x++) {
-                        if (!BlockStateDryAccess.isDry(section.getBlockState(x & 15, ly, lz))) {
-                            return false;
-                        }
+            return probeSingleSection(section, minX, maxX, minY, maxY, minZ, maxZ);
+        }
+
+        return canSkipMultiSection(level, minX, maxX, minY, maxY, minZ, maxZ, minCx, maxCx, minCz, maxCz, minSy, maxSy);
+        //? }
+    }
+
+    //? if <26.1 {
+    private static boolean probeSingleSection(LevelChunkSection section, int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
+        long vol = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+        if (vol > MAX_DRY_CHECK_VOLUME) return false;
+        for (int y = minY; y <= maxY; y++) {
+            int ly = y & 15;
+            for (int z = minZ; z <= maxZ; z++) {
+                int lz = z & 15;
+                for (int x = minX; x <= maxX; x++) {
+                    if (!BlockStateDryAccess.isDry(section.getBlockState(x & 15, ly, lz))) {
+                        return false;
                     }
                 }
             }
-            skips.increment();
-            return true;
         }
+        skips++;
+        return true;
+    }
 
+    private static boolean canSkipMultiSection(
+        Level level, int minX, int maxX, int minY, int maxY, int minZ, int maxZ,
+        int minCx, int maxCx, int minCz, int maxCz, int minSy, int maxSy
+    ) {
         long vol = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
         boolean allowBlockProbe = vol <= MAX_DRY_CHECK_VOLUME;
 
@@ -130,10 +142,10 @@ public final class FluidCheckSkip {
                 }
             }
         }
-        skips.increment();
+        skips++;
         return true;
-        //? }
     }
+    //? }
 
     public static String status() {
         //? if >=26.1 {
@@ -146,8 +158,8 @@ public final class FluidCheckSkip {
         if (foreign != null) {
             return "YIELDED (foreign:" + foreign + ")";
         }
-        long s = skips.sum();
-        long c = checks.sum();
+        long s = skips;
+        long c = checks;
         double rate = c == 0L ? 0.0D : (100.0D * s) / c;
         String suffix = NephritisMixinPlugin.isGa2CompatActive() ? " [maybeHas/GA2]" : "";
         return (enabled ? "ON" : "OFF")

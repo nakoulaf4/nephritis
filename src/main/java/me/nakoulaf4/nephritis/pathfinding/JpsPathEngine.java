@@ -53,14 +53,14 @@ public final class JpsPathEngine {
 
     private static final int MAX_SHARED_BLOCKS = 16384;
 
-    private static final int MEMO_BUCKETS = 1024;
+    private static final int MEMO_BUCKETS = 2048;
     private static final int MEMO_MASK = MEMO_BUCKETS - 1;
     private static final int MEMO_SLOTS = MEMO_BUCKETS * 2;
 
     private static final int DEFAULT_GOAL_FIELD_SLOTS = 16;
     private static final int MIN_GOAL_FIELD_SLOTS = 1;
     private static final int MAX_GOAL_FIELD_SLOTS = 32;
-    private static final int HOT_TRACKER_SLOTS = 16;
+    private static final int HOT_TRACKER_SLOTS = 32;
     private static final int GOAL_FIELD_PROMOTE_HITS = 2;
     private static final int GOAL_FIELD_MIN_BUDGET = 64;
     private static final int GOAL_FIELD_MIN_RADIUS = 24;

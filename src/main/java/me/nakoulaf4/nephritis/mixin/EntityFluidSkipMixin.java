@@ -31,7 +31,9 @@ public abstract class EntityFluidSkipMixin {
     private void nephritis$skipVanillaFluidCheck(TagKey<Fluid> fluidTag, double motionScale,
                                                  CallbackInfoReturnable<Boolean> cir) {
         if (FluidCheckSkip.canSkip((Entity) (Object) this)) {
-            this.fluidHeight.put(fluidTag, 0.0D);
+            if (!this.fluidHeight.isEmpty()) {
+                this.fluidHeight.removeDouble(fluidTag);
+            }
             cir.setReturnValue(false);
         }
     }

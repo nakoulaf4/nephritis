@@ -16,8 +16,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class FastLineOfSight {
     private static final double MAX_DIST_SQR = 128.0D * 128.0D;
-    private static final ThreadLocal<BlockPos.MutableBlockPos> SCRATCH_POS =
-        ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
 
     private FastLineOfSight() {}
 
@@ -99,7 +97,7 @@ public final class FastLineOfSight {
                         return 0;
                     }
                 } else {
-                    mpos = SCRATCH_POS.get();
+                    mpos = NephritisThreadScratch.get().mposLos;
                     mpos.set(bx, by, bz);
                     collisionCtx = CollisionContext.of(self);
                     VoxelShape shape = state.getCollisionShape(level, mpos, collisionCtx);
@@ -180,7 +178,7 @@ public final class FastLineOfSight {
                 continue;
             }
 
-            if (mpos == null) mpos = SCRATCH_POS.get();
+            if (mpos == null) mpos = NephritisThreadScratch.get().mposLos;
             mpos.set(bx, by, bz);
             if (collisionCtx == null) collisionCtx = CollisionContext.of(self);
             VoxelShape shape = state.getCollisionShape(level, mpos, collisionCtx);

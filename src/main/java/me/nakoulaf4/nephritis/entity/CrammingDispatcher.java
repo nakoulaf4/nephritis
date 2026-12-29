@@ -168,9 +168,6 @@ public final class CrammingDispatcher {
             }
 
             ensureCapacity(count);
-            java.util.Arrays.fill(accumDx, 0, count, 0.0D);
-            java.util.Arrays.fill(accumDz, 0, count, 0.0D);
-            java.util.Arrays.fill(crowded, 0, count, 0);
 
             boolean nativeRan = false;
             if (preferNative && NativeBridge.isAvailable()) {
@@ -187,6 +184,9 @@ public final class CrammingDispatcher {
             }
 
             if (!nativeRan) {
+                java.util.Arrays.fill(accumDx, 0, count, 0.0D);
+                java.util.Arrays.fill(accumDz, 0, count, 0.0D);
+                java.util.Arrays.fill(crowded, 0, count, 0);
                 buildJavaInputs(count);
                 if (count < BRUTE_FORCE_THRESHOLD) {
                     bruteForce(count);
