@@ -156,12 +156,77 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
 
     private static final Set<String> ASYNC_ENTITY_MOD_IDS = Set.of(
         "async",
-        "skein"
+        "async_ported",
+        "asyncported",
+        "async_forge",
+        "asyncforge",
+        "async_neoforge",
+        "asyncneoforge",
+        "async_fabric",
+        "asyncfabric",
+        "async_reborn",
+        "asyncreborn",
+        "asynced",
+        "async_entities",
+        "asyncentity",
+        "async_unofficial",
+        "asyncplus",
+        "pasync",
+        "fasync",
+        "harientity",
+        "harimt",
+        "harimultithread",
+        "hari_entity",
+        "hari_mt",
+        "mcmt",
+        "jmt_mcmt",
+        "skein",
+        "paralleltick",
+        "tickthreads",
+        "coroutinemc",
+        "tessellate"
     );
 
     private static final Set<String> EAGER_YIELD_ENTITY_QUERY_MOD_IDS = Set.of(
-        "async"
+        "async",
+        "async_ported",
+        "asyncported",
+        "async_forge",
+        "asyncforge",
+        "async_neoforge",
+        "asyncneoforge",
+        "async_fabric",
+        "asyncfabric",
+        "async_reborn",
+        "asyncreborn",
+        "asynced",
+        "async_entities",
+        "asyncentity",
+        "async_unofficial",
+        "asyncplus",
+        "pasync",
+        "fasync",
+        "harientity",
+        "harimt",
+        "harimultithread",
+        "hari_entity",
+        "hari_mt",
+        "mcmt",
+        "jmt_mcmt"
     );
+
+    private static final String[] ASYNC_RESOURCE_MARKERS = {
+        "com/axalotl/async/common/ParallelProcessor.class",
+        "com/axalotl/async/ParallelProcessor.class",
+        "async.mixins.json",
+        "async-common.mixins.json",
+        "async-forge.mixins.json",
+        "async-neoforge.mixins.json",
+        "async-fabric.mixins.json",
+        "harientity.mixins.json",
+        "harimt.mixins.json",
+        "harimultithread.mixins.json"
+    };
 
     private static final Set<String> MOONRISE_MOD_IDS = Set.of(
         "moonrise"
@@ -703,6 +768,9 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             detectedGa2 = detectAnyMod(GA2_MOD_IDS);
             detectedCramming = detectAnyMod(CRAMMING_MOD_IDS);
             detectedEagerYieldEntityQuery = detectAnyMod(EAGER_YIELD_ENTITY_QUERY_MOD_IDS);
+            if (detectedEagerYieldEntityQuery == null) {
+                detectedEagerYieldEntityQuery = detectAsyncForkResource();
+            }
             detectedAsyncEntity = detectedEagerYieldEntityQuery != null
                 ? detectedEagerYieldEntityQuery
                 : detectAnyMod(ASYNC_ENTITY_MOD_IDS);
@@ -1022,10 +1090,92 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
     }
     *///? }
 
+    private static String detectAsyncForkResource() {
+        String byClasspath = detectViaClasspathResources(ASYNC_RESOURCE_MARKERS);
+        if (byClasspath != null) {
+            return byClasspath;
+        }
+        return detectAsyncModFileMarkers();
+    }
+
+    //? if forge {
+    private static String detectAsyncModFileMarkers() {
+        try {
+            net.minecraftforge.fml.loading.LoadingModList modList = net.minecraftforge.fml.loading.LoadingModList.get();
+            if (modList == null) return null;
+            List<net.minecraftforge.fml.loading.moddiscovery.ModFileInfo> modFiles = modList.getModFiles();
+            if (modFiles == null) return null;
+            for (net.minecraftforge.fml.loading.moddiscovery.ModFileInfo fileInfo : modFiles) {
+                if (fileInfo == null || fileInfo.getFile() == null) continue;
+                String label = firstModId(fileInfo);
+                for (String marker : ASYNC_RESOURCE_MARKERS) {
+                    try {
+                        Path resource = fileInfo.getFile().findResource(marker.split("/"));
+                        if (resource != null && Files.exists(resource)) {
+                            return "async-resource:" + label + "(" + marker + ")";
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+    //? } else if neoforge && <=1.21.8 {
+    /*private static String detectAsyncModFileMarkers() {
+        try {
+            net.neoforged.fml.loading.LoadingModList modList = net.neoforged.fml.loading.LoadingModList.get();
+            if (modList == null) return null;
+            for (var fileInfo : modList.getModFiles()) {
+                if (fileInfo == null || fileInfo.getFile() == null) continue;
+                for (String marker : ASYNC_RESOURCE_MARKERS) {
+                    try {
+                        Path resource = fileInfo.getFile().findResource(marker.split("/"));
+                        if (resource != null && Files.exists(resource)) {
+                            String label = fileInfo.getMods().isEmpty() ? fileInfo.getFile().getFileName() : fileInfo.getMods().get(0).getModId();
+                            return "async-resource:" + label + "(" + marker + ")";
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+    *///? } else if fabric {
+    /*private static String detectAsyncModFileMarkers() {
+        try {
+            net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+            if (loader == null) return null;
+            for (var container : loader.getAllMods()) {
+                String id = container.getMetadata().getId();
+                for (String marker : ASYNC_RESOURCE_MARKERS) {
+                    var p = container.findPath(marker);
+                    if (p.isPresent() && Files.exists(p.get())) {
+                        return "async-resource:" + id + "(" + marker + ")";
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+    *///? } else {
+    /*private static String detectAsyncModFileMarkers() {
+        return null;
+    }
+    *///? }
+
     private static String detectViaClasspathResources() {
+        return detectViaClasspathResources(LITHIUM_RESOURCE_MARKERS);
+    }
+
+    private static String detectViaClasspathResources(String[] markers) {
         ClassLoader ownLoader = NephritisMixinPlugin.class.getClassLoader();
         ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
-        for (String marker : LITHIUM_RESOURCE_MARKERS) {
+        for (String marker : markers) {
             if (hasMixinServiceResource(marker)) {
                 return "service-resource:" + marker;
             }

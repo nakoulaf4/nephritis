@@ -31,6 +31,13 @@ public final class ForeignMixinGuard {
         "com.ishland.c2me.",
         "com.ishland.vmp.",
         "com.axalotl.async.",
+        "com.hariporter.",
+        "me.hariporter.",
+        "net.harientity.",
+        "com.harientity.",
+        "com.harimt.",
+        "dev.harientity.",
+        "net.jmt.mcmt.",
         "com.wiyuka.",
         "org.spongepowered."
     };

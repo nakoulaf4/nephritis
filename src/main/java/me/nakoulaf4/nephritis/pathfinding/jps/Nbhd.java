@@ -7,14 +7,15 @@ public final class Nbhd {
     public static final int PLAIN = 1 << 9;
 
     public static int info(CellCache c, int x, int y, int z) {
-        int idx = c.blockOffset(x, y, z) + CellCache.local(x, y, z);
-        int v = c.nb[idx];
-        return v != 0 ? v : infoAt(c, x, y, z, idx);
+        int b = c.blockIndex(x, y, z);
+        int li = CellCache.local(x, y, z);
+        int v = c.nbBlocks[b][li];
+        return v != 0 ? v : infoAt(c, x, y, z, b, li);
     }
 
-    public static int infoAt(CellCache c, int x, int y, int z, int idx) {
-        int v = compute(c, x, y, z, idx);
-        c.nb[idx] = (short) v;
+    public static int infoAt(CellCache c, int x, int y, int z, int b, int li) {
+        int v = compute(c, x, y, z, b, li);
+        c.nbBlocks[b][li] = (short) v;
         return v;
     }
 
@@ -39,17 +40,24 @@ public final class Nbhd {
         for (int i = 0; i < 8; i++) DELTA[i] = Moves.DX[i] + (Moves.DZ[i] << 3);
     }
 
-    private static int compute(CellCache c, int x, int y, int z, int idx) {
-        int b = c.data[idx] & 0xFF;
-        if (b == 0) b = (y < c.minY() || y > c.maxY()) ? 1 : c.classify(idx, x, y, z);
+    private static int compute(CellCache c, int x, int y, int z, int bIdx, int li) {
+        byte[] dblk = c.dataBlocks[bIdx];
+        int b = dblk[li] & 0xFF;
+        if (b == 0) {
+            b = (y < c.minY() || y > c.maxY()) ? 1 : c.classify(bIdx, li, x, y, z);
+            dblk = c.dataBlocks[bIdx];
+        }
         if (b < 3 || c.terrain().flags(b - 3) != 0) return COMPUTED;
         int mask = 0;
         int lx = x & 7, lz = z & 7;
         if (lx >= 1 && lx <= 6 && lz >= 1 && lz <= 6) {
             for (int i = 0; i < 8; i++) {
-                int ni = idx + DELTA[i];
-                int u = c.data[ni] & 0xFF;
-                if (u == 0) u = c.classify(ni, x + Moves.DX[i], y, z + Moves.DZ[i]);
+                int ni = li + DELTA[i];
+                int u = dblk[ni] & 0xFF;
+                if (u == 0) {
+                    u = c.classify(bIdx, ni, x + Moves.DX[i], y, z + Moves.DZ[i]);
+                    dblk = c.dataBlocks[bIdx];
+                }
                 if (u == b) continue;
                 if (u == 1 && blockedUpTo(c, x + Moves.DX[i], y, z + Moves.DZ[i])) {
                     mask |= 1 << i;

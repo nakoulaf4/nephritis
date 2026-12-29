@@ -117,18 +117,7 @@ public final class SharedSearch implements ChangeLog.Sink {
     }
 
     public CellCache snapshot(int gx, int gy, int gz, int radius) {
-        int ver = jps.cache.version();
-        if (cachedSnapshot != null && cachedSnapshotEpoch == epoch && cachedSnapshotVersion == ver) {
-            return cachedSnapshot.shallowView();
-        }
-        if (jps.cache.blockCount() > 512) {
-            return jps.cache.snapshot(gx, gy, gz, radius);
-        }
-        CellCache snap = jps.cache.snapshot();
-        cachedSnapshot = snap;
-        cachedSnapshotEpoch = epoch;
-        cachedSnapshotVersion = ver;
-        return snap.shallowView();
+        return snapshot();
     }
 
     private void restart(long now) {

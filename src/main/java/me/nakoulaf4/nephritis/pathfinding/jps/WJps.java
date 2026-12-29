@@ -250,9 +250,9 @@ public class WJps {
         final boolean lazyOn = limit < Double.POSITIVE_INFINITY;
         final double slope = step + hw;
         final CellCache cc = cache;
-        byte[] data = cc.data;
-        short[] nb = cc.nb;
-        int o = cc.blockOffset(x, y, z);
+        int b = cc.blockIndex(x, y, z);
+        byte[] dblk = cc.dataBlocks[b];
+        short[] nblk = cc.nbBlocks[b];
         int li = CellCache.local(x, y, z);
         int cx = x, cz = z, k = 0, nextLazy = lazyOn ? 1 : Integer.MAX_VALUE;
         double acc = acc0;
@@ -260,16 +260,18 @@ public class WJps {
             k++;
             int nx = cx + dx, nz = cz + dz;
             if ((((cx ^ nx) | (cz ^ nz)) & 8) != 0) {
-                o = cc.blockOffset(nx, y, nz);
-                data = cc.data;
-                nb = cc.nb;
+                b = cc.blockIndex(nx, y, nz);
+                dblk = cc.dataBlocks[b];
+                nblk = cc.nbBlocks[b];
                 li = CellCache.local(nx, y, nz);
             } else {
                 li += stride;
             }
-            int i = o + li;
-            int c = data[i] & 0xFF;
-            if (c == 0) c = cc.classify(i, nx, y, nz);
+            int c = dblk[li] & 0xFF;
+            if (c == 0) {
+                c = cc.classify(b, li, nx, y, nz);
+                dblk = cc.dataBlocks[b];
+            }
             if (c != code) {
                 wk = k - 1;
                 wacc = acc;
@@ -302,11 +304,11 @@ public class WJps {
                 }
                 nextLazy = k + 1 + (int) Math.min(1e9, (limit - f) / slope);
             }
-            int v = nb[i];
+            int v = nblk[li];
             if (v == 0) {
-                v = Nbhd.infoAt(cc, nx, y, nz, i);
-                data = cc.data;
-                nb = cc.nb;
+                v = Nbhd.infoAt(cc, nx, y, nz, b, li);
+                dblk = cc.dataBlocks[b];
+                nblk = cc.nbBlocks[b];
             }
             if (Prune.CSTOP[tab | (v & 0x3FF)]) {
                 wk = k;
