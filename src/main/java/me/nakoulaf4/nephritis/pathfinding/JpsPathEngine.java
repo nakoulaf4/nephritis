@@ -11,6 +11,7 @@ import me.nakoulaf4.nephritis.pathfinding.jps.Pos;
 import me.nakoulaf4.nephritis.pathfinding.jps.SharedSearch;
 import me.nakoulaf4.nephritis.pathfinding.jps.WJps;
 import me.nakoulaf4.nephritis.world.SectionVersionStamp;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Mth;
@@ -732,7 +733,7 @@ public final class JpsPathEngine {
             long weightBits = memoable ? Double.doubleToRawLongBits(config.hWeight) : 0L;
             long rulesKey = fieldEligible ? goalFieldRulesKey(config) : 0L;
             long partialRulesKey = fieldEligible ? canonicalPartialRulesKey(config) : 0L;
-            long now = level.getGameTime();
+            long now = ServerTickClock.gameTime(level);
 
             synchronized (slot) {
                 if (slot.pausedUntil - now > cacheTtl) slot.pausedUntil = 0L;
@@ -937,7 +938,7 @@ public final class JpsPathEngine {
             SharedSearch shared = null;
             boolean fromMemo = false;
             if (cache && footprint <= SharedSearch.MAX_INVAL_RADIUS) {
-                long now = level.getGameTime();
+                long now = ServerTickClock.gameTime(level);
                 Slot slot = slot(level, mob.getType(), kind, minY, maxY, now, Math.max(SharedSearch.INVAL_RADIUS, footprint));
                 synchronized (slot) {
                     if (slot.pausedUntil - now > cacheTtl) slot.pausedUntil = 0L;

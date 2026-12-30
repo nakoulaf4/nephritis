@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
 import me.nakoulaf4.nephritis.compat.ForeignMixinGuard;
 import me.nakoulaf4.nephritis.entity.EntitySectionCacheAccess;
 import me.nakoulaf4.nephritis.entity.FluidCheckSkip;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 //? if <1.21.1 {
 import net.minecraft.core.BlockPos;
 //? }
@@ -68,7 +69,7 @@ public abstract class EntityFluidSkipMixin {
                     return true;
                 }
             }
-            long now = lvl.getGameTime();
+            long now = ServerTickClock.gameTime(lvl);
             if (this.nephritis$probeDryTick == now && this.nephritis$probeDryBox == box) {
                 return true;
             }

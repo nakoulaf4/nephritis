@@ -1,5 +1,6 @@
 package me.nakoulaf4.nephritis.entity;
 
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -45,7 +46,7 @@ public final class NephritisThreadScratch {
     }
 
     public LevelChunk getTickChunk(Level level, int cx, int cz) {
-        long now = level.getGameTime();
+        long now = ServerTickClock.gameTime(level);
         if (this.chunkTick != now || this.chunkLevel != level) {
             this.chunkLevel = level;
             this.chunkTick = now;

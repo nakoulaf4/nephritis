@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.entity;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
@@ -30,7 +31,7 @@ public final class VillagePoiFastPath {
         if (server == null || !server.isSameThread()) return true;
 
         LevelCache cache = cacheFor(level);
-        long tick = level.getGameTime();
+        long tick = ServerTickClock.gameTime(level);
         if (cache.tick != tick) {
             cache.tick = tick;
             cache.sections.clear();

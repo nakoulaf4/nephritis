@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import me.nakoulaf4.nephritis.entity.SensingCache;
 import me.nakoulaf4.nephritis.pathfinding.jps.ChangeLog;
 import me.nakoulaf4.nephritis.pathfinding.jps.ChangeLogHolder;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -76,7 +77,7 @@ public abstract class SensingCacheMixin {
         int ttl = SensingCache.getTtlTicks();
         Level level = this.mob.level();
         if (!level.isClientSide() && target.level() == level && ttl > 0 && id == nephritis$targetId) {
-            long now = level.getGameTime();
+            long now = ServerTickClock.gameTime(level);
             if (now >= nephritis$tick && now - nephritis$tick <= ttl) {
                 double mx = this.mob.getX();
                 double my = this.mob.getEyeY();
@@ -120,7 +121,7 @@ public abstract class SensingCacheMixin {
             if (!level.isClientSide() && target.level() == level) {
                 nephritis$targetId = id;
                 nephritis$result = res;
-                nephritis$tick = level.getGameTime();
+                nephritis$tick = ServerTickClock.gameTime(level);
                 nephritis$logHead = ((ChangeLogHolder) level).nephritis$pathChangeLog().head();
                 nephritis$mx = this.mob.getX();
                 nephritis$my = this.mob.getEyeY();
@@ -162,7 +163,7 @@ public abstract class SensingCacheMixin {
         if (level.isClientSide() || target.level() != level) return;
         nephritis$targetId = target.getId();
         nephritis$result = cir.getReturnValueZ();
-        nephritis$tick = level.getGameTime();
+        nephritis$tick = ServerTickClock.gameTime(level);
         nephritis$logHead = ((ChangeLogHolder) level).nephritis$pathChangeLog().head();
         nephritis$mx = this.mob.getX();
         nephritis$my = this.mob.getEyeY();

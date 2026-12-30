@@ -3,6 +3,7 @@ package me.nakoulaf4.nephritis.mixin;
 import com.google.common.collect.ImmutableList;
 import com.mojang.datafixers.util.Pair;
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.Brain;
@@ -121,7 +122,7 @@ public abstract class BrainMixin<E extends LivingEntity> {
         cancellable = true
     )
     private void nephritis$fastStartBehaviors(ServerLevel level, E entity, CallbackInfo ci) {
-        long gameTime = level.getGameTime();
+        long gameTime = ServerTickClock.gameTime(level);
         BehaviorControl<? super E>[] active = nephritis$getActiveBehaviors();
         Activity[] acts = this.nephritis$activeBehaviorActivities;
         ArrayList<BehaviorControl<? super E>> running = this.nephritis$running;
@@ -145,7 +146,7 @@ public abstract class BrainMixin<E extends LivingEntity> {
         cancellable = true
     )
     private void nephritis$fastTickRunningBehaviors(ServerLevel level, E entity, CallbackInfo ci) {
-        long gameTime = level.getGameTime();
+        long gameTime = ServerTickClock.gameTime(level);
         ArrayList<BehaviorControl<? super E>> running = this.nephritis$running;
         for (int i = 0; i < running.size(); ) {
             BehaviorControl<? super E> behavior = running.get(i);

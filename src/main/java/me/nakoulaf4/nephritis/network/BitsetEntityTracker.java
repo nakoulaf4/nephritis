@@ -98,9 +98,13 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
     private boolean[] pidWasCustomCamera = new boolean[64];
 
     private TrackedHandle[] slotToTracked = new TrackedHandle[256];
+    private Entity[] slotToEntity = new Entity[256];
+    private boolean[] slotIsPlayer = new boolean[256];
     private boolean[] slotIsModdedBroadcast = new boolean[256];
     private boolean[] slotVanillaClass = new boolean[256];
     private boolean[] slotHadPassengers = new boolean[256];
+    @SuppressWarnings("unchecked")
+    private List<Entity>[] slotLastPassengers = new List[256];
     private int[] slotCachedRange = new int[256];
     private int lastScaledThousand = -1;
     private boolean playersWereEmpty;
@@ -156,7 +160,8 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
         boolean customBroadcast = OVERRIDES_BROADCAST.get(entity.getClass());
         boolean moddedBroadcast = customBroadcast && !(entity instanceof ServerPlayer);
         boolean vanillaClass = VANILLA_ENTITY_CLASS.get(entity.getClass());
-        boolean hasPassengers = !entity.getPassengers().isEmpty();
+        List<Entity> initPassengers = entity.getPassengers();
+        boolean hasPassengers = !initPassengers.isEmpty();
         int effRange = (vanillaClass && !hasPassengers)
             ? handle.nephritis$scaledRange(handle.nephritis$baseRange())
             : handle.nephritis$effectiveRange();
@@ -167,15 +172,21 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
         if (slot >= slotToTracked.length) {
             int next = Math.max(slot + 1, slotToTracked.length << 1);
             slotToTracked = Arrays.copyOf(slotToTracked, next);
+            slotToEntity = Arrays.copyOf(slotToEntity, next);
+            slotIsPlayer = Arrays.copyOf(slotIsPlayer, next);
             slotIsModdedBroadcast = Arrays.copyOf(slotIsModdedBroadcast, next);
             slotVanillaClass = Arrays.copyOf(slotVanillaClass, next);
             slotHadPassengers = Arrays.copyOf(slotHadPassengers, next);
+            slotLastPassengers = Arrays.copyOf(slotLastPassengers, next);
             slotCachedRange = Arrays.copyOf(slotCachedRange, next);
         }
         slotToTracked[slot] = handle;
+        slotToEntity[slot] = entity;
+        slotIsPlayer[slot] = selfPid >= 0;
         slotIsModdedBroadcast[slot] = moddedBroadcast;
         slotVanillaClass[slot] = vanillaClass;
         slotHadPassengers[slot] = hasPassengers;
+        slotLastPassengers[slot] = hasPassengers ? initPassengers : null;
         slotCachedRange[slot] = effRange;
         handle.nephritis$setSlot(slot);
 
@@ -295,29 +306,46 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
     }
 
     private void refreshAllEntityInputs(boolean scaleChanged) {
-        int eCount = core.entityCount();
+        final int eCount = core.entityCount();
+        final Entity[] entities = this.slotToEntity;
+        final TrackedHandle[] handles = this.slotToTracked;
+        final boolean[] vanillaArr = this.slotVanillaClass;
+        final boolean[] hadPassArr = this.slotHadPassengers;
+        final List<Entity>[] lastPassArr = this.slotLastPassengers;
+        final int[] cachedRangeArr = this.slotCachedRange;
+        final boolean[] isPlayerArr = this.slotIsPlayer;
+        final boolean[] moddedBcArr = this.slotIsModdedBroadcast;
         for (int i = 0; i < eCount; i++) {
-            TrackedHandle handle = slotToTracked[i];
-            if (handle == null) continue;
-            Entity e = handle.nephritis$entity();
+            Entity e = entities[i];
+            if (e == null) continue;
             int effRange;
-            if (slotVanillaClass[i]) {
-                boolean hasPassengers = !e.getPassengers().isEmpty();
-                if (!hasPassengers && !slotHadPassengers[i] && !scaleChanged) {
-                    effRange = slotCachedRange[i];
+            if (vanillaArr[i]) {
+                List<Entity> pass = e.getPassengers();
+                if (pass.isEmpty()) {
+                    if (!hadPassArr[i] && !scaleChanged) {
+                        effRange = cachedRangeArr[i];
+                    } else {
+                        TrackedHandle handle = handles[i];
+                        effRange = handle.nephritis$scaledRange(handle.nephritis$baseRange());
+                        hadPassArr[i] = false;
+                        lastPassArr[i] = null;
+                        cachedRangeArr[i] = effRange;
+                    }
+                } else if (hadPassArr[i] && !scaleChanged && pass == lastPassArr[i]
+                           && pass.size() == 1 && pass.get(0).getPassengers().isEmpty()) {
+                    effRange = cachedRangeArr[i];
                 } else {
-                    effRange = hasPassengers
-                        ? handle.nephritis$effectiveRange()
-                        : handle.nephritis$scaledRange(handle.nephritis$baseRange());
-                    slotHadPassengers[i] = hasPassengers;
-                    slotCachedRange[i] = effRange;
+                    effRange = handles[i].nephritis$effectiveRange();
+                    hadPassArr[i] = true;
+                    lastPassArr[i] = pass;
+                    cachedRangeArr[i] = effRange;
                 }
             } else {
-                effRange = handle.nephritis$effectiveRange();
-                slotCachedRange[i] = effRange;
+                effRange = handles[i].nephritis$effectiveRange();
+                cachedRangeArr[i] = effRange;
             }
-            boolean specOnly = (e instanceof ServerPlayer sp) && sp.isSpectator();
-            boolean forceRecheck = scaleChanged || slotIsModdedBroadcast[i];
+            boolean specOnly = isPlayerArr[i] && ((ServerPlayer) e).isSpectator();
+            boolean forceRecheck = scaleChanged || moddedBcArr[i];
             core.updateEntityInput(i, e.getX(), e.getY(), e.getZ(), effRange, specOnly, forceRecheck);
         }
     }
@@ -411,14 +439,20 @@ public final class BitsetEntityTracker implements BitsetTrackerCore.Host {
     public void onSlotMoved(int oldSlot, int newSlot) {
         TrackedHandle moved = slotToTracked[oldSlot];
         slotToTracked[newSlot] = moved;
+        slotToEntity[newSlot] = slotToEntity[oldSlot];
+        slotIsPlayer[newSlot] = slotIsPlayer[oldSlot];
         slotIsModdedBroadcast[newSlot] = slotIsModdedBroadcast[oldSlot];
         slotVanillaClass[newSlot] = slotVanillaClass[oldSlot];
         slotHadPassengers[newSlot] = slotHadPassengers[oldSlot];
+        slotLastPassengers[newSlot] = slotLastPassengers[oldSlot];
         slotCachedRange[newSlot] = slotCachedRange[oldSlot];
         slotToTracked[oldSlot] = null;
+        slotToEntity[oldSlot] = null;
+        slotIsPlayer[oldSlot] = false;
         slotIsModdedBroadcast[oldSlot] = false;
         slotVanillaClass[oldSlot] = false;
         slotHadPassengers[oldSlot] = false;
+        slotLastPassengers[oldSlot] = null;
         slotCachedRange[oldSlot] = 0;
         if (moved != null) {
             moved.nephritis$setSlot(newSlot);

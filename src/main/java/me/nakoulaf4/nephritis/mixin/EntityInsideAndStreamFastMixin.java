@@ -4,6 +4,7 @@ import me.nakoulaf4.nephritis.entity.EntitySectionCacheAccess;
 import me.nakoulaf4.nephritis.entity.NephritisThreadScratch;
 import me.nakoulaf4.nephritis.pathfinding.PathTypeFastAccess;
 import me.nakoulaf4.nephritis.world.SectionBlockMeta;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -60,7 +61,7 @@ public abstract class EntityInsideAndStreamFastMixin implements EntitySectionCac
     @Override
     public int nephritis$getHomeSectionFlags(Level lvl, AABB box) {
         if (lvl == null || lvl.isClientSide() || box == null) return 0;
-        long now = lvl.getGameTime();
+        long now = ServerTickClock.gameTime(lvl);
         LevelChunkSection sec = this.nephritis$homeSec;
         if (this.nephritis$homeBox == box && this.nephritis$homeTick == now && this.nephritis$homeLevel == lvl) {
             int bf = this.nephritis$homeBoxFlags;
@@ -314,7 +315,7 @@ public abstract class EntityInsideAndStreamFastMixin implements EntitySectionCac
 
         LevelChunkSection home = this.nephritis$homeSec;
         if (home != null && this.nephritis$homeLevel == lvl
-            && (lvl.getGameTime() - this.nephritis$homeSecTick) < 64L) {
+            && (ServerTickClock.gameTime(lvl) - this.nephritis$homeSecTick) < 64L) {
             int sx0 = this.nephritis$homeSx0;
             int sy0 = this.nephritis$homeSy0;
             int sz0 = this.nephritis$homeSz0;

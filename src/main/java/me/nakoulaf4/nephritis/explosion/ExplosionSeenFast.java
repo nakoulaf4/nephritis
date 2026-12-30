@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.explosion;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -56,7 +57,7 @@ public final class ExplosionSeenFast {
             || !ExplosionOptimizer.isServerThread(level)) {
             return compute(center, entity);
         }
-        long time = level.getGameTime();
+        long time = ServerTickClock.gameTime(level);
         int curEpoch = ExplosionSeenCache.blockEpoch();
         if (cacheEpoch != curEpoch || cacheTime != time || cacheLevel != level || EXPOSURE.size() > 4096) {
             EXPOSURE.clear();

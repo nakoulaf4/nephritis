@@ -3,6 +3,7 @@ package me.nakoulaf4.nephritis.explosion;
 import me.nakoulaf4.nephritis.mixin.explosion.BlockBehaviourAccessor;
 import me.nakoulaf4.nephritis.world.SectionBlockMeta;
 import me.nakoulaf4.nephritis.world.SectionVersionStamp;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -120,7 +121,7 @@ public final class ExplosionColliderMap {
 
     public static int query(Level lvl, Vec3 c, int x0, int y0, int z0, int x1, int y1, int z1) {
         if (!(lvl instanceof ServerLevel sl) || !ExplosionOptimizer.isServerThread(lvl)) return -1;
-        long t = lvl.getGameTime();
+        long t = ServerTickClock.gameTime(lvl);
         int curEpoch = ExplosionSeenCache.blockEpoch();
         if (lvl != level || c.x != cx || c.y != cy || c.z != cz || time != t) {
             level = lvl;
@@ -157,7 +158,7 @@ public final class ExplosionColliderMap {
 
     public static boolean readyFor(Level lvl, Vec3 c) {
         if (!built || !ExplosionOptimizer.isServerThread(lvl) || lvl != level
-            || c.x != cx || c.y != cy || c.z != cz || time != lvl.getGameTime()) {
+            || c.x != cx || c.y != cy || c.z != cz || time != ServerTickClock.gameTime(lvl)) {
             return false;
         }
         int curEpoch = ExplosionSeenCache.blockEpoch();
