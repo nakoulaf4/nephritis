@@ -3,6 +3,7 @@ package me.nakoulaf4.nephritis.mixin;
 import me.nakoulaf4.nephritis.entity.EntitySectionCacheAccess;
 import me.nakoulaf4.nephritis.entity.NephritisThreadScratch;
 import me.nakoulaf4.nephritis.pathfinding.PathTypeFastAccess;
+import me.nakoulaf4.nephritis.world.RainColumnCache;
 import me.nakoulaf4.nephritis.world.SectionBlockMeta;
 import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.core.BlockPos;
@@ -288,6 +289,15 @@ public abstract class EntityInsideAndStreamFastMixin implements EntitySectionCac
         return stream.noneMatch(predicate);
     }
     //? }
+
+    @Redirect(
+        method = "isInRain()Z",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;isRainingAt(Lnet/minecraft/core/BlockPos;)Z"),
+        require = 0
+    )
+    private boolean nephritis$cachedIsRainingAt(Level level, BlockPos pos) {
+        return RainColumnCache.isRainingAt(level, pos);
+    }
 
     @Inject(method = "isInWall()Z", at = @At("HEAD"), cancellable = true)
     private void nephritis$fastIsInWall(CallbackInfoReturnable<Boolean> cir) {

@@ -29,7 +29,9 @@ public abstract class BufferedSendMixin implements BufferedWrites.Owner {
 }
 //? } else {
 /*import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //? if >=1.21.8 {
 import io.netty.channel.ChannelFutureListener;
 //? } else {
@@ -64,10 +66,25 @@ public abstract class BufferedSendMixin implements BufferedWrites.Owner {
                                   PacketSendListener listener, boolean flush) {
                                   //? }
         BufferedWrites writes = nephritis$writes;
-        if (!flush && writes != null && packet != null && !packet.isTerminal() && writes.submit(loop, task)) {
-            return;
+        if (writes != null) {
+            if (!flush && packet != null && !packet.isTerminal() && writes.submit(loop, task)) {
+                return;
+            }
+            writes.flushPending();
         }
         loop.execute(task);
+    }
+
+    @Inject(method = "flushChannel", at = @At("HEAD"), require = 0)
+    private void nephritis$flushPendingBeforeChannelFlush(CallbackInfo ci) {
+        BufferedWrites writes = nephritis$writes;
+        if (writes != null) writes.flushPending();
+    }
+
+    @Inject(method = "disconnect(Lnet/minecraft/network/DisconnectionDetails;)V", at = @At("HEAD"), require = 0)
+    private void nephritis$flushPendingBeforeDisconnect(CallbackInfo ci) {
+        BufferedWrites writes = nephritis$writes;
+        if (writes != null) writes.flushPending();
     }
 }
 *///? }

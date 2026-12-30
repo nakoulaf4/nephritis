@@ -79,6 +79,7 @@
     "BrainJobSiteEpochMixin",
     "EntityBoundsSyncMixin",
     "EntitySectionGridMixin",
+    "ClassInstanceMultiMapFastMixin",
     "EntityInsideAndStreamFastMixin",
     "ItemEntityRestingMixin",
     "ArrowStuckCacheMixin",

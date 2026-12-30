@@ -3,6 +3,7 @@ package me.nakoulaf4.nephritis.network;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
+import io.netty.channel.local.LocalChannel;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.flush.FlushConsolidationHandler;
 import io.netty.util.concurrent.SingleThreadEventExecutor;
@@ -60,6 +61,14 @@ public final class NetworkPipeline {
 
     public static TickWindow activate(ChannelHandlerContext ctx) {
         NetworkEventLoops.onChannelActive(ctx.channel().eventLoop());
+        if (ctx.channel() instanceof LocalChannel) {
+            if (OPTIONS.deferWakeups() && ctx.handler().getClass() == Connection.class
+                    && ctx.handler() instanceof BufferedWrites.Owner owner
+                    && ctx.channel().eventLoop() instanceof SingleThreadEventExecutor executor) {
+                owner.nephritis$install(BufferedWrites.batched(executor, false));
+            }
+            return null;
+        }
         ChannelPipeline p = ctx.pipeline();
         if (!(ctx.channel() instanceof SocketChannel) || p.get(GATE) != null
                 || p.get(FlushConsolidationHandler.class) != null) return null;
@@ -69,7 +78,7 @@ public final class NetworkPipeline {
                 && ctx.handler() instanceof BufferedWrites.Owner owner
                 && ctx.channel().eventLoop() instanceof SingleThreadEventExecutor executor
                 && BufferedWrites.supported(executor)) {
-            gate.attach(owner, new BufferedWrites(executor));
+            gate.attach(owner, BufferedWrites.batched(executor, true));
         }
         return OPTIONS.tickFlush() ? new TickWindow(ctx.channel().eventLoop(), gate) : null;
     }

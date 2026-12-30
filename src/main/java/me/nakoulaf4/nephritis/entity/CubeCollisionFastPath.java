@@ -421,7 +421,7 @@ public final class CubeCollisionFastPath {
         return false;
     }
 
-    static boolean isSimpleCube(Level level, BlockState state) {
+    public static boolean isSimpleCube(Level level, BlockState state) {
         Block b = state.getBlock();
         Class<?> c = b.getClass();
         boolean allowed = c == Block.class

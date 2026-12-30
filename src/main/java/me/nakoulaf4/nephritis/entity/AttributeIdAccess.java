@@ -18,6 +18,7 @@ public interface AttributeIdAccess {
     interface SupplierFastValueAccess {
         double nephritis$getFastValue(Object key);
         double nephritis$getFastBaseValue(Object key);
+        boolean nephritis$hasFastAttribute(Object key);
     }
 
     int nephritis$attrId();

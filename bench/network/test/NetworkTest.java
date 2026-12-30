@@ -282,6 +282,26 @@ public final class NetworkTest {
             loop.submit(() -> order.add(2048)).get(5, TimeUnit.SECONDS);
             check(order.size() == 2049, "each send executed once");
             for (int i = 0; i < order.size(); i++) check(order.get(i) == i, "Netty FIFO order");
+
+            // Verify batched BufferedWrites preserves strict FIFO across flushes & BATCH_CAP
+            BufferedWrites batched = BufferedWrites.batched(loop, false);
+            ArrayList<Integer> bOrder = new ArrayList<>();
+            batched.buffering(true);
+            for (int i = 0; i < 2048; i++) {
+                int val = i;
+                Runnable send = () -> bOrder.add(val);
+                if (i % 131 == 0) {
+                    batched.flushPending();
+                    loop.execute(send);
+                } else {
+                    check(batched.submit(loop, send), "batched buffered submission");
+                }
+            }
+            batched.buffering(false);
+            check(batched.consumeDirty(), "batched dirty flag");
+            loop.submit(() -> bOrder.add(2048)).get(5, TimeUnit.SECONDS);
+            check(bOrder.size() == 2049, "batched send count");
+            for (int i = 0; i < bOrder.size(); i++) check(bOrder.get(i) == i, "batched FIFO order");
         } finally {
             other.finishAndReleaseAll();
             loop.shutdownGracefully(0, 5, TimeUnit.SECONDS).sync();

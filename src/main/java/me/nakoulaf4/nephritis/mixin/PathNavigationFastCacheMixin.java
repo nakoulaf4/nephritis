@@ -1,19 +1,29 @@
 package me.nakoulaf4.nephritis.mixin;
 
+import me.nakoulaf4.nephritis.entity.CubeCollisionFastPath;
+import me.nakoulaf4.nephritis.entity.NephritisThreadScratch;
 import me.nakoulaf4.nephritis.pathfinding.JpsPathEngine;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Set;
@@ -30,6 +40,48 @@ public abstract class PathNavigationFastCacheMixin {
     @Shadow private int reachRange;
 
     @Shadow protected abstract boolean canUpdatePath();
+    @Shadow protected abstract double getGroundY(Vec3 pos);
+
+    @Redirect(
+        method = {"doStuckDetection", "recomputePath"},
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getGameTime()J"),
+        require = 0
+    )
+    private long nephritis$fastNavGameTime(Level level) {
+        return ServerTickClock.gameTime(level);
+    }
+
+    @Redirect(
+        method = "followThePath",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ai/navigation/PathNavigation;getGroundY(Lnet/minecraft/world/phys/Vec3;)D"),
+        require = 0
+    )
+    private double nephritis$fastGroundY(PathNavigation self, Vec3 pos) {
+        if (self.getClass() == GroundPathNavigation.class && ServerTickClock.isCurrentServerLevel(this.level)) {
+            int bx = Mth.floor(pos.x);
+            int by = Mth.floor(pos.y) - 1;
+            int bz = Mth.floor(pos.z);
+            LevelChunk chunk = NephritisThreadScratch.get().getTickChunk(this.level, bx >> 4, bz >> 4);
+            if (chunk != null) {
+                int secIdx = chunk.getSectionIndex(by);
+                LevelChunkSection[] secs = chunk.getSections();
+                if (secIdx >= 0 && secIdx < secs.length) {
+                    LevelChunkSection sec = secs[secIdx];
+                    if (sec == null || sec.hasOnlyAir()) {
+                        return pos.y;
+                    }
+                    BlockState below = sec.getBlockState(bx & 15, by & 15, bz & 15);
+                    if (below.isAir()) {
+                        return pos.y;
+                    }
+                    if (CubeCollisionFastPath.isSimpleCube(this.level, below)) {
+                        return (double) by + 1.0D;
+                    }
+                }
+            }
+        }
+        return this.getGroundY(pos);
+    }
 
     @Inject(
         method = "createPath(Ljava/util/Set;IZIF)Lnet/minecraft/world/level/pathfinder/Path;",

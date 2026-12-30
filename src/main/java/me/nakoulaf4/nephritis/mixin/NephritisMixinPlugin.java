@@ -102,7 +102,8 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "BlockCollisionsMixin",
         "FluidStateMixin",
         "EntityTickListMixin",
-        "HeightmapFastMixin"
+        "HeightmapFastMixin",
+        "ClassInstanceMultiMapFastMixin"
     );
 
     private static final Set<String> MOONRISE_YIELD_ALWAYS = Set.of(
@@ -119,7 +120,8 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         "HeightmapFastMixin",
         "EntitySectionGridMixin",
         "EntityBoundsSyncMixin",
-        "PalettedContainerFastMixin"
+        "PalettedContainerFastMixin",
+        "ClassInstanceMultiMapFastMixin"
     );
 
     private static final Set<String> STATE_HOLDER_MOD_IDS = Set.of(
@@ -460,7 +462,7 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
         }
         if (detectedAsyncEntity != null && ("EntityTickListMixin".equals(simpleName)
             || "EntitySectionGridMixin".equals(simpleName) || "EntityBoundsSyncMixin".equals(simpleName)
-            || "AttributeMapFastMixin".equals(simpleName))) {
+            || "AttributeMapFastMixin".equals(simpleName) || "ClassInstanceMultiMapFastMixin".equals(simpleName))) {
             SKIPPED_MIXINS.add(simpleName);
             LOGGER.debug("Async-entity compat ({}): yielding mixin {}", detectedAsyncEntity, simpleName);
             return false;

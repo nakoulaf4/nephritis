@@ -2,6 +2,7 @@ package me.nakoulaf4.nephritis.mixin.network;
 
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
+import me.nakoulaf4.nephritis.network.BufferedWrites;
 import me.nakoulaf4.nephritis.network.NetworkEndpoint;
 import me.nakoulaf4.nephritis.network.NetworkEventLoops;
 import me.nakoulaf4.nephritis.network.NetworkPipeline;
@@ -34,6 +35,7 @@ public abstract class ConnectionMixin implements NetworkEndpoint, ParticleFilter
     @Inject(method = "channelInactive", at = @At("HEAD"), require = 0)
     private void nephritis$deactivate(ChannelHandlerContext ctx, CallbackInfo ci) {
         if (getReceiving() == PacketFlow.SERVERBOUND) {
+            if (this instanceof BufferedWrites.Owner owner) owner.nephritis$install(null);
             NetworkEventLoops.onChannelInactive(ctx.channel().eventLoop());
             nephritis$backpressure.reset();
         }

@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Map;
+import java.util.function.Function;
 
 @Mixin(AttributeMap.class)
 public abstract class AttributeMapFastMixin {
@@ -26,6 +27,10 @@ public abstract class AttributeMapFastMixin {
     @Shadow
     @Final
     private Map<Object, AttributeInstance> attributes;
+
+    @Shadow
+    @Final
+    private AttributeSupplier supplier;
 
     @Inject(
         method = "<init>(Lnet/minecraft/world/entity/ai/attributes/AttributeSupplier;)V",
@@ -38,6 +43,22 @@ public abstract class AttributeMapFastMixin {
             fast.putAll(old);
         }
         this.attributes = fast;
+    }
+
+    @Redirect(
+        method = "getInstance",
+        at = @At(value = "INVOKE", target = "Ljava/util/Map;computeIfAbsent(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;"),
+        require = 0
+    )
+    private Object nephritis$fastGetInstance(Map<Object, AttributeInstance> map, Object key, Function<Object, AttributeInstance> fn) {
+        if (map instanceof FastAttributeInstanceMap<Object, AttributeInstance> fast) {
+            AttributeInstance existing = fast.get(key);
+            if (existing != null) return existing;
+            if (!((AttributeIdAccess.SupplierFastValueAccess) this.supplier).nephritis$hasFastAttribute(key)) {
+                return null;
+            }
+        }
+        return map.computeIfAbsent(key, fn);
     }
 
     //? if >=1.21.1 {

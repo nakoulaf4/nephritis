@@ -28,6 +28,14 @@ public final class ServerTickClock {
         }
     }
 
+    public static boolean isCurrentServerLevel(Level level) {
+        return level == currentLevel && Thread.currentThread() == serverThread;
+    }
+
+    public static long currentGameTimeUnsafe() {
+        return currentGameTime;
+    }
+
     public static long gameTime(Level level) {
         if (level == currentLevel && Thread.currentThread() == serverThread) {
             return currentGameTime;

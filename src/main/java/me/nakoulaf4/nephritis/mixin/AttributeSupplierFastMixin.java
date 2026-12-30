@@ -82,6 +82,24 @@ public abstract class AttributeSupplierFastMixin implements AttributeIdAccess.Su
         return Double.NaN;
     }
 
+    @Override
+    public boolean nephritis$hasFastAttribute(Object key) {
+        Object[] fk = this.nephritis$fastKeys;
+        if (fk != null) {
+            int id = AttributeIdAccess.idOf(key);
+            if (id >= 0 && id < AttributeIdAccess.FAST_CAPACITY) {
+                Object stored = fk[id];
+                if (stored == key) {
+                    return true;
+                }
+                if (stored == null && !this.nephritis$hasNonIdKey) {
+                    return false;
+                }
+            }
+        }
+        return this.instances.containsKey(key);
+    }
+
     @Redirect(
         method = "getAttributeInstance",
         at = @At(value = "INVOKE", target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;"),
