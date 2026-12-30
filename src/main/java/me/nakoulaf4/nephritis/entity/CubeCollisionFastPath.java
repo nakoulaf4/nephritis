@@ -25,8 +25,10 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
 
@@ -221,7 +223,11 @@ public final class CubeCollisionFastPath {
                 AABB entityBox = (u != dx || w != dz)
                     ? box.expandTowards(dx, mayStepUp ? Math.max(dy, stepHeight) : dy, dz)
                     : box.expandTowards(u, v, w);
-                if (!level.getEntityCollisions(entity, entityBox).isEmpty()) {
+                List<VoxelShape> fastCol = ColliderSkip.tryFastEntityCollisions(level, entity, entityBox);
+                boolean hasEntityCol = fastCol != null
+                    ? !fastCol.isEmpty()
+                    : !level.getEntityCollisions(entity, entityBox).isEmpty();
+                if (hasEntityCol) {
                     misses++;
                     return null;
                 }

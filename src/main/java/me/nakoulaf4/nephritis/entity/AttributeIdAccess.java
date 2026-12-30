@@ -23,9 +23,12 @@ public interface AttributeIdAccess {
     int nephritis$attrId();
 
     static int idOf(Object key) {
-        if (key instanceof HolderAttrIdAccess ref) {
-            return ref.nephritis$getHolderAttrId();
+        if (key == null) return -1;
+        //? if >=1.21.1 {
+        /*if (key.getClass() == Holder.Reference.class) {
+            return ((HolderAttrIdAccess) key).nephritis$getHolderAttrId();
         }
+        *///? }
         if (key instanceof Attribute a) {
             return ((AttributeIdAccess) a).nephritis$attrId();
         }

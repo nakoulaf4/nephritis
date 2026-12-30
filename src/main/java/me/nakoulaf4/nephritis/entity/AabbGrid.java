@@ -222,14 +222,8 @@ final class AabbGrid<E> {
         int x0 = cell(minX), x1 = cell(maxX), z0 = cell(minZ), z1 = cell(maxZ);
         if (exceedsCellBudget(x0, x1, z0, z1, MAX_QUERY_CELLS)) return false;
 
-        Scratch scratch = SCRATCH.get();
-        double[] query = scratch.query;
-        query[0] = minX;
-        query[1] = minY;
-        query[2] = minZ;
-        query[3] = maxX;
-        query[4] = maxY;
-        query[5] = maxZ;
+        Scratch scratch = null;
+        double[] query = null;
 
         for (long lx = x0; lx <= x1; lx++) {
             int x = (int) lx;
@@ -237,6 +231,38 @@ final class AabbGrid<E> {
                 int z = (int) lz;
                 Bucket bucket = buckets.get(key(x, z));
                 if (bucket == null) continue;
+                int n = bucket.count;
+                if (n == 0) continue;
+                if (n < NATIVE_MIN_BOXES) {
+                    final double[] p = bucket.planes;
+                    final int stride = p.length / PLANES;
+                    final int limit = Math.min(n, stride);
+                    final Placement[] places = bucket.places;
+                    final Object[] owners = bucket.owners;
+                    for (int i = 0; i < limit; i++) {
+                        if (p[i] < maxX && p[3 * stride + i] > minX
+                            && p[stride + i] < maxY && p[4 * stride + i] > minY
+                            && p[2 * stride + i] < maxZ && p[5 * stride + i] > minZ) {
+                            Placement placement = places[i];
+                            if (Math.max(placement.minCx, x0) == x && Math.max(placement.minCz, z0) == z) {
+                                @SuppressWarnings("unchecked")
+                                E entity = (E) owners[i];
+                                out.add(entity);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if (scratch == null) {
+                    scratch = SCRATCH.get();
+                    query = scratch.query;
+                    query[0] = minX;
+                    query[1] = minY;
+                    query[2] = minZ;
+                    query[3] = maxX;
+                    query[4] = maxY;
+                    query[5] = maxZ;
+                }
                 int found = bucket.filter(query, scratch);
                 int[] hits = scratch.hits;
                 for (int k = 0; k < found; k++) {
@@ -250,7 +276,7 @@ final class AabbGrid<E> {
                 }
             }
         }
-        out.addAll(oversized);
+        if (!oversized.isEmpty()) out.addAll(oversized);
         return true;
     }
 
@@ -260,18 +286,14 @@ final class AabbGrid<E> {
         int x0 = cell(minX), x1 = cell(maxX), z0 = cell(minZ), z1 = cell(maxZ);
         if (exceedsCellBudget(x0, x1, z0, z1, MAX_QUERY_CELLS)) return -1;
 
-        for (E entity : oversized) {
-            if (matcher.test(entity)) return 1;
+        if (!oversized.isEmpty()) {
+            for (E entity : oversized) {
+                if (matcher.test(entity)) return 1;
+            }
         }
 
-        Scratch scratch = SCRATCH.get();
-        double[] query = scratch.query;
-        query[0] = minX;
-        query[1] = minY;
-        query[2] = minZ;
-        query[3] = maxX;
-        query[4] = maxY;
-        query[5] = maxZ;
+        Scratch scratch = null;
+        double[] query = null;
 
         for (long lx = x0; lx <= x1; lx++) {
             int x = (int) lx;
@@ -279,6 +301,38 @@ final class AabbGrid<E> {
                 int z = (int) lz;
                 Bucket bucket = buckets.get(key(x, z));
                 if (bucket == null) continue;
+                int n = bucket.count;
+                if (n == 0) continue;
+                if (n < NATIVE_MIN_BOXES) {
+                    final double[] p = bucket.planes;
+                    final int stride = p.length / PLANES;
+                    final int limit = Math.min(n, stride);
+                    final Placement[] places = bucket.places;
+                    final Object[] owners = bucket.owners;
+                    for (int i = 0; i < limit; i++) {
+                        if (p[i] < maxX && p[3 * stride + i] > minX
+                            && p[stride + i] < maxY && p[4 * stride + i] > minY
+                            && p[2 * stride + i] < maxZ && p[5 * stride + i] > minZ) {
+                            Placement placement = places[i];
+                            if (Math.max(placement.minCx, x0) == x && Math.max(placement.minCz, z0) == z) {
+                                @SuppressWarnings("unchecked")
+                                E entity = (E) owners[i];
+                                if (matcher.test(entity)) return 1;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if (scratch == null) {
+                    scratch = SCRATCH.get();
+                    query = scratch.query;
+                    query[0] = minX;
+                    query[1] = minY;
+                    query[2] = minZ;
+                    query[3] = maxX;
+                    query[4] = maxY;
+                    query[5] = maxZ;
+                }
                 int found = bucket.filter(query, scratch);
                 int[] hits = scratch.hits;
                 for (int k = 0; k < found; k++) {

@@ -12,6 +12,7 @@ import net.minecraft.world.level.pathfinder.BlockPathTypes;
 //? }
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -19,7 +20,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(WalkNodeEvaluator.class)
 public abstract class WalkNodeEvaluatorFastMixin {
     //? if >=1.21.1 {
-    /*@Inject(
+    /*@Unique
+    private static final boolean NEPHRITIS_LITHIUM_ACTIVE = NephritisMixinPlugin.isLithiumCompatActive();
+
+    @Inject(
         method = "checkNeighbourBlocks(Lnet/minecraft/world/level/pathfinder/PathfindingContext;IIILnet/minecraft/world/level/pathfinder/PathType;)Lnet/minecraft/world/level/pathfinder/PathType;",
         at = @At("HEAD"),
         cancellable = true
@@ -40,7 +44,7 @@ public abstract class WalkNodeEvaluatorFastMixin {
     private static void nephritis$fastCachedPathTypeHead(
         BlockGetter level, BlockPos pos, CallbackInfoReturnable<PathType> cir
     ) {
-        if (NephritisMixinPlugin.isLithiumCompatActive()) return;
+        if (NEPHRITIS_LITHIUM_ACTIVE) return;
         BlockState state = level.getBlockState(pos);
         if (state instanceof PathTypeFastAccess.BlockStatePathTypeAccess acc) {
             int epoch = PathTypeFastAccess.tagEpoch();
@@ -66,6 +70,7 @@ public abstract class WalkNodeEvaluatorFastMixin {
     private static void nephritis$fastCachedPathTypeReturn(
         BlockGetter level, BlockPos pos, CallbackInfoReturnable<PathType> cir
     ) {
+        if (NEPHRITIS_LITHIUM_ACTIVE) return;
         BlockState pending = PathTypeFastAccess.takePendingState();
         if (pending == null) return;
         PathType result = cir.getReturnValue();

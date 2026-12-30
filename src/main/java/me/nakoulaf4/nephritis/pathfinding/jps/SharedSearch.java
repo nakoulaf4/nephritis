@@ -4,9 +4,11 @@ public final class SharedSearch implements ChangeLog.Sink {
 
     public static final int MAX_BLOCKS = 4096;
     public static final int INVAL_RADIUS = 2;
+    public static final int MAX_INVAL_RADIUS = 4;
 
     private final Terrain terrain;
     private final WJps jps;
+    private final int invalRadius;
     private ChangeLog log;
     private long cursor;
     private long born;
@@ -29,8 +31,13 @@ public final class SharedSearch implements ChangeLog.Sink {
     public int invalidations;
 
     public SharedSearch(Terrain terrain) {
+        this(terrain, INVAL_RADIUS);
+    }
+
+    public SharedSearch(Terrain terrain, int invalRadius) {
         this.terrain = terrain;
         this.jps = new WJps(terrain, true);
+        this.invalRadius = Math.max(INVAL_RADIUS, Math.min(MAX_INVAL_RADIUS, invalRadius));
     }
 
     public void open(ChangeLog log, long now, long ttl) {
@@ -133,15 +140,16 @@ public final class SharedSearch implements ChangeLog.Sink {
 
     @Override
     public void block(int x, int y, int z) {
-        if (!jps.cache.touches(x, y, z, INVAL_RADIUS)) return;
-        jps.cache.invalidate(x, y, z, INVAL_RADIUS);
+        int r = this.invalRadius;
+        if (!jps.cache.touches(x, y, z, r)) return;
+        jps.cache.invalidate(x, y, z, r);
         invalidations++;
         epoch++;
     }
 
     @Override
     public void chunk(int minX, int minZ) {
-        if (jps.cache.invalidateChunk(minX, minZ, INVAL_RADIUS)) {
+        if (jps.cache.invalidateChunk(minX, minZ, this.invalRadius)) {
             invalidations++;
             epoch++;
         }

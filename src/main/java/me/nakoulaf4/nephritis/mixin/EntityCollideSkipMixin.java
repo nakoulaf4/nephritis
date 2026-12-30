@@ -84,8 +84,11 @@ public abstract class EntityCollideSkipMixin extends Level {
 
     @Intrinsic
     public List<VoxelShape> nephritis$getEntityCollisions(@Nullable Entity source, AABB box) {
-        if (source != null && source.level() == (Object) this && ColliderSkip.shouldSkip(source, box)) {
-            return List.of();
+        if (source != null && source.level() == (Object) this) {
+            List<VoxelShape> fast = ColliderSkip.tryFastEntityCollisions((ServerLevel) (Object) this, source, box);
+            if (fast != null) {
+                return fast;
+            }
         }
         return super.getEntityCollisions(source, box);
     }

@@ -17,13 +17,22 @@ import net.minecraft.world.entity.player.Player;
 //? if >=1.21.11 {
 /*import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+*///? } elif >=1.21.4 {
+/*import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.vehicle.AbstractBoat;
+import net.minecraft.world.entity.vehicle.AbstractMinecart;
 *///? } else {
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.Boat;
 //? }
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -47,8 +56,83 @@ public final class EntityQueryIndex {
         }
     };
 
+    //? if >=1.21.4 {
+    /*private static final Class<?> BOAT_BASE_CLASS = AbstractBoat.class;
+    *///? } else {
+    private static final Class<?> BOAT_BASE_CLASS = Boat.class;
+    //? }
+
+    //? if >=1.21.8 {
+    /*private static final Class<?>[] CAN_BE_COLLIDED_PARAMS = new Class<?>[] { Entity.class };
+    *///? } else {
+    private static final Class<?>[] CAN_BE_COLLIDED_PARAMS = new Class<?>[0];
+    //? }
+    private static final Class<?>[] CAN_COLLIDE_PARAMS = new Class<?>[] { Entity.class };
+
+    private static final String CAN_BE_COLLIDED_WITH_NAME = resolveUniqueSharedBooleanMethod(
+        Entity.class, Shulker.class, BOAT_BASE_CLASS, CAN_BE_COLLIDED_PARAMS
+    );
+    private static final String CAN_COLLIDE_WITH_NAME = resolveUniqueSharedBooleanMethod(
+        Entity.class, AbstractMinecart.class, BOAT_BASE_CLASS, CAN_COLLIDE_PARAMS
+    );
+
+    private static final ClassValue<Boolean> OVERRIDES_CAN_BE_COLLIDED_WITH = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            if (CAN_BE_COLLIDED_WITH_NAME == null) {
+                return !IS_VANILLA_ENTITY.get(type);
+            }
+            return declaresMethod(type, CAN_BE_COLLIDED_WITH_NAME, CAN_BE_COLLIDED_PARAMS);
+        }
+    };
+
+    private static final ClassValue<Boolean> OVERRIDES_CAN_COLLIDE_WITH = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            if (CAN_COLLIDE_WITH_NAME == null) {
+                return !IS_VANILLA_ENTITY.get(type);
+            }
+            return declaresMethod(type, CAN_COLLIDE_WITH_NAME, CAN_COLLIDE_PARAMS);
+        }
+    };
+
     static boolean isVanillaEntityClass(Class<?> type) {
         return IS_VANILLA_ENTITY.get(type);
+    }
+
+    static boolean overridesCanCollideWith(Class<?> type) {
+        return OVERRIDES_CAN_COLLIDE_WITH.get(type);
+    }
+
+    private static String resolveUniqueSharedBooleanMethod(Class<?> a, Class<?> b, Class<?> c, Class<?>[] params) {
+        String found = null;
+        for (Method m : a.getDeclaredMethods()) {
+            if (m.getReturnType() != boolean.class) continue;
+            if (!java.util.Arrays.equals(m.getParameterTypes(), params)) continue;
+            String name = m.getName();
+            if (hasDeclaredMethod(b, name, params) && hasDeclaredMethod(c, name, params)) {
+                if (found != null) return null;
+                found = name;
+            }
+        }
+        return found;
+    }
+
+    private static boolean hasDeclaredMethod(Class<?> cls, String name, Class<?>[] params) {
+        for (Method m : cls.getDeclaredMethods()) {
+            if (m.getReturnType() == boolean.class && m.getName().equals(name)
+                && java.util.Arrays.equals(m.getParameterTypes(), params)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean declaresMethod(Class<?> cls, String name, Class<?>[] params) {
+        for (Class<?> k = cls; k != null && k != Entity.class && k != Object.class; k = k.getSuperclass()) {
+            if (hasDeclaredMethod(k, name, params)) return true;
+        }
+        return false;
     }
 
     private static final ClassValue<Class<?>[]> HIERARCHY_CACHE = new ClassValue<>() {
@@ -306,6 +390,47 @@ public final class EntityQueryIndex {
         return index != null && index.collidableCount == 0;
     }
 
+    public static List<VoxelShape> collectEntityCollisions(ServerLevel level, Entity source, AABB bounds) {
+        if (!isEnabled() || source == null || bounds == null
+            || !isServerThread(level) || hasPartEntities(level)) return null;
+        if (bounds.getSize() < 1.0E-7D) return List.of();
+        WorldIndex index = world(level, false);
+        if (index == null || index.adAstraMultipartCount > 0) return null;
+        if (index.collidableCount == 0) return List.of();
+        double qMinX = bounds.minX - 1.0E-7D;
+        double qMinY = bounds.minY - 1.0E-7D;
+        double qMinZ = bounds.minZ - 1.0E-7D;
+        double qMaxX = bounds.maxX + 1.0E-7D;
+        double qMaxY = bounds.maxY + 1.0E-7D;
+        double qMaxZ = bounds.maxZ + 1.0E-7D;
+        ArrayList<Entity> scratch = NephritisThreadScratch.get().collidableScratch;
+        scratch.clear();
+        try {
+            if (!index.collectCollidables(qMinX, qMinY, qMinZ, qMaxX, qMaxY, qMaxZ, scratch)) {
+                return null;
+            }
+            int n = scratch.size();
+            if (n == 0) return List.of();
+            ArrayList<VoxelShape> shapes = null;
+            for (int i = 0; i < n; i++) {
+                Entity e = scratch.get(i);
+                if (e == source || e.isRemoved() || !isInWorld(e) || e.isSpectator()) continue;
+                AABB eb = e.getBoundingBox();
+                if (eb.minX >= qMaxX || eb.maxX <= qMinX
+                    || eb.minY >= qMaxY || eb.maxY <= qMinY
+                    || eb.minZ >= qMaxZ || eb.maxZ <= qMinZ) continue;
+                if (!source.canCollideWith(e)) continue;
+                if (shapes == null) shapes = new ArrayList<>(Math.min(n, 4));
+                shapes.add(Shapes.create(eb));
+            }
+            return shapes != null ? shapes : List.of();
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            scratch.clear();
+        }
+    }
+
     public static boolean isProvablyEmptyForCollision(ServerLevel level, Entity source, AABB bounds) {
         if (!isEnabled() || source == null || bounds == null
             || !isServerThread(level) || hasPartEntities(level)) return false;
@@ -494,7 +619,7 @@ public final class EntityQueryIndex {
     }
 
     private static boolean isPotentiallyCollidable(Entity entity) {
-        //? if >=1.21.11 {
+        //? if >=1.21.4 {
         /*if (entity instanceof AbstractBoat || entity instanceof Shulker) return true;
         *///? } else {
         if (entity instanceof Boat || entity instanceof Shulker) return true;
@@ -504,7 +629,7 @@ public final class EntityQueryIndex {
         *///? } else {
         if (entity.canBeCollidedWith()) return true;
         //? }
-        return !IS_VANILLA_ENTITY.get(entity.getClass());
+        return !IS_VANILLA_ENTITY.get(entity.getClass()) && OVERRIDES_CAN_BE_COLLIDED_WITH.get(entity.getClass());
     }
 
     private static boolean isInWorld(Entity entity) {
@@ -790,6 +915,12 @@ public final class EntityQueryIndex {
             } finally {
                 NephritisProfiler.record(NephritisProfiler.Bucket.ENTITY_QUERY, start);
             }
+        }
+
+        private boolean collectCollidables(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                                           List<Entity> out) {
+            if (collidableGrid == null) return true;
+            return collidableGrid.collect(minX, minY, minZ, maxX, maxY, maxZ, out);
         }
 
         private int anyItemMatchCoords(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,

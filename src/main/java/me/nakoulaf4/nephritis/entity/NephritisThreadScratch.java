@@ -1,9 +1,11 @@
 package me.nakoulaf4.nephritis.entity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 
 public final class NephritisThreadScratch {
@@ -18,6 +20,7 @@ public final class NephritisThreadScratch {
     public final BlockPos.MutableBlockPos mposSupport = new BlockPos.MutableBlockPos();
     public final BlockPos.MutableBlockPos mposLos = new BlockPos.MutableBlockPos();
     public final BlockPos.MutableBlockPos mposWall = new BlockPos.MutableBlockPos();
+    public final ArrayList<Entity> collidableScratch = new ArrayList<>(16);
     final CubeCollisionFastPath.Scratch cube = new CubeCollisionFastPath.Scratch();
 
     private Level chunkLevel;

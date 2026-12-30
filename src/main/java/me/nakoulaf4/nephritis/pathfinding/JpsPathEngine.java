@@ -190,21 +190,24 @@ public final class JpsPathEngine {
         long[] syncFallbackRules;
         int syncFallbackCount;
 
-        Slot(Level level, EntityType<?> type, long fingerprint, int minY, int maxY) {
+        final int invalRadius;
+
+        Slot(Level level, EntityType<?> type, long fingerprint, int minY, int maxY, int invalRadius) {
             this.level = new WeakReference<>(level);
             this.type = type;
             this.fingerprint = fingerprint;
             this.minY = minY;
             this.maxY = maxY;
+            this.invalRadius = invalRadius;
             this.terrain = new JpsTerrain(minY, maxY);
-            this.search = new SharedSearch(terrain);
+            this.search = new SharedSearch(terrain, invalRadius);
         }
 
         void rebuild() {
             retire(this);
             long use = search.lastUse;
             terrain = new JpsTerrain(minY, maxY);
-            search = new SharedSearch(terrain);
+            search = new SharedSearch(terrain, invalRadius);
             search.lastUse = use;
             clearMemo();
         }
@@ -610,7 +613,7 @@ public final class JpsPathEngine {
         }
     }
 
-    private static Slot slot(Level level, EntityType<?> type, long fingerprint, int minY, int maxY, long now) {
+    private static Slot slot(Level level, EntityType<?> type, long fingerprint, int minY, int maxY, long now, int invalRadius) {
         synchronized (SLOTS) {
             Slot found = null;
             Slot oldest = null;
@@ -630,7 +633,7 @@ public final class JpsPathEngine {
                 retire(oldest);
             }
             trimShared();
-            Slot created = new Slot(level, type, fingerprint, minY, maxY);
+            Slot created = new Slot(level, type, fingerprint, minY, maxY, invalRadius);
             SLOTS.add(created);
             return created;
         }
@@ -677,7 +680,7 @@ public final class JpsPathEngine {
         if (!EXCLUDED.isEmpty() && EXCLUDED.contains(EntityType.getKey(mob.getType()).toString())) return DECLINED;
         if (mob.maxUpStep() >= 2.0F) return DECLINED;
         int footprint = Math.max((int) Math.floor(mob.getBbWidth() + 1.0F), (int) Math.floor(mob.getBbHeight() + 1.0F));
-        if (footprint > SharedSearch.INVAL_RADIUS) return DECLINED;
+        if (footprint > SharedSearch.MAX_INVAL_RADIUS) return DECLINED;
         if (!mob.onGround() || mob.isInWater() || mob.isInLava()) return DECLINED;
 
         long t0 = NephritisProfiler.start();
@@ -933,9 +936,9 @@ public final class JpsPathEngine {
             WJps.Result result = null;
             SharedSearch shared = null;
             boolean fromMemo = false;
-            if (cache && footprint <= SharedSearch.INVAL_RADIUS) {
+            if (cache && footprint <= SharedSearch.MAX_INVAL_RADIUS) {
                 long now = level.getGameTime();
-                Slot slot = slot(level, mob.getType(), kind, minY, maxY, now);
+                Slot slot = slot(level, mob.getType(), kind, minY, maxY, now, Math.max(SharedSearch.INVAL_RADIUS, footprint));
                 synchronized (slot) {
                     if (slot.pausedUntil - now > cacheTtl) slot.pausedUntil = 0L;
                     if (now >= slot.pausedUntil) {
