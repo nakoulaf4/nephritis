@@ -21,14 +21,14 @@ Every release publishes a single `-universal.jar` per Minecraft version that run
 
 | Minecraft | Supported Range | Forge / NeoForge | Fabric | Universal JAR |
 |---|---|---|---|---|
-| `1.20.1` | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-2.0.12+mc1.20.1-universal.jar` |
-| `1.21.1` | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-2.0.12+mc1.21.1-universal.jar` |
-| `1.21.4` | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-2.0.12+mc1.21.4-universal.jar` |
-| `1.21.5` | `1.21.5` | NeoForge `21.5+` | Fabric Loader `0.16+` | `nephritis-2.0.12+mc1.21.5-universal.jar` |
-| `1.21.8` | `1.21.8` | NeoForge `21.8+` | Fabric Loader `0.16+` | `nephritis-2.0.12+mc1.21.8-universal.jar` |
-| `1.21.10` | `1.21.10` | NeoForge `21.10+` | Fabric Loader `0.16+` | `nephritis-2.0.12+mc1.21.10-universal.jar` |
-| `1.21.11` | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-2.0.12+mc1.21.11-universal.jar` |
-| `26.1.2` | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-2.0.12+mc26.1.2-universal.jar` |
+| `1.20.1` | `1.20–1.20.1` | Forge `47.4+` | Fabric Loader `0.16+` | `nephritis-2.1.0+mc1.20.1-universal.jar` |
+| `1.21.1` | `1.21–1.21.1` | NeoForge `21.1+` | Fabric Loader `0.16+` | `nephritis-2.1.0+mc1.21.1-universal.jar` |
+| `1.21.4` | `1.21.4` | NeoForge `21.4+` | Fabric Loader `0.16+` | `nephritis-2.1.0+mc1.21.4-universal.jar` |
+| `1.21.5` | `1.21.5` | NeoForge `21.5+` | Fabric Loader `0.16+` | `nephritis-2.1.0+mc1.21.5-universal.jar` |
+| `1.21.8` | `1.21.8` | NeoForge `21.8+` | Fabric Loader `0.16+` | `nephritis-2.1.0+mc1.21.8-universal.jar` |
+| `1.21.10` | `1.21.10` | NeoForge `21.10+` | Fabric Loader `0.16+` | `nephritis-2.1.0+mc1.21.10-universal.jar` |
+| `1.21.11` | `1.21.11` | NeoForge `21.11+` | Fabric Loader `0.16+` | `nephritis-2.1.0+mc1.21.11-universal.jar` |
+| `26.1.2` | `26.1–26.1.x` | NeoForge `26.1+` | Fabric Loader `0.16+` | `nephritis-2.1.0+mc26.1.2-universal.jar` |
 
 Bundled Rust JNI binaries ship for **Windows x64**, **Linux x64**, **Linux ARM64**, and **macOS ARM64** across Java 17, 21, and 25 — no extra JVM arguments required, with automatic pure-Java fallback.
 
@@ -43,6 +43,7 @@ Full implementation details, data structures, and safety invariants for every mo
 - **Slowdown-Only Dynamic AI Activation (DAB, opt-in):** Throttles distant mob AI decisions (`GoalSelector` scanning & `Brain`) on a quadratic distance curve (`Max Perf` preset or `/nephritis dab on`) **without ever turning AI off** — preserving `noActionTime` despawn timers, active path following, smooth locomotion, water/lava swimming (`FloatGoal` every tick), and villager-lure mob farms.
 
 ### Entity Physics, Collisions & Queries
+- **Zero-Copy Rust SIMD SoA Entity Engine (`EntitySoAStore`):** Per-`ServerLevel` 64-byte-aligned off-heap `DirectByteBuffer` SoA registry with dense swap-remove indexing, automatic zero-hardcode modded entity tiering (`Tier 0` Full SoA, `Tier 1` Partial SoA including single-part `ServerBossEvent` bosses, `Tier 2` Shadow Read-Only for multipart `PartEntity`/vehicles), and a single JNI batch per tick (`Pre-Tick Snapshot -> Rust SIMD Batch -> Lazy O(1) Apply`). Powers adaptive fine-cell 4-thread `cz`-strip SIMD cramming (Phase 1), lazy Morton `f32` SIMD spatial queries + O(1) `collectEntityCollisions` with multipart support (Phase 2), batch SIMD `NearestPlayer` for despawn/DAB (Phase 3), and instant-wake soft Adaptive Sleep for isolated idle Tier 0 mobs (Phase 4), guarded by an adaptive break-even gate (`>= 128`), a two-level Runtime Circuit Breaker, and live differential verification (`-Dnephritis.soa.verify=true`).
 - **Rust SIMD / JNI Entity Cramming:** Batches `LivingEntity#pushEntities` once per tick per level using an O(1) tracked mob list and an AVX2/SSE2/NEON Rust kernel (with pure-Java fallback).
 - **Spatial `AabbGrid` Index, Empty Typed-Query Skip & `ColliderSkip`:** Flat Structure-of-Arrays grid (Rust SIMD accelerated) that O(1)-skips empty `ServerLevel#getEntityCollisions` and empty typed `Level#getEntities` / `getEntitiesOfClass` scans without `@Redirect`.
 - **Full-Cube `Entity#collide` & `findSupportingBlock` Fast-Paths:** Primitive `ThreadLocal` `int[]` collision solver with zero `AABB`/`VoxelShape` allocations over simple full-cube terrain, paired with O(1) interior `findSupportingBlock` lookups.
@@ -161,7 +162,7 @@ Override Lithium detection in `config/nephritis-common.toml` (`lithiumCompat = "
 3. On Java 24+, you may optionally add `--enable-native-access=ALL-UNNAMED` to suppress the JVM's restricted-JNI notice (native JNI works either way, with automatic pure-Java fallback).
 4. Configure live via:
    - **In-game GUI:** `Mods -> Nephritis -> Config` (Forge / NeoForge) or **Mod Menu** (Fabric)
-   - **Commands (OP level 2+):** `/nephritis status`, `/nephritis preset apply <balanced|max_performance|vanilla_safe|compatibility>`, `/nephritis explosions ...`, `/nephritis gale ...`, `/nephritis dab ...`, `/nephritis network [status|reset]`
+   - **Commands (OP level 2+):** `/nephritis status`, `/nephritis soa`, `/nephritis preset apply <balanced|max_performance|vanilla_safe|compatibility>`, `/nephritis explosions ...`, `/nephritis gale ...`, `/nephritis dab ...`, `/nephritis network [status|reset]`
    - **Config files:** `config/nephritis-common.toml` (live reload) and `config/nephritis-network.properties` (restart-scoped)
 
 Full configuration and command reference: [docs/CONFIG.md](docs/CONFIG.md) · [docs/NETWORK.md](docs/NETWORK.md).
