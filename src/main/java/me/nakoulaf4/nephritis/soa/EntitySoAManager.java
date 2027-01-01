@@ -37,9 +37,9 @@ public final class EntitySoAManager {
     private static volatile String deferredReason;
 
     private static final Map<ServerLevel, EntitySoAStore> STORES = new IdentityHashMap<>();
-    private static int sleepingStoreCount;
+    private static volatile int sleepingStoreCount;
 
-    static void adjustSleepingStores(int delta) {
+    static synchronized void adjustSleepingStores(int delta) {
         sleepingStoreCount = Math.max(0, sleepingStoreCount + delta);
     }
 

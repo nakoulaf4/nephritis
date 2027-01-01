@@ -1,7 +1,7 @@
-#![cfg_attr(not(target_arch = "x86_64"), allow(dead_code, unused_imports))]
+#![cfg_attr(not(target_arch = "x86_64"), allow(dead_code, unused_imports, unused_variables, unused_mut))]
 
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 
 #[cfg(target_arch = "x86_64")]
@@ -1111,10 +1111,9 @@ struct CramPoolState {
 
 #[cfg(target_arch = "x86_64")]
 struct CramPool {
-    num_workers: usize,
+    num_workers: AtomicUsize,
     state: Mutex<CramPoolState>,
     cv: Condvar,
-    gen_atomic: AtomicU64,
     done_workers: AtomicUsize,
 }
 
@@ -1125,9 +1124,9 @@ static CRAM_POOL: OnceLock<&'static CramPool> = OnceLock::new();
 fn cram_pool() -> &'static CramPool {
     *CRAM_POOL.get_or_init(|| {
         let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
-        let num_workers = (cores / 2).clamp(1, 3);
+        let desired_workers = (cores / 2).clamp(1, 3);
         let pool: &'static CramPool = Box::leak(Box::new(CramPool {
-            num_workers,
+            num_workers: AtomicUsize::new(0),
             state: Mutex::new(CramPoolState {
                 gen: 0,
                 active_workers: 0,
@@ -1135,20 +1134,20 @@ fn cram_pool() -> &'static CramPool {
                 strips: [CramStrip::default(); 4],
             }),
             cv: Condvar::new(),
-            gen_atomic: AtomicU64::new(0),
             done_workers: AtomicUsize::new(0),
         }));
-        for wid in 0..num_workers {
+        let mut spawned = 0usize;
+        for wid in 0..desired_workers {
             let p: &'static CramPool = pool;
-            let _ = std::thread::Builder::new()
+            let res = std::thread::Builder::new()
                 .name(format!("nephritis-soa-cram-{}", wid + 1))
                 .spawn(move || {
                     let mut seen_gen = 0u64;
                     loop {
                         let (next_gen, run_job) = {
-                            let mut guard = p.state.lock().unwrap();
+                            let mut guard = p.state.lock().unwrap_or_else(|e| e.into_inner());
                             while guard.gen == seen_gen {
-                                guard = p.cv.wait(guard).unwrap();
+                                guard = p.cv.wait(guard).unwrap_or_else(|e| e.into_inner());
                             }
                             let g = guard.gen;
                             let job = if wid < guard.active_workers {
@@ -1167,7 +1166,13 @@ fn cram_pool() -> &'static CramPool {
                         }
                     }
                 });
+            if res.is_ok() {
+                spawned += 1;
+            } else {
+                break;
+            }
         }
+        pool.num_workers.store(spawned, Ordering::Release);
         pool
     })
 }
@@ -1204,19 +1209,23 @@ fn run_cram_cells_dispatch(sc: &mut SoaScratch, table_mask: usize, normal_n: usi
 
             if normal_n >= 2048 && n_cells >= 24 {
                 let pool = cram_pool();
-                let max_strips = (pool.num_workers + 1).min(4);
+                let workers = pool.num_workers.load(Ordering::Acquire);
+                let max_strips = (workers + 1).min(4);
                 let mut strips = [CramStrip::default(); 4];
-                let num_strips = build_cz_strips(&sc.cram_cells, normal_n, max_strips, &mut strips);
+                let num_strips = if workers > 0 {
+                    build_cz_strips(&sc.cram_cells, normal_n, max_strips, &mut strips)
+                } else {
+                    1
+                };
                 if num_strips >= 2 {
                     let active_workers = num_strips - 1;
                     pool.done_workers.store(0, Ordering::Release);
                     {
-                        let mut guard = pool.state.lock().unwrap();
+                        let mut guard = pool.state.lock().unwrap_or_else(|e| e.into_inner());
                         guard.ctx = Some(ctx);
                         guard.strips = strips;
                         guard.active_workers = active_workers;
                         guard.gen = guard.gen.wrapping_add(1);
-                        pool.gen_atomic.store(guard.gen, Ordering::Release);
                         pool.cv.notify_all();
                     }
                     // Main thread executes strip 0 concurrently with workers

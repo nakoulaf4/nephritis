@@ -150,6 +150,7 @@ public final class EntitySoAStore {
     // Per-tick state
     private boolean batchActive;
     private boolean gridBuilt;
+    private boolean capacityOverflow;
     private int queriesThisTick;
     private int gridWantedTicks;
     private boolean nativeBatchUsed;
@@ -347,6 +348,7 @@ public final class EntitySoAStore {
             return;
         }
         if (count >= EntitySoALayout.MAX_ENTITIES) {
+            capacityOverflow = true;
             return;
         }
         if (count >= capacity) {
@@ -914,7 +916,7 @@ public final class EntitySoAStore {
     // =========================================================================
 
     public List<VoxelShape> collectEntityCollisions(Entity source, AABB bounds) {
-        if (!batchActive || !EntitySoAManager.isPhase2Query() || bounds == null) return null;
+        if (!batchActive || capacityOverflow || !EntitySoAManager.isPhase2Query() || bounds == null) return null;
         if (bounds.getSize() < 1.0E-7D) return List.of();
         int colCnt = this.collidableCount;
         int colParts = this.collidablePartsCount;
@@ -980,7 +982,7 @@ public final class EntitySoAStore {
     // =========================================================================
 
     public List<Entity> queryRaw(Entity except, AABB bounds, Predicate<? super Entity> predicate) {
-        if (!batchActive || !EntitySoAManager.isPhase2Query() || bounds == null) return null;
+        if (!batchActive || capacityOverflow || !EntitySoAManager.isPhase2Query() || bounds == null) return null;
         queriesThisTick++;
         if (!gridBuilt) return null;
 
@@ -1093,7 +1095,7 @@ public final class EntitySoAStore {
         AABB bounds,
         Predicate<? super T> predicate
     ) {
-        if (!batchActive || !EntitySoAManager.isPhase2Query() || bounds == null || typeTest == null) return null;
+        if (!batchActive || capacityOverflow || !EntitySoAManager.isPhase2Query() || bounds == null || typeTest == null) return null;
         queriesThisTick++;
         if (!gridBuilt) return null;
 
@@ -1263,6 +1265,8 @@ public final class EntitySoAStore {
         if (acc.nephritis$soaStore() != this) return null;
         int id = acc.nephritis$soaId();
         if (id < 0 || id >= count) return null;
+        EntityCapabilities cap = caps[id];
+        if (cap == null || !cap.canNearestPlayer) return null;
         if ((dirtyFlagsBuf.get(id) & EntitySoALayout.DIRTY_NEAREST_PLAYER) == 0) return null;
 
         int pIdx = nearestPlayerIdxBuf.get(id);
@@ -1740,6 +1744,7 @@ public final class EntitySoAStore {
         pendingRemovalCount = 0;
         batchActive = false;
         gridBuilt = false;
+        capacityOverflow = false;
         queriesThisTick = 0;
         gridWantedTicks = 0;
     }
