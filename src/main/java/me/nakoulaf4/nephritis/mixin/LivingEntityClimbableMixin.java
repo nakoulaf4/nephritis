@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.mixin;
 
 import me.nakoulaf4.nephritis.entity.EntitySectionCacheAccess;
+import me.nakoulaf4.nephritis.world.ServerTickClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,8 +31,9 @@ public abstract class LivingEntityClimbableMixin {
         Level level = self.level();
         if (level == null || level.isClientSide()) return false;
         if (self instanceof EntitySectionCacheAccess home) {
-            return (home.nephritis$getHomeSectionFlags(level, self.getBoundingBox())
-                & EntitySectionCacheAccess.FLAG_NO_CLIMBABLE) != 0;
+            return home.nephritis$isPointNoClimbable(
+                level, self.getBlockX(), self.getBlockY(), self.getBlockZ(), ServerTickClock.gameTime(level)
+            );
         }
         return false;
     }

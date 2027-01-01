@@ -1,5 +1,6 @@
 package me.nakoulaf4.nephritis.entity;
 
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 //? if >=1.21.11 {
@@ -52,6 +53,8 @@ public final class ColliderSkip {
         if (source instanceof Boat || source instanceof AbstractMinecart) return null;
         //? }
         if (EntityQueryIndex.overridesCanCollideWith(source.getClass())) return null;
+        List<VoxelShape> soaCols = EntitySoAManager.collectEntityCollisions(level, source, collisionBox);
+        if (soaCols != null) return soaCols;
         return EntityQueryIndex.collectEntityCollisions(level, source, collisionBox);
     }
 

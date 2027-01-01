@@ -17,5 +17,9 @@ public interface EntitySectionCacheAccess {
 
     int nephritis$getHomeSectionFlags(Level level, AABB box);
 
+    boolean nephritis$isPointNoClimbable(Level level, int bx, int by, int bz, long now);
+
+    boolean nephritis$isInFluidFast();
+
     boolean nephritis$isHomeUnitSpeedFactor();
 }

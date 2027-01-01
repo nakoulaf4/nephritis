@@ -6,6 +6,7 @@ import me.nakoulaf4.nephritis.Nephritis;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.mixin.ServerLevelDragonPartsAccessor;
 import me.nakoulaf4.nephritis.monitor.NephritisProfiler;
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -311,38 +312,48 @@ public final class EntityQueryIndex {
     ) {
 
         if (!isEnabled() || oracleTripped || typeTest == null || bounds == null
-            || !isServerThread(level) || hasPartEntities(level)) return null;
+            || !isServerThread(level)) return null;
+        boolean hasParts = hasPartEntities(level);
         WorldIndex preIndex = world(level, false);
+        boolean soaTypedEligible = false;
         if (preIndex != null) {
             if (preIndex.adAstraMultipartCount > 0) return null;
             if (typeTest instanceof EntityType<?> entityType) {
-                if (entityType != EntityType.PLAYER && preIndex.countOfType(entityType) == 0) {
-                    emptyTypedSkips++;
-                    emptyQueries++;
-                    return new ArrayList<>(0);
-                }
-                if (!candidatesEnabled) return null;
-                if (entityType != EntityType.PLAYER && preIndex.countOfType(entityType) * 8 < preIndex.tracked.size()) {
-                    return null;
+                if (entityType != EntityType.PLAYER) {
+                    int tc = preIndex.countOfType(entityType);
+                    if (tc == 0 && !hasParts) {
+                        emptyTypedSkips++;
+                        emptyQueries++;
+                        return new ArrayList<>(0);
+                    }
+                    if (tc * 8 < preIndex.tracked.size()) {
+                        return null;
+                    }
+                    soaTypedEligible = tc >= 16;
                 }
             } else {
                 Class<?> baseClass = typeTest.getBaseClass();
                 if (baseClass != null && baseClass != Entity.class && !Player.class.isAssignableFrom(baseClass)) {
                     int classCnt = preIndex.countOfClass(baseClass);
-                    if (classCnt == 0) {
+                    if (classCnt == 0 && !hasParts) {
                         emptyTypedSkips++;
                         emptyQueries++;
                         return new ArrayList<>(0);
                     }
-                    if (!candidatesEnabled) return null;
                     if (classCnt * 8 < preIndex.tracked.size()) {
                         return null;
                     }
-                } else if (!candidatesEnabled) {
-                    return null;
+                    soaTypedEligible = classCnt >= 16;
+                } else if (baseClass == Entity.class) {
+                    soaTypedEligible = true;
                 }
             }
-        } else if (!candidatesEnabled) {
+        }
+        if (soaTypedEligible && EntitySoAManager.isPhase2Query()) {
+            List<T> soaRes = EntitySoAManager.queryTyped(level, typeTest, bounds, predicate);
+            if (soaRes != null) return soaRes;
+        }
+        if (!candidatesEnabled || hasParts) {
             return null;
         }
         long start = System.nanoTime();

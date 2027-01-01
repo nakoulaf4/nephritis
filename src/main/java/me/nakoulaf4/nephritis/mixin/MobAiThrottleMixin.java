@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.mixin;
 
 import me.nakoulaf4.nephritis.entity.DynamicAiThrottle;
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.control.JumpControl;
@@ -32,8 +33,20 @@ public abstract class MobAiThrottleMixin extends LivingEntity {
 
     @Inject(method = "serverAiStep()V", at = @At("HEAD"), cancellable = true)
     private void nephritis$throttleDistantAi(CallbackInfo ci) {
-        int mode = DynamicAiThrottle.classifyTick((Mob) (Object) this);
+        Mob self = (Mob) (Object) this;
+        int mode = DynamicAiThrottle.classifyTick(self);
         if (mode == DynamicAiThrottle.TICK_FULL) {
+            if (!EntitySoAManager.shouldSoftSleep(self)) {
+                return;
+            }
+            this.noActionTime++;
+            if (!this.navigation.isDone()) {
+                this.navigation.tick();
+            }
+            this.moveControl.tick();
+            this.lookControl.tick();
+            this.jumpControl.tick();
+            ci.cancel();
             return;
         }
         this.noActionTime++;

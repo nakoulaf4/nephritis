@@ -14,6 +14,7 @@ import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
 import me.nakoulaf4.nephritis.network.NetworkHello;
 import me.nakoulaf4.nephritis.pathfinding.JpsPathEngine;
 import me.nakoulaf4.nephritis.pathfinding.PathingEvents;
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.Logger;
 
@@ -101,18 +102,21 @@ public final class Nephritis {
             if (!e.isCanceled() && e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onEntityJoin(level, e.getEntity());
                 CrammingDispatcher.onEntityJoin(level, e.getEntity());
+                EntitySoAManager.onEntityJoin(level, e.getEntity());
             }
         });
         MinecraftForge.EVENT_BUS.addListener((EntityLeaveLevelEvent e) -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onEntityLeave(level, e.getEntity());
                 CrammingDispatcher.onEntityLeave(level, e.getEntity());
+                EntitySoAManager.onEntityLeave(level, e.getEntity());
             }
         });
         MinecraftForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onLevelUnload(level);
                 CrammingDispatcher.onLevelUnload(level);
+                EntitySoAManager.onLevelUnload(level);
                 VillagePoiFastPath.onLevelUnload(level);
             }
         });
@@ -140,18 +144,21 @@ public final class Nephritis {
             if (!e.isCanceled() && e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onEntityJoin(level, e.getEntity());
                 CrammingDispatcher.onEntityJoin(level, e.getEntity());
+                EntitySoAManager.onEntityJoin(level, e.getEntity());
             }
         });
         NeoForge.EVENT_BUS.addListener((EntityLeaveLevelEvent e) -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onEntityLeave(level, e.getEntity());
                 CrammingDispatcher.onEntityLeave(level, e.getEntity());
+                EntitySoAManager.onEntityLeave(level, e.getEntity());
             }
         });
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 EntityQueryIndex.onLevelUnload(level);
                 CrammingDispatcher.onLevelUnload(level);
+                EntitySoAManager.onLevelUnload(level);
                 VillagePoiFastPath.onLevelUnload(level);
             }
         });
@@ -176,10 +183,12 @@ public final class Nephritis {
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             EntityQueryIndex.onEntityJoin(world, entity);
             CrammingDispatcher.onEntityJoin(world, entity);
+            EntitySoAManager.onEntityJoin(world, entity);
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
             EntityQueryIndex.onEntityLeave(world, entity);
             CrammingDispatcher.onEntityLeave(world, entity);
+            EntitySoAManager.onEntityLeave(world, entity);
         });
         registerFabricWorldAndChunkEvents();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> onServerStopping());
@@ -194,6 +203,7 @@ public final class Nephritis {
         if (crammingMod != null) {
             CrammingDispatcher.deferTo(crammingMod);
         }
+        EntitySoAManager.initCompat();
         String nativeInfo = CrammingDispatcher.backendStatus()
             + (NativeBridge.isAabbAvailable() ? "/" + NativeBridge.aabbKernel() : "");
         LOGGER.info("Nephritis {} ({}) loaded [preset={}, native={}, compat={}]",
@@ -208,6 +218,7 @@ public final class Nephritis {
     private static void onServerStopping() {
         EntityQueryIndex.onServerStopping();
         CrammingDispatcher.onServerStopping();
+        EntitySoAManager.onServerStopping();
         VillagePoiFastPath.onServerStopping();
         ExplosionOptimizer.clearCaches();
         MonitorManager.onServerStopping();
@@ -228,6 +239,7 @@ public final class Nephritis {
         ServerLevelEvents.UNLOAD.register((server, world) -> {
             EntityQueryIndex.onLevelUnload(world);
             CrammingDispatcher.onLevelUnload(world);
+            EntitySoAManager.onLevelUnload(world);
             VillagePoiFastPath.onLevelUnload(world);
         });
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> PathingEvents.onChunkChanged(world, chunk));
@@ -238,6 +250,7 @@ public final class Nephritis {
         ServerWorldEvents.UNLOAD.register((server, world) -> {
             EntityQueryIndex.onLevelUnload(world);
             CrammingDispatcher.onLevelUnload(world);
+            EntitySoAManager.onLevelUnload(world);
             VillagePoiFastPath.onLevelUnload(world);
         });
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> PathingEvents.onChunkChanged(world, chunk));

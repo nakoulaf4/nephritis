@@ -499,6 +499,9 @@ public final class NephritisMixinPlugin implements IMixinConfigPlugin {
             ForeignMixinGuard.checkCubeCollision(targetClass);
             ForeignMixinGuard.checkFluidSkip(targetClass);
         }
+        if ("LivingEntityMixin".equals(simple)) {
+            ForeignMixinGuard.checkPushEntities(targetClass);
+        }
         //? if <1.21.4 {
         if ("ExplosionLithiumBridgeMixin".equals(simple)) {
             wireLithiumExplosionBridge(targetClass);

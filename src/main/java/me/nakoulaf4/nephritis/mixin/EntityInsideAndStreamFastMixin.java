@@ -1,5 +1,6 @@
 package me.nakoulaf4.nephritis.mixin;
 
+import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
 import me.nakoulaf4.nephritis.entity.EntitySectionCacheAccess;
 import me.nakoulaf4.nephritis.entity.NephritisThreadScratch;
 import me.nakoulaf4.nephritis.pathfinding.PathTypeFastAccess;
@@ -32,9 +33,12 @@ import java.util.stream.Stream;
 @Mixin(value = Entity.class, priority = 900)
 public abstract class EntityInsideAndStreamFastMixin implements EntitySectionCacheAccess {
     @Shadow public boolean noPhysics;
+    @Shadow protected boolean wasTouchingWater;
+    @Shadow protected Object2DoubleMap<?> fluidHeight;
     @Shadow private EntityDimensions dimensions;
     @Shadow public abstract Level level();
     @Shadow public abstract AABB getBoundingBox();
+    @Shadow public abstract int getId();
     @Shadow public abstract int getBlockX();
     @Shadow public abstract int getBlockY();
     @Shadow public abstract int getBlockZ();
@@ -72,7 +76,7 @@ public abstract class EntityInsideAndStreamFastMixin implements EntitySectionCac
                 return bf;
             }
         }
-        if (sec != null && this.nephritis$homeLevel == lvl && (now - this.nephritis$homeSecTick) < 64L) {
+        if (sec != null && this.nephritis$homeLevel == lvl && (now - this.nephritis$homeSecTick) < 1024L) {
             int sx0 = this.nephritis$homeSx0;
             int sy0 = this.nephritis$homeSy0;
             int sz0 = this.nephritis$homeSz0;
@@ -145,6 +149,51 @@ public abstract class EntityInsideAndStreamFastMixin implements EntitySectionCac
         this.nephritis$homeBox = box;
         this.nephritis$homeBoxFlags = flags;
         return flags;
+    }
+
+    @Override
+    public boolean nephritis$isPointNoClimbable(Level lvl, int bx, int by, int bz, long now) {
+        LevelChunkSection sec = this.nephritis$homeSec;
+        int sx0 = bx & ~15;
+        int sy0 = by & ~15;
+        int sz0 = bz & ~15;
+        if (sec != null && this.nephritis$homeLevel == lvl
+            && this.nephritis$homeSx0 == sx0 && this.nephritis$homeSy0 == sy0 && this.nephritis$homeSz0 == sz0
+            && (now - this.nephritis$homeSecTick) < 1024L
+            && sec instanceof PathTypeFastAccess.SectionPathMetaAccess meta
+            && meta.nephritis$getWriteVersion() == this.nephritis$homeSecVer) {
+            return (this.nephritis$homeFlags & FLAG_NO_CLIMBABLE) != 0;
+        }
+        return nephritis$refreshPointNoClimbable(lvl, bx, by, bz, sx0, sy0, sz0, now);
+    }
+
+    @Unique
+    private boolean nephritis$refreshPointNoClimbable(Level lvl, int bx, int by, int bz, int sx0, int sy0, int sz0, long now) {
+        if (lvl == null || lvl.isClientSide()) return false;
+        LevelChunk chunk = NephritisThreadScratch.get().getTickChunk(lvl, bx >> 4, bz >> 4);
+        if (chunk == null) return false;
+        int secIdx = lvl.getSectionIndex(by);
+        LevelChunkSection[] secs = chunk.getSections();
+        if (secIdx < 0 || secIdx >= secs.length) return false;
+        LevelChunkSection sec = secs[secIdx];
+        if (sec == null || !(sec instanceof PathTypeFastAccess.SectionPathMetaAccess meta)) return false;
+        int ver = meta.nephritis$getWriteVersion();
+        int flags = SectionBlockMeta.computeHomeFlags(sec);
+        this.nephritis$homeLevel = lvl;
+        this.nephritis$homeSec = sec;
+        this.nephritis$homeSx0 = sx0;
+        this.nephritis$homeSy0 = sy0;
+        this.nephritis$homeSz0 = sz0;
+        this.nephritis$homeSecVer = ver;
+        this.nephritis$homeFlags = flags;
+        this.nephritis$homeSecTick = now - (this.getId() & 255);
+        this.nephritis$homeBox = null;
+        return (flags & FLAG_NO_CLIMBABLE) != 0;
+    }
+
+    @Override
+    public boolean nephritis$isInFluidFast() {
+        return this.wasTouchingWater || (this.fluidHeight != null && !this.fluidHeight.isEmpty());
     }
 
     @Override

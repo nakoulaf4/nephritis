@@ -22,6 +22,7 @@ public final class NativeBridge {
     private static volatile String nativeSha256 = "n/a";
     private static volatile boolean aabbAvailable;
     private static volatile String aabbKernel = "unavailable";
+    private static volatile boolean soaAvailable;
 
     private static final String[] SIMD_LEVELS = {"scalar", "sse2", "avx2", "avx512"};
 
@@ -94,6 +95,102 @@ public final class NativeBridge {
         return (available && aabbAvailable) ? aabbKernel : "unavailable";
     }
 
+    public static boolean isSoaAvailable() {
+        ensureInitialized();
+        return available && soaAvailable;
+    }
+
+    public static long directBufferAddress(ByteBuffer buf) {
+        ensureInitialized();
+        if (!available || !soaAvailable || buf == null || !buf.isDirect()) {
+            return 0L;
+        }
+        try {
+            return RustJniNative.directBufferAddress(buf);
+        } catch (Throwable t) {
+            soaAvailable = false;
+            return 0L;
+        }
+    }
+
+    public static int soaTickBatch(
+        ByteBuffer hotBuf,
+        ByteBuffer coldBuf,
+        ByteBuffer gridBuf,
+        ByteBuffer playersBuf,
+        int count,
+        int playerCount,
+        int stride,
+        int tableSize,
+        int maxPlayers,
+        float cellSize,
+        float movePad,
+        float sleepDistSq,
+        int batchFlags
+    ) {
+        ensureInitialized();
+        if (!available || !soaAvailable) {
+            return -100;
+        }
+        try {
+            return RustJniNative.soaTickBatch(
+                hotBuf, coldBuf, gridBuf, playersBuf,
+                count, playerCount, stride, tableSize, maxPlayers,
+                cellSize, movePad, sleepDistSq, batchFlags
+            );
+        } catch (Throwable t) {
+            soaAvailable = false;
+            Nephritis.LOGGER.warn("Native SoA tick batch failed; switching SoA to Java fallback.", t);
+            return -101;
+        }
+    }
+
+    public static int soaQueryAabb(
+        ByteBuffer gridBuf,
+        float minX, float minY, float minZ,
+        float maxX, float maxY, float maxZ,
+        int reqMask, int excMask,
+        ByteBuffer hitsBuf, int hitsCap
+    ) {
+        if (!available || !soaAvailable) {
+            return -1;
+        }
+        try {
+            return RustJniNative.soaQueryAabb(
+                gridBuf, minX, minY, minZ, maxX, maxY, maxZ,
+                reqMask, excMask, hitsBuf, hitsCap
+            );
+        } catch (Throwable t) {
+            soaAvailable = false;
+            Nephritis.LOGGER.warn("Native SoA AABB query failed; switching SoA to Java fallback.", t);
+            return -1;
+        }
+    }
+
+    public static int soaQueryAabbPtr(
+        long gridAddr, int gridCap,
+        float minX, float minY, float minZ,
+        float maxX, float maxY, float maxZ,
+        int reqMask, int excMask,
+        long hitsAddr, int hitsCap
+    ) {
+        if (!available || !soaAvailable) {
+            return -1;
+        }
+        try {
+            return RustJniNative.soaQueryAabbPtr(
+                gridAddr, gridCap, minX, minY, minZ, maxX, maxY, maxZ,
+                reqMask, excMask, hitsAddr, hitsCap
+            );
+        } catch (UnsatisfiedLinkError e) {
+            return -2;
+        } catch (Throwable t) {
+            soaAvailable = false;
+            Nephritis.LOGGER.warn("Native SoA AABB pointer query failed; switching SoA to Java fallback.", t);
+            return -1;
+        }
+    }
+
     public static int aabbFilter(double[] planes, double[] query, int[] hits, int count) {
         ensureInitialized();
         if (!available || !aabbAvailable) {
@@ -139,6 +236,7 @@ public final class NativeBridge {
         available = false;
         aabbAvailable = false;
         aabbKernel = "unavailable";
+        soaAvailable = false;
     }
 
     private static void ensureInitialized() {
@@ -164,6 +262,7 @@ public final class NativeBridge {
                 RustJniNative.loadLibrary(nativePath.toAbsolutePath().toString());
                 initializeSimd();
                 smokeTest();
+                initializeSoa();
                 available = true;
                 Nephritis.LOGGER.debug("Nephritis native backend: JNI + Rust ACTIVE");
             } catch (CorruptNativeException e) {
@@ -210,6 +309,43 @@ public final class NativeBridge {
             aabbAvailable = false;
             aabbKernel = "unavailable";
             Nephritis.LOGGER.warn("Nephritis SIMD AABB kernel unavailable; using the Java AABB path.", t);
+        }
+    }
+
+    private static void initializeSoa() {
+        try {
+            int stride = 64;
+            int tableSize = 256;
+            int maxPlayers = 8;
+            ByteBuffer hot = ByteBuffer.allocateDirect(((stride * 80) + 63) & ~63).order(ByteOrder.nativeOrder());
+            ByteBuffer cold = ByteBuffer.allocateDirect(((stride * 29) + 63) & ~63).order(ByteOrder.nativeOrder());
+            ByteBuffer grid = ByteBuffer.allocateDirect(64 + stride * 52 + tableSize * 4).order(ByteOrder.nativeOrder());
+            ByteBuffer players = ByteBuffer.allocateDirect(((maxPlayers * 24) + 63) & ~63).order(ByteOrder.nativeOrder());
+            ByteBuffer hits = ByteBuffer.allocateDirect(stride * 4).order(ByteOrder.nativeOrder());
+            long addr = RustJniNative.directBufferAddress(hot);
+            if (addr == 0L) {
+                throw new IllegalStateException("directBufferAddress returned 0");
+            }
+            int rc = RustJniNative.soaTickBatch(
+                hot, cold, grid, players,
+                0, 0, stride, tableSize, maxPlayers,
+                2.0f, 0.35f, 1024.0f, 0
+            );
+            if (rc != 0) {
+                throw new IllegalStateException("soaTickBatch smoke test returned " + rc);
+            }
+            int q = RustJniNative.soaQueryAabb(grid, -1f, -1f, -1f, 1f, 1f, 1f, 0, 0, hits, stride);
+            if (q != 0) {
+                throw new IllegalStateException("soaQueryAabb smoke test returned " + q);
+            }
+            soaAvailable = true;
+            Nephritis.LOGGER.debug("Nephritis Zero-Copy SoA native kernel: ACTIVE (DirectByteBuffer)");
+        } catch (UnsatisfiedLinkError e) {
+            soaAvailable = false;
+            Nephritis.LOGGER.debug("Nephritis native binary lacks SoA exports; using Java SoA fallback.");
+        } catch (Throwable t) {
+            soaAvailable = false;
+            Nephritis.LOGGER.warn("Nephritis Zero-Copy SoA native smoke test failed; using Java SoA fallback.", t);
         }
     }
 

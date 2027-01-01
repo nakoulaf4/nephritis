@@ -2,6 +2,9 @@ package me.nakoulaf4.nephritis.mixin;
 
 import me.nakoulaf4.nephritis.entity.CrammingDispatcher;
 import me.nakoulaf4.nephritis.entity.FastLineOfSight;
+import me.nakoulaf4.nephritis.soa.EntitySoAAccess;
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
+import me.nakoulaf4.nephritis.soa.EntitySoAStore;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -18,8 +21,17 @@ public abstract class LivingEntityMixin {
     @Inject(method = "pushEntities()V", at = @At("HEAD"), cancellable = true)
     private void nephritis$batchCramming(CallbackInfo ci) {
         Object self = this;
-        if (self instanceof Mob mob && CrammingDispatcher.handle(mob)) {
-            ci.cancel();
+        if (self instanceof Mob mob) {
+            EntitySoAStore store = ((EntitySoAAccess) mob).nephritis$soaStore();
+            if (store != null && store.isBatchActive() && EntitySoAManager.isPhase1Cramming()) {
+                if (store.handlePushEntities(mob)) {
+                    ci.cancel();
+                }
+                return;
+            }
+            if (CrammingDispatcher.handle(mob)) {
+                ci.cancel();
+            }
         }
     }
 

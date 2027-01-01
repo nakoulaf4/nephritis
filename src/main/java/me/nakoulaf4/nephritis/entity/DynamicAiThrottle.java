@@ -1,5 +1,7 @@
 package me.nakoulaf4.nephritis.entity;
 
+import me.nakoulaf4.nephritis.soa.EntitySoAAdapter;
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
@@ -62,7 +64,7 @@ public final class DynamicAiThrottle {
             || mob.hurtTime > 0
             || mob.isVehicle()
             || mob.isPassenger()
-            || mob.isLeashed()
+            || EntitySoAAdapter.isLeashedFast(mob)
             || mob instanceof EnderDragon
             || mob instanceof WitherBoss) {
             ticked++;
@@ -70,37 +72,54 @@ public final class DynamicAiThrottle {
         }
 
         int maxFreq = maxTickFreq;
-        List<ServerPlayer> players = level.players();
         int freq;
+        List<ServerPlayer> players = level.players();
         int n = players.size();
         if (n == 0) {
             freq = maxFreq;
         } else {
-            int sd = startDistance;
-            double startDistSq = (double) sd * (double) sd;
-            double minDistSq = Double.MAX_VALUE;
-            double mx = mob.getX();
-            double my = mob.getY();
-            double mz = mob.getZ();
-            for (int i = 0; i < n; i++) {
-                ServerPlayer p = players.get(i);
-                if (p.isSpectator()) continue;
-                double dx = p.getX() - mx;
-                double dy = p.getY() - my;
-                double dz = p.getZ() - mz;
-                double d = dx * dx + dy * dy + dz * dz;
-                if (d <= startDistSq) {
-                    ticked++;
-                    return TICK_FULL;
+            float soaDistSq = EntitySoAManager.nearestPlayerDistSq(mob);
+            if (soaDistSq >= 0.0f) {
+                if (soaDistSq == Float.MAX_VALUE) {
+                    freq = maxFreq;
+                } else {
+                    int sd = startDistance;
+                    double startDistSq = (double) sd * (double) sd;
+                    if ((double) soaDistSq <= startDistSq) {
+                        ticked++;
+                        return TICK_FULL;
+                    }
+                    double excess = (double) soaDistSq - startDistSq;
+                    freq = 1 + (int) (excess / ACTIVATION_DIST_MOD);
+                    if (freq > maxFreq) freq = maxFreq;
                 }
-                if (d < minDistSq) minDistSq = d;
-            }
-            if (minDistSq == Double.MAX_VALUE) {
-                freq = maxFreq;
             } else {
-                double excess = minDistSq - startDistSq;
-                freq = 1 + (int) (excess / ACTIVATION_DIST_MOD);
-                if (freq > maxFreq) freq = maxFreq;
+                int sd = startDistance;
+                double startDistSq = (double) sd * (double) sd;
+                double minDistSq = Double.MAX_VALUE;
+                double mx = mob.getX();
+                double my = mob.getY();
+                double mz = mob.getZ();
+                for (int i = 0; i < n; i++) {
+                    ServerPlayer p = players.get(i);
+                    if (p.isSpectator()) continue;
+                    double dx = p.getX() - mx;
+                    double dy = p.getY() - my;
+                    double dz = p.getZ() - mz;
+                    double d = dx * dx + dy * dy + dz * dz;
+                    if (d <= startDistSq) {
+                        ticked++;
+                        return TICK_FULL;
+                    }
+                    if (d < minDistSq) minDistSq = d;
+                }
+                if (minDistSq == Double.MAX_VALUE) {
+                    freq = maxFreq;
+                } else {
+                    double excess = minDistSq - startDistSq;
+                    freq = 1 + (int) (excess / ACTIVATION_DIST_MOD);
+                    if (freq > maxFreq) freq = maxFreq;
+                }
             }
         }
 
