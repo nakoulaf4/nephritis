@@ -58,6 +58,7 @@ public final class EntitySoALayout {
     public static final int BATCH_DO_NEAREST = 1 << 1;
     public static final int BATCH_DO_SLEEP = 1 << 2;
     public static final int BATCH_SLEEP_NO_PLAYERS = 1 << 3;
+    public static final int BATCH_DO_GRID = 1 << 4;
 
     private EntitySoALayout() {}
 

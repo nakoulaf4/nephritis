@@ -14,19 +14,22 @@ import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Automatic, zero-hardcode entity class introspection and tier assignment (Step 2).
+ * Automatic, zero-hardcode entity class introspection and granular capability assignment (Step 2).
  *
  * Uses ClassValue<EntityCapabilities> (~1 ns lookup after first spawn) to classify any
  * vanilla or modded Entity class into:
- *  - Tier 0 (Full SoA Fast-Path): standard physics & AI, eligible for all 4 SoA phases.
- *  - Tier 1 (Partial SoA): custom modded tick/travel/AI/bosses with standard AABB & pushEntities;
- *    custom AI/tick untouched while spatial index, cramming, and NearestPlayer run in Rust SoA.
- *  - Tier 2 (Shadow Read-Only): multiparts, vehicles, contraptions, custom pushEntities/doPush,
- *    or foreign mixin targets; own tick untouched while coordinates & AABB mirror into SoA read-only.
+ *  - Tier 0 (Full SoA Fast-Path): standard pushEntities & serverAiStep (including modded mobs that
+ *    only override tick()/aiStep()/isPushable()/push(3d) for animations or cooldowns); eligible for
+ *    all 4 SoA phases with instant-wake Adaptive Sleep on serverAiStep only.
+ *  - Tier 1 (Partial SoA): modded mobs/single-part bosses with custom customServerAiStep, custom
+ *    move/travel, or ServerBossEvent; custom AI/tick untouched while Phase 1/2/3 run in Rust SoA.
+ *  - Tier 2 (Shadow Read-Only): non-mobs, multiparts, vehicles, shulkers, or custom pushEntities/doPush;
+ *    own tick untouched while coordinates & AABB mirror into SoA read-only (Phase 2 & eligible Phase 3).
  */
 public final class EntityCapabilities {
     private static final AtomicInteger TIER0_CLASSES = new AtomicInteger();
@@ -45,8 +48,14 @@ public final class EntityCapabilities {
     private static final Set<String> AI_STEP_NAMES = Set.of("aiStep", "m_8107_", "method_6007");
     private static final Set<String> CUSTOM_AI_STEP_NAMES = Set.of("customServerAiStep", "m_8024_", "method_5958");
     private static final Set<String> MULTIPART_NAMES = Set.of("isMultipartEntity", "getParts");
+    private static final Set<String> CAN_BE_COLLIDED_WITH_NAMES = Set.of("canBeCollidedWith", "m_5829_", "method_30948");
+    private static final Set<String> CAN_COLLIDE_WITH_NAMES = Set.of("canCollideWith", "m_7337_", "method_30949");
 
-    private static final Class<?>[] NO_PARAMS = new Class<?>[0];
+    private static final String[] SAFE_MIXIN_TOKENS = {
+        "nephritis$", "lithium$", "moonrise$", "modernfix$", "ferritecore$",
+        "neoforge$", "forge$", "fabric$", "spark$", "c2me$", "vmp$", "canary$"
+    };
+
     private static final Class<?>[] ENTITY_PARAM = new Class<?>[] { Entity.class };
     private static final Class<?>[] THREE_DOUBLES = new Class<?>[] { double.class, double.class, double.class };
     private static final Class<?>[] MOVE_PARAMS = new Class<?>[] { MoverType.class, Vec3.class };
@@ -59,6 +68,26 @@ public final class EntityCapabilities {
         }
     };
 
+    private static final ClassValue<Integer> REQUIRED_MASK_CACHE = new ClassValue<>() {
+        @Override
+        protected Integer computeValue(Class<?> baseClass) {
+            if (baseClass == Entity.class) return 0;
+            int m = 0;
+            if (LivingEntity.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_LIVING;
+            if (Mob.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_MOB;
+            if (Player.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_PLAYER;
+            if (ItemEntity.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_ITEM;
+            if (EntitySoAAdapter.PROJECTILE_CLASS.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_PROJECTILE;
+            if (Enemy.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_MONSTER;
+            if (Animal.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_ANIMAL;
+            if (EntitySoAAdapter.VILLAGER_CLASS.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_VILLAGER;
+            if (!baseClass.getName().startsWith("net.minecraft.") && Entity.class.isAssignableFrom(baseClass)) {
+                m |= EntitySoALayout.TYPE_MODDED;
+            }
+            return m;
+        }
+    };
+
     public final Class<?> entityClass;
     public final int typeMask;
     public final boolean isVanilla;
@@ -67,6 +96,9 @@ public final class EntityCapabilities {
     public final boolean isPlayer;
     public final boolean isMultipart;
     public final boolean isVehicle;
+    public final boolean isShulker;
+    public final boolean isBoss;
+    public final boolean isCollidableCandidate;
     public final boolean overridesPushEntities;
     public final boolean overridesDoPush;
     public final boolean overridesPushEntity;
@@ -76,9 +108,17 @@ public final class EntityCapabilities {
     public final boolean overridesTravel;
     public final boolean overridesCheckDespawn;
     public final boolean overridesTickOrAi;
-    public final boolean hasForeignSubclassMixin;
+    public final boolean overridesCustomAiStep;
+    public final boolean overridesCanBeCollidedWith;
+    public final boolean overridesCanCollideWith;
+    public final boolean hasForeignPushMixin;
+    public final boolean hasForeignAiMixin;
+    public final boolean hasForeignDespawnMixin;
+    public final boolean canNearestPlayer;
     public final int initialTier;
 
+    private volatile boolean canFastPush;
+    private volatile boolean canAdaptiveSleep;
     private volatile int activeTier;
     private volatile boolean downgraded;
     private volatile String downgradeReason;
@@ -92,6 +132,9 @@ public final class EntityCapabilities {
         boolean isPlayer,
         boolean isMultipart,
         boolean isVehicle,
+        boolean isShulker,
+        boolean isBoss,
+        boolean isCollidableCandidate,
         boolean overridesPushEntities,
         boolean overridesDoPush,
         boolean overridesPushEntity,
@@ -101,7 +144,15 @@ public final class EntityCapabilities {
         boolean overridesTravel,
         boolean overridesCheckDespawn,
         boolean overridesTickOrAi,
-        boolean hasForeignSubclassMixin,
+        boolean overridesCustomAiStep,
+        boolean overridesCanBeCollidedWith,
+        boolean overridesCanCollideWith,
+        boolean hasForeignPushMixin,
+        boolean hasForeignAiMixin,
+        boolean hasForeignDespawnMixin,
+        boolean canFastPush,
+        boolean canNearestPlayer,
+        boolean canAdaptiveSleep,
         int initialTier
     ) {
         this.entityClass = entityClass;
@@ -112,6 +163,9 @@ public final class EntityCapabilities {
         this.isPlayer = isPlayer;
         this.isMultipart = isMultipart;
         this.isVehicle = isVehicle;
+        this.isShulker = isShulker;
+        this.isBoss = isBoss;
+        this.isCollidableCandidate = isCollidableCandidate;
         this.overridesPushEntities = overridesPushEntities;
         this.overridesDoPush = overridesDoPush;
         this.overridesPushEntity = overridesPushEntity;
@@ -121,7 +175,15 @@ public final class EntityCapabilities {
         this.overridesTravel = overridesTravel;
         this.overridesCheckDespawn = overridesCheckDespawn;
         this.overridesTickOrAi = overridesTickOrAi;
-        this.hasForeignSubclassMixin = hasForeignSubclassMixin;
+        this.overridesCustomAiStep = overridesCustomAiStep;
+        this.overridesCanBeCollidedWith = overridesCanBeCollidedWith;
+        this.overridesCanCollideWith = overridesCanCollideWith;
+        this.hasForeignPushMixin = hasForeignPushMixin;
+        this.hasForeignAiMixin = hasForeignAiMixin;
+        this.hasForeignDespawnMixin = hasForeignDespawnMixin;
+        this.canFastPush = canFastPush;
+        this.canNearestPlayer = canNearestPlayer;
+        this.canAdaptiveSleep = canAdaptiveSleep;
         this.initialTier = initialTier;
         this.activeTier = initialTier;
     }
@@ -138,12 +200,42 @@ public final class EntityCapabilities {
         return activeTier;
     }
 
+    public boolean canFastPush() {
+        return canFastPush;
+    }
+
+    public boolean canAdaptiveSleep() {
+        return canAdaptiveSleep;
+    }
+
     public boolean isDowngraded() {
         return downgraded;
     }
 
     public String downgradeReason() {
         return downgradeReason;
+    }
+
+    /**
+     * Step 5 Soft Circuit Breaker: steps down Tier 0 -> Tier 1 (disables Adaptive Sleep only,
+     * keeping Phase 1/2/3 intact).
+     */
+    public void downgradeSleep(String reason) {
+        if (!this.canAdaptiveSleep) return;
+        synchronized (this) {
+            if (!this.canAdaptiveSleep) return;
+            this.canAdaptiveSleep = false;
+            if (this.activeTier == EntitySoALayout.TIER_0_FULL) {
+                this.activeTier = EntitySoALayout.TIER_1_PARTIAL;
+            }
+            this.downgraded = true;
+            this.downgradeReason = reason;
+            CIRCUIT_BREAKER_DOWNGRADES.incrementAndGet();
+            Nephritis.LOGGER.warn(
+                "[Nephritis SoA Circuit Breaker] Stepped down {} to Tier 1 (sleep disabled): {}",
+                entityClass.getName(), reason
+            );
+        }
     }
 
     /**
@@ -161,7 +253,9 @@ public final class EntityCapabilities {
             return;
         }
         synchronized (this) {
-            if (this.downgraded) return;
+            if (this.activeTier == EntitySoALayout.TIER_2_SHADOW && this.downgraded) return;
+            this.canFastPush = false;
+            this.canAdaptiveSleep = false;
             this.activeTier = EntitySoALayout.TIER_2_SHADOW;
             this.downgraded = true;
             this.downgradeReason = reason;
@@ -180,19 +274,7 @@ public final class EntityCapabilities {
 
     public static int requiredTypeMaskFor(Class<?> baseClass) {
         if (baseClass == null || baseClass == Entity.class) return 0;
-        int m = 0;
-        if (LivingEntity.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_LIVING;
-        if (Mob.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_MOB;
-        if (Player.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_PLAYER;
-        if (ItemEntity.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_ITEM;
-        if (EntitySoAAdapter.PROJECTILE_CLASS.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_PROJECTILE;
-        if (Enemy.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_MONSTER;
-        if (Animal.class.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_ANIMAL;
-        if (EntitySoAAdapter.VILLAGER_CLASS.isAssignableFrom(baseClass)) m |= EntitySoALayout.TYPE_VILLAGER;
-        if (!baseClass.getName().startsWith("net.minecraft.") && Entity.class.isAssignableFrom(baseClass)) {
-            m |= EntitySoALayout.TYPE_MODDED;
-        }
-        return m;
+        return REQUIRED_MASK_CACHE.get(baseClass);
     }
 
     private static EntityCapabilities inspect(Class<?> type) {
@@ -204,6 +286,8 @@ public final class EntityCapabilities {
         boolean isProjectile = EntitySoAAdapter.PROJECTILE_CLASS.isAssignableFrom(type);
         boolean isMultipart = EntitySoAAdapter.isMultipartClass(type);
         boolean isVehicle = EntitySoAAdapter.isVehicleClass(type);
+        boolean isShulker = Shulker.class.isAssignableFrom(type);
+        boolean isBoss = EntitySoAAdapter.isBoss(type);
 
         int typeMask = 0;
         if (isLiving) typeMask |= EntitySoALayout.TYPE_LIVING;
@@ -227,8 +311,13 @@ public final class EntityCapabilities {
         boolean overridesTravel = false;
         boolean overridesCheckDespawn = false;
         boolean overridesTickOrAi = false;
+        boolean overridesCustomAiStep = false;
         boolean overridesMultipartMethod = false;
-        boolean hasForeignSubclassMixin = false;
+        boolean overridesCanBeCollidedWith = false;
+        boolean overridesCanCollideWith = false;
+        boolean hasForeignPushMixin = false;
+        boolean hasForeignAiMixin = false;
+        boolean hasForeignDespawnMixin = false;
 
         // Walk hierarchy strictly below Mob / LivingEntity / Entity base classes so
         // vanilla base methods and framework mixins on Entity/LivingEntity/Mob are not misclassified.
@@ -242,7 +331,9 @@ public final class EntityCapabilities {
                 methods = c.getDeclaredMethods();
             } catch (Throwable t) {
                 // Broken optional dependency on class introspection -> safest fallback is Tier 2
-                hasForeignSubclassMixin = true;
+                hasForeignPushMixin = true;
+                hasForeignAiMixin = true;
+                hasForeignDespawnMixin = true;
                 break;
             }
             for (Method m : methods) {
@@ -251,15 +342,28 @@ public final class EntityCapabilities {
                 Class<?> ret = m.getReturnType();
 
                 if (isForeignMixinMethod(name)) {
-                    hasForeignSubclassMixin = true;
+                    String lower = name.toLowerCase(Locale.ROOT);
+                    if (lower.contains("push") || lower.contains("cram") || lower.contains("collid")) {
+                        hasForeignPushMixin = true;
+                    }
+                    if (lower.contains("aistep") || lower.contains("serverai") || lower.contains("goal") || lower.contains("brain")) {
+                        hasForeignAiMixin = true;
+                    }
+                    if (lower.contains("despawn")) {
+                        hasForeignDespawnMixin = true;
+                    }
                 }
                 if (ret == void.class) {
                     if (params.length == 0) {
                         if (PUSH_ENTITIES_NAMES.contains(name)) overridesPushEntities = true;
                         else if (CHECK_DESPAWN_NAMES.contains(name)) overridesCheckDespawn = true;
-                        else if (isModdedClass && (TICK_NAMES.contains(name) || AI_STEP_NAMES.contains(name)
-                            || CUSTOM_AI_STEP_NAMES.contains(name))) {
-                            overridesTickOrAi = true;
+                        else if (isModdedClass) {
+                            if (CUSTOM_AI_STEP_NAMES.contains(name)) {
+                                overridesCustomAiStep = true;
+                                overridesTickOrAi = true;
+                            } else if (TICK_NAMES.contains(name) || AI_STEP_NAMES.contains(name)) {
+                                overridesTickOrAi = true;
+                            }
                         }
                     } else if (Arrays.equals(params, ENTITY_PARAM)) {
                         if (DO_PUSH_NAMES.contains(name)) overridesDoPush = true;
@@ -267,15 +371,19 @@ public final class EntityCapabilities {
                     } else if (Arrays.equals(params, THREE_DOUBLES)) {
                         if (PUSH_VEC_NAMES.contains(name)) overridesPushVec = true;
                     } else if (Arrays.equals(params, MOVE_PARAMS)) {
-                        // Unique signature (MoverType, Vec3) -> void across all MC versions
                         overridesMove = true;
                     } else if (Arrays.equals(params, TRAVEL_PARAMS)) {
-                        // Unique signature (Vec3) -> void on LivingEntity subclasses
                         if (isModdedClass || isLiving) overridesTravel = true;
                     }
-                } else if (ret == boolean.class && params.length == 0) {
-                    if (IS_PUSHABLE_NAMES.contains(name)) overridesIsPushable = true;
-                    else if (MULTIPART_NAMES.contains(name)) overridesMultipartMethod = true;
+                } else if (ret == boolean.class) {
+                    if (params.length == 0) {
+                        if (IS_PUSHABLE_NAMES.contains(name)) overridesIsPushable = true;
+                        else if (MULTIPART_NAMES.contains(name)) overridesMultipartMethod = true;
+                        else if (CAN_BE_COLLIDED_WITH_NAMES.contains(name)) overridesCanBeCollidedWith = true;
+                    } else if (Arrays.equals(params, ENTITY_PARAM)) {
+                        if (CAN_BE_COLLIDED_WITH_NAMES.contains(name)) overridesCanBeCollidedWith = true;
+                        else if (CAN_COLLIDE_WITH_NAMES.contains(name)) overridesCanCollideWith = true;
+                    }
                 } else if (MULTIPART_NAMES.contains(name) && params.length == 0) {
                     overridesMultipartMethod = true;
                 }
@@ -287,30 +395,38 @@ public final class EntityCapabilities {
             typeMask |= EntitySoALayout.TYPE_MULTIPART;
         }
 
-        // Assign Tier (0 = Full SoA, 1 = Partial SoA, 2 = Shadow Read-Only)
+        boolean isCollidableCandidate = isVehicle || isShulker || overridesCanBeCollidedWith;
+
+        // Granular per-phase capabilities:
+        // - Phase 1 (pushEntities/cramming): safe whenever pushEntities/doPush/push(Entity) are standard
+        //   (even if move/travel/tick/aiStep/isPushable/push(3d) are overridden or entity is a single-part boss!).
+        boolean canFastPush = isMob
+            && !isMultipart
+            && !isVehicle
+            && !isShulker
+            && !overridesPushEntities
+            && !overridesDoPush
+            && !overridesPushEntity
+            && !hasForeignPushMixin;
+
+        // - Phase 3 (NearestPlayer): read-only player distance lookup, safe for any mob without custom checkDespawn.
+        boolean canNearestPlayer = isMob && !overridesCheckDespawn && !hasForeignDespawnMixin;
+
+        // - Phase 4 (Adaptive Sleep on Mob.serverAiStep only): safe for non-boss mobs without custom customServerAiStep
+        //   or custom move/travel (modded mobs that only override tick/aiStep for animations/cooldowns stay eligible for Tier 0!).
+        boolean canAdaptiveSleep = canFastPush
+            && !isBoss
+            && !overridesCustomAiStep
+            && !overridesMove
+            && !hasForeignAiMixin;
+
         int tier;
-        if (!isMob
-            || isMultipart
-            || isVehicle
-            || EntitySoAAdapter.isBoss(type)
-            || Shulker.class.isAssignableFrom(type)
-            || overridesPushEntities
-            || overridesDoPush
-            || overridesPushEntity
-            || overridesMove
-            || hasForeignSubclassMixin) {
-            tier = EntitySoALayout.TIER_2_SHADOW;
-        } else if (!isVanilla
-            && (overridesTickOrAi || overridesTravel || overridesCheckDespawn
-                || overridesIsPushable || overridesPushVec)) {
-            // Tier 1 (Partial SoA): complex modded mobs/bosses with custom tick/travel/AI
-            // but standard AABB & pushEntities -> keep custom AI/tick 100% untouched,
-            // accelerate spatial index, cramming/pushing, and NearestPlayer via Rust SoA!
-            tier = EntitySoALayout.TIER_1_PARTIAL;
-        } else if (overridesCheckDespawn || overridesPushVec) {
+        if (canFastPush && canAdaptiveSleep) {
+            tier = EntitySoALayout.TIER_0_FULL;
+        } else if (canFastPush) {
             tier = EntitySoALayout.TIER_1_PARTIAL;
         } else {
-            tier = EntitySoALayout.TIER_0_FULL;
+            tier = EntitySoALayout.TIER_2_SHADOW;
         }
 
         switch (tier) {
@@ -328,6 +444,9 @@ public final class EntityCapabilities {
             isPlayer,
             isMultipart,
             isVehicle,
+            isShulker,
+            isBoss,
+            isCollidableCandidate,
             overridesPushEntities,
             overridesDoPush,
             overridesPushEntity,
@@ -337,13 +456,23 @@ public final class EntityCapabilities {
             overridesTravel,
             overridesCheckDespawn,
             overridesTickOrAi,
-            hasForeignSubclassMixin,
+            overridesCustomAiStep,
+            overridesCanBeCollidedWith,
+            overridesCanCollideWith,
+            hasForeignPushMixin,
+            hasForeignAiMixin,
+            hasForeignDespawnMixin,
+            canFastPush,
+            canNearestPlayer,
+            canAdaptiveSleep,
             tier
         );
     }
 
     private static boolean isForeignMixinMethod(String name) {
-        if (name.contains("nephritis$") || name.contains("lithium$")) return false;
+        for (String safe : SAFE_MIXIN_TOKENS) {
+            if (name.contains(safe)) return false;
+        }
         return name.startsWith("handler$")
             || name.startsWith("redirect$")
             || name.startsWith("modify$")

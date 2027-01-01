@@ -5,20 +5,27 @@ import me.nakoulaf4.nephritis.Nephritis;
 import me.nakoulaf4.nephritis.entity.DynamicAiThrottle;
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
 import me.nakoulaf4.nephritis.entity.EntitySectionCacheAccess;
+import me.nakoulaf4.nephritis.entity.NephritisThreadScratch;
 import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
+import me.nakoulaf4.nephritis.pathfinding.PathTypeFastAccess;
 import me.nakoulaf4.nephritis.pathfinding.jps.ChangeLog;
 import me.nakoulaf4.nephritis.pathfinding.jps.ChangeLogHolder;
-import me.nakoulaf4.nephritis.world.ServerTickClock;
+import me.nakoulaf4.nephritis.world.SectionBlockMeta;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.lang.ref.Reference;
 import java.nio.ByteBuffer;
@@ -48,7 +55,8 @@ public final class EntitySoAStore {
     private static final double VANILLA_PAIR_FACTOR = 2.0D;
     private static final double VERIFY_TOLERANCE = 1.0E-5D;
     private static final ImmutableList<Entity> EMPTY_PASSENGERS = ImmutableList.of();
-    private static final boolean HAS_SECTION_CACHE = EntitySectionCacheAccess.class.isAssignableFrom(Entity.class);
+    private static final boolean HAS_SECTION_META =
+        PathTypeFastAccess.SectionPathMetaAccess.class.isAssignableFrom(LevelChunkSection.class);
 
     // HotRecord field byte offsets (must match rust/nephritis_native/src/soa.rs)
     private static final int REC_BYTES = EntitySoALayout.HOT_RECORD_BYTES;
@@ -78,6 +86,10 @@ public final class EntitySoAStore {
     private Entity[] entities;
     private EntityCapabilities[] caps;
     private int[] wakeTicks;
+    // Per-slot 16x16x16 section no-climbable cache keyed by per-section writeVersion (immune to unrelated chunk edits!)
+    private PathTypeFastAccess.SectionPathMetaAccess[] climbSecMeta;
+    private long[] climbSectionKey;
+    private int[] climbSecVer;
 
     // Off-heap 64-byte-aligned DirectByteBuffers (Zero-Copy JNI)
     private ByteBuffer hotBuf;
@@ -100,10 +112,21 @@ public final class EntitySoAStore {
     private DoubleBuffer playerXBuf, playerYBuf, playerZBuf;
     private IntBuffer hitsIntBuf;
 
-    // Active players & multipart sub-parts snapshot for current tick
+    // Active players, collidable entities & multipart sub-parts snapshot for current tick
     private ServerPlayer[] activePlayers = new ServerPlayer[INITIAL_MAX_PLAYERS];
     private int activePlayerCount;
     private Entity[] tickParts = EntitySoAAdapter.EMPTY_PARTS;
+    private Entity[] collidableParts = EntitySoAAdapter.EMPTY_PARTS;
+    private int collidablePartsCount;
+    private double partsMinX = Double.POSITIVE_INFINITY;
+    private double partsMinY = Double.POSITIVE_INFINITY;
+    private double partsMinZ = Double.POSITIVE_INFINITY;
+    private double partsMaxX = Double.NEGATIVE_INFINITY;
+    private double partsMaxY = Double.NEGATIVE_INFINITY;
+    private double partsMaxZ = Double.NEGATIVE_INFINITY;
+    private Entity[] collidableEntities = new Entity[32];
+    private int collidableCount;
+    private int worldTypeMask;
 
     // Mid-tick mutation buffers (keep soaId & gridBuf immutable during batchActive)
     private int[] midTickDirty = new int[256];
@@ -126,6 +149,9 @@ public final class EntitySoAStore {
 
     // Per-tick state
     private boolean batchActive;
+    private boolean gridBuilt;
+    private int queriesThisTick;
+    private int gridWantedTicks;
     private boolean nativeBatchUsed;
     private boolean anySleepingThisTick;
     private int lastBatchTick = Integer.MIN_VALUE;
@@ -182,6 +208,9 @@ public final class EntitySoAStore {
         EntityCapabilities[] newCaps = new EntityCapabilities[clamped];
         int[] newWake = new int[clamped];
         Arrays.fill(newWake, -1);
+        PathTypeFastAccess.SectionPathMetaAccess[] newClimbMeta = new PathTypeFastAccess.SectionPathMetaAccess[clamped];
+        long[] newClimbKey = new long[clamped];
+        int[] newClimbVer = new int[clamped];
         int[] newStamp = new int[clamped];
 
         int s4 = newStride * 4;
@@ -199,6 +228,9 @@ public final class EntitySoAStore {
             System.arraycopy(this.entities, 0, newEnts, 0, n);
             System.arraycopy(this.caps, 0, newCaps, 0, n);
             System.arraycopy(this.wakeTicks, 0, newWake, 0, n);
+            System.arraycopy(this.climbSecMeta, 0, newClimbMeta, 0, n);
+            System.arraycopy(this.climbSectionKey, 0, newClimbKey, 0, n);
+            System.arraycopy(this.climbSecVer, 0, newClimbVer, 0, n);
             for (int i = 0; i < n; i++) {
                 nFollowSq.put(i, this.followRangeSqBuf.get(i));
             }
@@ -210,6 +242,9 @@ public final class EntitySoAStore {
         this.entities = newEnts;
         this.caps = newCaps;
         this.wakeTicks = newWake;
+        this.climbSecMeta = newClimbMeta;
+        this.climbSectionKey = newClimbKey;
+        this.climbSecVer = newClimbVer;
         this.queryStamp = newStamp;
         this.currentQueryStamp = 0;
 
@@ -274,6 +309,10 @@ public final class EntitySoAStore {
         return batchActive;
     }
 
+    public boolean isGridBuilt() {
+        return gridBuilt;
+    }
+
     public int count() {
         return count;
     }
@@ -294,7 +333,7 @@ public final class EntitySoAStore {
             }
             midTickAdded[midTickAddedCount++] = entity;
             if (EntityCapabilities.of(entity).isMultipart) {
-                this.tickParts = EntitySoAAdapter.snapshotParts(level);
+                refreshPartsSnapshot();
             }
             return;
         }
@@ -318,6 +357,7 @@ public final class EntitySoAStore {
         entities[id] = entity;
         caps[id] = cap;
         wakeTicks[id] = -1;
+        climbSecMeta[id] = null;
         followRangeSqBuf.put(id, EntitySoAAdapter.followRangeSq(entity));
         acc.nephritis$setSoaStore(this);
         acc.nephritis$setSoaId(id);
@@ -353,6 +393,9 @@ public final class EntitySoAStore {
             entities[id] = moved;
             caps[id] = caps[last];
             wakeTicks[id] = wakeTicks[last];
+            climbSecMeta[id] = climbSecMeta[last];
+            climbSectionKey[id] = climbSectionKey[last];
+            climbSecVer[id] = climbSecVer[last];
             followRangeSqBuf.put(id, followRangeSqBuf.get(last));
             if (moved != null) {
                 ((EntitySoAAccess) moved).nephritis$setSoaId(id);
@@ -361,6 +404,7 @@ public final class EntitySoAStore {
         entities[last] = null;
         caps[last] = null;
         wakeTicks[last] = -1;
+        climbSecMeta[last] = null;
     }
 
     private void flushPendingMutations() {
@@ -401,7 +445,7 @@ public final class EntitySoAStore {
      * Reads all 6 pre-tick bounds from a single 80-byte HotRecord cache line!
      */
     public void onBoundsChanged(int soaId, AABB box) {
-        if (!batchActive || soaId < 0 || soaId >= count || box == null) return;
+        if (!gridBuilt || !batchActive || soaId < 0 || soaId >= count || box == null) return;
         byte dirty = dirtyFlagsBuf.get(soaId);
         if ((dirty & EntitySoALayout.DIRTY_MIDTICK_MOVED) != 0) {
             expandDirtyEnvelope(box);
@@ -446,6 +490,7 @@ public final class EntitySoAStore {
     public void preTick(int serverTick) {
         flushPendingMutations();
         batchActive = false;
+        gridBuilt = false;
         nativeBatchUsed = false;
 
         if (!EntitySoAManager.isEnabled() || !EntitySoAAdapter.levelRunsNormally(level)) {
@@ -456,11 +501,21 @@ public final class EntitySoAStore {
             return;
         }
 
+        if (queriesThisTick >= 16) {
+            gridWantedTicks = 40;
+        }
+        queriesThisTick = 0;
+        final boolean wantGrid = EntitySoAManager.isPhase2Query()
+            && (gridWantedTicks > 0 || EntitySoAManager.isVerifyMode());
+        if (gridWantedTicks > 0) {
+            gridWantedTicks--;
+        }
+
         final long startNs = System.nanoTime();
         lastBatchTick = serverTick;
         tickCounter++;
         cachedMaxCramming = EntitySoAAdapter.maxEntityCramming(level);
-        this.tickParts = EntitySoAAdapter.snapshotParts(level);
+        refreshPartsSnapshot();
 
         if (level instanceof ChangeLogHolder holder) {
             long head = holder.nephritis$pathChangeLog().head();
@@ -470,15 +525,14 @@ public final class EntitySoAStore {
             blocksChangedThisTick = false;
         }
 
-        final long gameTime = ServerTickClock.gameTime(level);
         final int pCount = packPlayers();
         final boolean wantSleep = EntitySoAManager.isPhase4AdaptiveSleep()
             && !(DynamicAiThrottle.isEnabled() && pCount == 0);
-        this.needsStaleCompact = snapshotCoreRecords(n, gameTime);
+        this.needsStaleCompact = snapshotCoreRecords(n);
         if (wantSleep && this.tier0Count > 0) {
             snapshotTier0SleepFlags(serverTick, n);
         }
-        dispatchBatch(n, pCount, wantSleep);
+        dispatchBatch(n, pCount, wantSleep, wantGrid);
 
         totalBatches++;
         totalBatchNanos += Math.max(0L, System.nanoTime() - startNs);
@@ -488,11 +542,93 @@ public final class EntitySoAStore {
         }
     }
 
-    private boolean snapshotCoreRecords(int n, long gameTime) {
+    private boolean resolveSectionNoClimbable(ServerLevel lvl, int slot, int sx, int by, int sz, long secKey) {
+        LevelChunk chunk = NephritisThreadScratch.get().getTickChunk(lvl, sx, sz);
+        if (chunk == null) {
+            this.climbSecMeta[slot] = null;
+            return false;
+        }
+        int secIdx = lvl.getSectionIndex(by);
+        LevelChunkSection[] secs = chunk.getSections();
+        if (secIdx < 0 || secIdx >= secs.length) {
+            this.climbSecMeta[slot] = null;
+            return false;
+        }
+        LevelChunkSection sec = secs[secIdx];
+        if (sec == null) {
+            this.climbSecMeta[slot] = null;
+            return false;
+        }
+        PathTypeFastAccess.SectionPathMetaAccess meta = (PathTypeFastAccess.SectionPathMetaAccess) sec;
+        int ver = meta.nephritis$getWriteVersion();
+        int flags = SectionBlockMeta.computeHomeFlags(sec);
+        if ((flags & EntitySectionCacheAccess.FLAG_NO_CLIMBABLE) != 0) {
+            this.climbSecMeta[slot] = meta;
+            this.climbSectionKey[slot] = secKey;
+            this.climbSecVer[slot] = ver;
+            return true;
+        }
+        this.climbSecMeta[slot] = null;
+        return false;
+    }
+
+    private void refreshPartsSnapshot() {
+        Entity[] parts = EntitySoAAdapter.snapshotParts(level);
+        this.tickParts = parts;
+        int len = parts.length;
+        if (len == 0) {
+            this.collidableParts = EntitySoAAdapter.EMPTY_PARTS;
+            this.collidablePartsCount = 0;
+            this.partsMinX = Double.POSITIVE_INFINITY;
+            this.partsMinY = Double.POSITIVE_INFINITY;
+            this.partsMinZ = Double.POSITIVE_INFINITY;
+            this.partsMaxX = Double.NEGATIVE_INFINITY;
+            this.partsMaxY = Double.NEGATIVE_INFINITY;
+            this.partsMaxZ = Double.NEGATIVE_INFINITY;
+            return;
+        }
+        double mnX = Double.POSITIVE_INFINITY, mnY = Double.POSITIVE_INFINITY, mnZ = Double.POSITIVE_INFINITY;
+        double mxX = Double.NEGATIVE_INFINITY, mxY = Double.NEGATIVE_INFINITY, mxZ = Double.NEGATIVE_INFINITY;
+        Entity[] col = this.collidableParts.length < len ? new Entity[len] : this.collidableParts;
+        int colCnt = 0;
+        for (int i = 0; i < len; i++) {
+            Entity p = parts[i];
+            if (p == null || p.isRemoved()) continue;
+            AABB pb = p.getBoundingBox();
+            if (pb.minX < mnX) mnX = pb.minX;
+            if (pb.minY < mnY) mnY = pb.minY;
+            if (pb.minZ < mnZ) mnZ = pb.minZ;
+            if (pb.maxX > mxX) mxX = pb.maxX;
+            if (pb.maxY > mxY) mxY = pb.maxY;
+            if (pb.maxZ > mxZ) mxZ = pb.maxZ;
+            EntityCapabilities pc = EntityCapabilities.of(p);
+            if (pc.isCollidableCandidate && (EntitySoAAdapter.canBeCollidedWith(p) || !pc.isVanilla)) {
+                col[colCnt++] = p;
+            }
+        }
+        // Pad partsBounds by 4.0 blocks so rotating/stepping multipart boss arms stay enclosed all tick!
+        final double partPad = 4.0D;
+        this.collidableParts = col;
+        this.collidablePartsCount = colCnt;
+        this.partsMinX = mnX - partPad;
+        this.partsMinY = mnY - partPad;
+        this.partsMinZ = mnZ - partPad;
+        this.partsMaxX = mxX + partPad;
+        this.partsMaxY = mxY + partPad;
+        this.partsMaxZ = mxZ + partPad;
+    }
+
+    private boolean snapshotCoreRecords(int n) {
         final Entity[] ents = this.entities;
         final EntityCapabilities[] capArr = this.caps;
+        final PathTypeFastAccess.SectionPathMetaAccess[] cMetaArr = this.climbSecMeta;
+        final long[] cKeyArr = this.climbSectionKey;
+        final int[] cVerArr = this.climbSecVer;
         final ByteBuffer hot = this.hotBuf;
         final ServerLevel lvl = this.level;
+        Entity[] colArr = this.collidableEntities;
+        int colCnt = 0;
+        int wTypeMask = 0;
         int t0 = 0, t1 = 0, t2 = 0;
         int pFast = 0, pMiss = 0;
         boolean stale = false;
@@ -512,6 +648,7 @@ public final class EntitySoAStore {
             else if (tier == EntitySoALayout.TIER_1_PARTIAL) t1++;
             else t2++;
 
+            wTypeMask |= cap.typeMask;
             Vec3 pos = e.position();
             AABB box = e.getBoundingBox();
 
@@ -536,13 +673,33 @@ public final class EntitySoAStore {
             boolean passenger = e.isPassenger();
             if (passenger) flags |= EntitySoALayout.FLAG_PASSENGER;
             if (cap.isMob) flags |= EntitySoALayout.FLAG_IS_MOB;
+            if (cap.isCollidableCandidate
+                && (cap.isVehicle || cap.isShulker || EntitySoAAdapter.canBeCollidedWith(e) || !cap.isVanilla)) {
+                flags |= EntitySoALayout.FLAG_COLLIDABLE;
+                if (colCnt >= colArr.length) {
+                    colArr = Arrays.copyOf(colArr, colArr.length << 1);
+                    this.collidableEntities = colArr;
+                }
+                colArr[colCnt++] = e;
+            }
             if ((cap.isLiving || cap.isVehicle) && alive && (!cap.isPlayer || !e.isSpectator())) {
                 boolean pushable;
-                if (HAS_SECTION_CACHE && !cap.overridesIsPushable && cap.isLiving
-                    && ((EntitySectionCacheAccess) e).nephritis$isPointNoClimbable(
-                        lvl, Mth.floor(pos.x), Mth.floor(pos.y), Mth.floor(pos.z), gameTime)) {
-                    pushable = true;
-                    pFast++;
+                if (HAS_SECTION_META && !cap.overridesIsPushable && cap.isLiving) {
+                    int sx = Mth.floor(pos.x) >> 4;
+                    int by = Mth.floor(pos.y);
+                    int sz = Mth.floor(pos.z) >> 4;
+                    long secKey = SectionPos.asLong(sx, by >> 4, sz);
+                    PathTypeFastAccess.SectionPathMetaAccess meta = cMetaArr[i];
+                    if (meta != null && cKeyArr[i] == secKey && meta.nephritis$getWriteVersion() == cVerArr[i]) {
+                        pushable = true;
+                        pFast++;
+                    } else if (resolveSectionNoClimbable(lvl, i, sx, by, sz, secKey)) {
+                        pushable = true;
+                        pFast++;
+                    } else {
+                        pushable = e.isPushable();
+                        pMiss++;
+                    }
                 } else {
                     pushable = e.isPushable();
                     pMiss++;
@@ -555,6 +712,11 @@ public final class EntitySoAStore {
             int eid = e.getId();
             hot.putInt(off + OFF_ROOT_ID, passenger ? resolveRootId(e, eid) : eid);
         }
+        if (colCnt < this.collidableCount) {
+            Arrays.fill(colArr, colCnt, this.collidableCount, null);
+        }
+        this.collidableCount = colCnt;
+        this.worldTypeMask = wTypeMask;
         this.tier0Count = t0;
         this.tier1Count = t1;
         this.tier2Count = t2;
@@ -572,29 +734,29 @@ public final class EntitySoAStore {
 
         for (int i = 0; i < n; i++, off += REC_BYTES) {
             EntityCapabilities cap = capArr[i];
-            if (!cap.isMob || cap.tier() != EntitySoALayout.TIER_0_FULL) continue;
+            if (!cap.canAdaptiveSleep()) continue;
+            Mob mob = (Mob) ents[i];
+            if (mob == null) continue;
             int flags = hot.getInt(off + OFF_FLAGS);
             if ((flags & (EntitySoALayout.FLAG_ALIVE | EntitySoALayout.FLAG_ON_GROUND))
                 != (EntitySoALayout.FLAG_ALIVE | EntitySoALayout.FLAG_ON_GROUND)) continue;
-            Mob mob = (Mob) ents[i];
-            if (mob == null) continue;
-            int extra = 0;
-            if (mob.getTarget() != null) extra |= EntitySoALayout.FLAG_HAS_TARGET;
-            if (HAS_SECTION_CACHE
-                ? ((EntitySectionCacheAccess) mob).nephritis$isInFluidFast()
-                : (mob.isInWater() || mob.isInLava())) {
-                extra |= EntitySoALayout.FLAG_IN_FLUID;
+            // Fast early-out: chasing mobs (target != null) cannot sleep -> skip fluid interface cast & velocity!
+            if (mob.getTarget() != null) {
+                hot.putInt(off + OFF_FLAGS, flags | EntitySoALayout.FLAG_HAS_TARGET);
+                continue;
+            }
+            if (mob.tickCount < 20 || mob.hurtTime > 0 || wakeArr[i] >= serverTick
+                || EntitySoAAdapter.isLeashedFast(mob)) {
+                hot.putInt(off + OFF_FLAGS, flags | EntitySoALayout.FLAG_WAKE_LOCK);
+                continue;
             }
             Vec3 vel = mob.getDeltaMovement();
             if (vel.x * vel.x + vel.z * vel.z >= 1.0e-6D || vel.y > 0.01D || vel.y < -0.15D) {
-                extra |= EntitySoALayout.FLAG_MOVING;
+                hot.putInt(off + OFF_FLAGS, flags | EntitySoALayout.FLAG_MOVING);
+                continue;
             }
-            if (mob.tickCount < 20 || mob.hurtTime > 0 || EntitySoAAdapter.isLeashedFast(mob)
-                || wakeArr[i] >= serverTick) {
-                extra |= EntitySoALayout.FLAG_WAKE_LOCK;
-            }
-            if (extra != 0) {
-                hot.putInt(off + OFF_FLAGS, flags | extra);
+            if (mob.isInWater() || mob.isInLava()) {
+                hot.putInt(off + OFF_FLAGS, flags | EntitySoALayout.FLAG_IN_FLUID);
             }
         }
     }
@@ -629,8 +791,9 @@ public final class EntitySoAStore {
         return pCount;
     }
 
-    private void dispatchBatch(int n, int pCount, boolean wantSleep) {
+    private void dispatchBatch(int n, int pCount, boolean wantSleep, boolean wantGrid) {
         int batchFlags = 0;
+        if (wantGrid) batchFlags |= EntitySoALayout.BATCH_DO_GRID;
         if (EntitySoAManager.isPhase1Cramming()) batchFlags |= EntitySoALayout.BATCH_DO_CRAM;
         if (EntitySoAManager.isPhase3NearestPlayer()) batchFlags |= EntitySoALayout.BATCH_DO_NEAREST;
         if (wantSleep) {
@@ -649,6 +812,7 @@ public final class EntitySoAStore {
             if (rc == 0) {
                 nativeBatchUsed = true;
                 batchActive = true;
+                gridBuilt = wantGrid;
                 totalNativeBatches++;
                 setAnySleeping(wantSleep && gridBuf.getInt(12 * 4) > 0);
                 return;
@@ -656,6 +820,7 @@ public final class EntitySoAStore {
         }
         boolean fbSleeping = runJavaFallbackBatch(n, pCount, batchFlags);
         batchActive = true;
+        gridBuilt = wantGrid;
         totalJavaBatches++;
         setAnySleeping(wantSleep && fbSleeping);
     }
@@ -692,6 +857,7 @@ public final class EntitySoAStore {
         }
         setAnySleeping(false);
         batchActive = false;
+        gridBuilt = false;
         flushPendingMutations();
         if (needsStaleCompact) {
             needsStaleCompact = false;
@@ -710,7 +876,7 @@ public final class EntitySoAStore {
         int id = acc.nephritis$soaId();
         if (id < 0 || id >= count || entities[id] != mob) return false;
         EntityCapabilities cap = caps[id];
-        if (cap == null || cap.tier() == EntitySoALayout.TIER_2_SHADOW) return false;
+        if (cap == null || !cap.canFastPush()) return false;
 
         try {
             byte dirty = dirtyFlagsBuf.get(id);
@@ -744,11 +910,79 @@ public final class EntitySoAStore {
     }
 
     // =========================================================================
+    // Phase 2A: O(1) Collidable Entity Fast-Path (works WITH multipart bosses!)
+    // =========================================================================
+
+    public List<VoxelShape> collectEntityCollisions(Entity source, AABB bounds) {
+        if (!batchActive || !EntitySoAManager.isPhase2Query() || bounds == null) return null;
+        if (bounds.getSize() < 1.0E-7D) return List.of();
+        int colCnt = this.collidableCount;
+        int colParts = this.collidablePartsCount;
+        int addedCnt = this.midTickAddedCount;
+        if (colCnt == 0 && colParts == 0 && addedCnt == 0) {
+            return List.of();
+        }
+        if (colCnt > 128) return null;
+        double qMinX = bounds.minX - 1.0E-7D;
+        double qMinY = bounds.minY - 1.0E-7D;
+        double qMinZ = bounds.minZ - 1.0E-7D;
+        double qMaxX = bounds.maxX + 1.0E-7D;
+        double qMaxY = bounds.maxY + 1.0E-7D;
+        double qMaxZ = bounds.maxZ + 1.0E-7D;
+        ArrayList<VoxelShape> shapes = null;
+        final Entity[] cols = this.collidableEntities;
+        for (int i = 0; i < colCnt; i++) {
+            Entity e = cols[i];
+            if (e == null || e == source || e.isRemoved() || e.isSpectator()) continue;
+            AABB eb = e.getBoundingBox();
+            if (eb.minX >= qMaxX || eb.maxX <= qMinX
+                || eb.minY >= qMaxY || eb.maxY <= qMinY
+                || eb.minZ >= qMaxZ || eb.maxZ <= qMinZ) continue;
+            if (source != null ? !source.canCollideWith(e) : !EntitySoAAdapter.canBeCollidedWith(e)) continue;
+            if (shapes == null) shapes = new ArrayList<>(4);
+            shapes.add(Shapes.create(eb));
+        }
+        if (colParts > 0 && qMaxX > partsMinX && qMinX < partsMaxX
+            && qMaxY > partsMinY && qMinY < partsMaxY
+            && qMaxZ > partsMinZ && qMinZ < partsMaxZ) {
+            final Entity[] cp = this.collidableParts;
+            for (int i = 0; i < colParts; i++) {
+                Entity e = cp[i];
+                if (e == null || e == source || e.isRemoved() || e.isSpectator()) continue;
+                AABB eb = e.getBoundingBox();
+                if (eb.minX >= qMaxX || eb.maxX <= qMinX
+                    || eb.minY >= qMaxY || eb.maxY <= qMinY
+                    || eb.minZ >= qMaxZ || eb.maxZ <= qMinZ) continue;
+                if (source != null ? !source.canCollideWith(e) : !EntitySoAAdapter.canBeCollidedWith(e)) continue;
+                if (shapes == null) shapes = new ArrayList<>(4);
+                shapes.add(Shapes.create(eb));
+            }
+        }
+        if (addedCnt > 0) {
+            final Entity[] added = this.midTickAdded;
+            for (int i = 0; i < addedCnt; i++) {
+                Entity e = added[i];
+                if (e == null || e == source || e.isRemoved() || e.isSpectator() || e.level() != this.level) continue;
+                AABB eb = e.getBoundingBox();
+                if (eb.minX >= qMaxX || eb.maxX <= qMinX
+                    || eb.minY >= qMaxY || eb.maxY <= qMinY
+                    || eb.minZ >= qMaxZ || eb.maxZ <= qMinZ) continue;
+                if (source != null ? !source.canCollideWith(e) : !EntitySoAAdapter.canBeCollidedWith(e)) continue;
+                if (shapes == null) shapes = new ArrayList<>(4);
+                shapes.add(Shapes.create(eb));
+            }
+        }
+        return shapes != null ? shapes : List.of();
+    }
+
+    // =========================================================================
     // Phase 2: Zero-Copy Morton + f32 SIMD Spatial Query (with native PartEntity support!)
     // =========================================================================
 
     public List<Entity> queryRaw(Entity except, AABB bounds, Predicate<? super Entity> predicate) {
         if (!batchActive || !EntitySoAManager.isPhase2Query() || bounds == null) return null;
+        queriesThisTick++;
+        if (!gridBuilt) return null;
 
         float qMinX = Math.nextDown((float) bounds.minX);
         float qMinY = Math.nextDown((float) bounds.minY);
@@ -767,7 +1001,11 @@ public final class EntitySoAStore {
             && bounds.maxX > dirtyMinX && bounds.minX < dirtyMaxX
             && bounds.maxY > dirtyMinY && bounds.minY < dirtyMaxY
             && bounds.maxZ > dirtyMinZ && bounds.minZ < dirtyMaxZ;
-        if (found == 0 && !checkDirty && midTickAddedCount == 0 && tickParts.length == 0) {
+        boolean partsHit = tickParts.length > 0
+            && bounds.maxX > partsMinX && bounds.minX < partsMaxX
+            && bounds.maxY > partsMinY && bounds.minY < partsMaxY
+            && bounds.maxZ > partsMinZ && bounds.minZ < partsMaxZ;
+        if (found == 0 && !checkDirty && midTickAddedCount == 0 && !partsHit) {
             ArrayList<Entity> empty = new ArrayList<>(0);
             if (EntitySoAManager.isVerifyMode() && (totalQueries & 63L) == 0L) {
                 verifyRawQuery(except, bounds, predicate, empty);
@@ -776,8 +1014,8 @@ public final class EntitySoAStore {
         }
 
         ArrayList<Entity> result = found > 0
-            ? new ArrayList<>(Math.min(found, 512))
-            : new ArrayList<>();
+            ? new ArrayList<>(Math.min(found + 4, 512))
+            : new ArrayList<>(4);
         final Entity[] ents = this.entities;
         final IntBuffer hits = this.hitsIntBuf;
 
@@ -839,8 +1077,10 @@ public final class EntitySoAStore {
                 result.add(e);
             }
         }
-        // Append any matching multipart boss sub-parts from per-tick cached array (zero Iterator allocation!)
-        EntitySoAAdapter.appendMatchingParts(this.tickParts, except, bounds, predicate, result);
+        // Append matching multipart boss sub-parts only when bounds intersects partsBounds!
+        if (partsHit) {
+            EntitySoAAdapter.appendMatchingParts(this.tickParts, except, bounds, predicate, result);
+        }
 
         if (EntitySoAManager.isVerifyMode() && (totalQueries & 63L) == 0L) {
             verifyRawQuery(except, bounds, predicate, result);
@@ -854,8 +1094,24 @@ public final class EntitySoAStore {
         Predicate<? super T> predicate
     ) {
         if (!batchActive || !EntitySoAManager.isPhase2Query() || bounds == null || typeTest == null) return null;
+        queriesThisTick++;
+        if (!gridBuilt) return null;
 
         int reqMask = EntityCapabilities.requiredTypeMaskFor(typeTest.getBaseClass());
+        boolean partsHit = tickParts.length > 0
+            && bounds.maxX > partsMinX && bounds.minX < partsMaxX
+            && bounds.maxY > partsMinY && bounds.minY < partsMaxY
+            && bounds.maxZ > partsMinZ && bounds.minZ < partsMaxZ;
+
+        // O(1) world-level type bitmask fast-reject before JNI!
+        if (reqMask != 0 && (worldTypeMask & reqMask) != reqMask && midTickAddedCount == 0 && !partsHit) {
+            totalQueries++;
+            ArrayList<T> empty = new ArrayList<>(0);
+            if (EntitySoAManager.isVerifyMode() && (totalQueries & 63L) == 0L) {
+                verifyTypedQuery(typeTest, bounds, predicate, empty);
+            }
+            return empty;
+        }
 
         float qMinX = Math.nextDown((float) bounds.minX);
         float qMinY = Math.nextDown((float) bounds.minY);
@@ -874,7 +1130,7 @@ public final class EntitySoAStore {
             && bounds.maxX > dirtyMinX && bounds.minX < dirtyMaxX
             && bounds.maxY > dirtyMinY && bounds.minY < dirtyMaxY
             && bounds.maxZ > dirtyMinZ && bounds.minZ < dirtyMaxZ;
-        if (found == 0 && !checkDirty && midTickAddedCount == 0 && tickParts.length == 0) {
+        if (found == 0 && !checkDirty && midTickAddedCount == 0 && !partsHit) {
             ArrayList<T> empty = new ArrayList<>(0);
             if (EntitySoAManager.isVerifyMode() && (totalQueries & 63L) == 0L) {
                 verifyTypedQuery(typeTest, bounds, predicate, empty);
@@ -883,8 +1139,8 @@ public final class EntitySoAStore {
         }
 
         ArrayList<T> result = found > 0
-            ? new ArrayList<>(Math.min(found, 512))
-            : new ArrayList<>();
+            ? new ArrayList<>(Math.min(found + 4, 512))
+            : new ArrayList<>(4);
         final Entity[] ents = this.entities;
         final IntBuffer hits = this.hitsIntBuf;
 
@@ -953,7 +1209,9 @@ public final class EntitySoAStore {
                 result.add(cast);
             }
         }
-        EntitySoAAdapter.appendMatchingPartsTyped(this.tickParts, typeTest, bounds, predicate, result);
+        if (partsHit) {
+            EntitySoAAdapter.appendMatchingPartsTyped(this.tickParts, typeTest, bounds, predicate, result);
+        }
 
         if (EntitySoAManager.isVerifyMode() && (totalQueries & 63L) == 0L) {
             verifyTypedQuery(typeTest, bounds, predicate, result);
@@ -1052,7 +1310,7 @@ public final class EntitySoAStore {
         if ((dirty & EntitySoALayout.DIRTY_IDLE_SLEEP) == 0) return false;
 
         EntityCapabilities cap = caps[id];
-        if (cap == null || cap.tier() != EntitySoALayout.TIER_0_FULL) return false;
+        if (cap == null || !cap.canAdaptiveSleep()) return false;
 
         if (mob.hurtTime > 0
             || mob.getTarget() != null
@@ -1060,9 +1318,8 @@ public final class EntitySoAStore {
             || EntitySoAAdapter.isLeashedFast(mob)
             || mob.isVehicle()
             || mob.isPassenger()
-            || (HAS_SECTION_CACHE
-                ? ((EntitySectionCacheAccess) mob).nephritis$isInFluidFast()
-                : (mob.isInWater() || mob.isInLava()))
+            || mob.isInWater()
+            || mob.isInLava()
             || wakeTicks[id] >= lastBatchTick) {
             dirtyFlagsBuf.put(id, (byte) (dirty & ~EntitySoALayout.DIRTY_IDLE_SLEEP));
             return false;
@@ -1466,14 +1723,25 @@ public final class EntitySoAStore {
         }
         Arrays.fill(activePlayers, null);
         Arrays.fill(wakeTicks, -1);
+        Arrays.fill(climbSecMeta, null);
+        if (collidableCount > 0) {
+            Arrays.fill(collidableEntities, 0, collidableCount, null);
+        }
         setAnySleeping(false);
         tickParts = EntitySoAAdapter.EMPTY_PARTS;
+        collidableParts = EntitySoAAdapter.EMPTY_PARTS;
+        collidablePartsCount = 0;
+        collidableCount = 0;
+        worldTypeMask = 0;
         count = 0;
         activePlayerCount = 0;
         midTickAddedCount = 0;
         midTickDirtyCount = 0;
         pendingRemovalCount = 0;
         batchActive = false;
+        gridBuilt = false;
+        queriesThisTick = 0;
+        gridWantedTicks = 0;
     }
 
     public String summary() {

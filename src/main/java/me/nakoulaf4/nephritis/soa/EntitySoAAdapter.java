@@ -3,6 +3,7 @@ package me.nakoulaf4.nephritis.soa;
 import me.nakoulaf4.nephritis.entity.EntitySectionCacheAccess;
 import me.nakoulaf4.nephritis.mixin.ServerLevelDragonPartsAccessor;
 import me.nakoulaf4.nephritis.network.MobTrafficControl;
+import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -147,7 +148,32 @@ public final class EntitySoAAdapter {
     }
 
     public static boolean isBoss(Class<?> type) {
-        return EnderDragon.class.isAssignableFrom(type) || WitherBoss.class.isAssignableFrom(type);
+        if (EnderDragon.class.isAssignableFrom(type) || WitherBoss.class.isAssignableFrom(type)) {
+            return true;
+        }
+        if (type.getName().startsWith("net.minecraft.")) {
+            return false;
+        }
+        for (Class<?> c = type; c != null && c != Object.class && c != Mob.class && c != LivingEntity.class && c != Entity.class; c = c.getSuperclass()) {
+            try {
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (ServerBossEvent.class.isAssignableFrom(f.getType())) {
+                        return true;
+                    }
+                }
+            } catch (Throwable ignored) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean canBeCollidedWith(Entity entity) {
+        //? if >=1.21.8 {
+        /*return entity.canBeCollidedWith(null);
+        *///? } else {
+        return entity.canBeCollidedWith();
+        //? }
     }
 
     public static boolean isMultipartClass(Class<?> type) {

@@ -1,6 +1,8 @@
 #![cfg_attr(not(target_arch = "x86_64"), allow(dead_code, unused_imports))]
 
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Condvar, Mutex, OnceLock};
 
 #[cfg(target_arch = "x86_64")]
 use crate::simd::{self, Simd};
@@ -60,6 +62,7 @@ pub const BATCH_DO_CRAM: u32 = 1 << 0;
 pub const BATCH_DO_NEAREST: u32 = 1 << 1;
 pub const BATCH_DO_SLEEP: u32 = 1 << 2;
 pub const BATCH_SLEEP_NO_PLAYERS: u32 = 1 << 3;
+pub const BATCH_DO_GRID: u32 = 1 << 4;
 
 const VANILLA_PAIR_FACTOR: f64 = 2.0;
 const CRAM_PAD: usize = 8;
@@ -150,6 +153,14 @@ struct BuildCell {
     cz: i32,
     morton: u64,
     count: u32,
+    orig_idx: u32,
+    slot: u32,
+}
+
+#[derive(Clone, Copy)]
+struct CramBuildCell {
+    cx: i32,
+    cz: i32,
     cram_t01: u32,
     cram_t2: u32,
     orig_idx: u32,
@@ -170,12 +181,19 @@ struct SoaScratch {
     cell_of: Vec<u32>,
     cell_remap: Vec<u32>,
     write_cursor: Vec<u32>,
-    cram_t01_cursor: Vec<u32>,
-    cram_t2_cursor: Vec<u32>,
-    normal_cram_kind: Vec<u8>,
     large_ids: Vec<u32>,
     normal_ids: Vec<u32>,
-    grid_to_cram: Vec<i32>,
+
+    // Dedicated adaptive fine-cell cramming hash table & scratch (reused across ticks -> zero allocs)
+    cram_cand_id: Vec<u32>,
+    cram_cand_kind: Vec<u8>,
+    cram_large_ids: Vec<(u32, u8)>,
+    cram_hash_table: Vec<i32>,
+    cram_build_cells: Vec<CramBuildCell>,
+    cram_cell_of: Vec<u32>,
+    cram_cell_remap: Vec<u32>,
+    cram_t01_cursor: Vec<u32>,
+    cram_t2_cursor: Vec<u32>,
 
     // Cramming Morton-ordered f64 scratch (reused across ticks -> zero allocs)
     cram_orig: Vec<u32>,
@@ -194,7 +212,6 @@ struct SoaScratch {
     cram_neighbors: Vec<i32>,
     cram_fallback: Vec<u8>,
     cram_cells: Vec<CramCell>,
-    cram_large_pos: Vec<usize>,
 }
 
 impl SoaScratch {
@@ -204,12 +221,17 @@ impl SoaScratch {
             cell_of: Vec::with_capacity(1024),
             cell_remap: Vec::with_capacity(512),
             write_cursor: Vec::with_capacity(512),
-            cram_t01_cursor: Vec::with_capacity(512),
-            cram_t2_cursor: Vec::with_capacity(512),
-            normal_cram_kind: Vec::with_capacity(1024),
             large_ids: Vec::with_capacity(32),
             normal_ids: Vec::with_capacity(1024),
-            grid_to_cram: Vec::with_capacity(512),
+            cram_cand_id: Vec::with_capacity(1024),
+            cram_cand_kind: Vec::with_capacity(1024),
+            cram_large_ids: Vec::with_capacity(32),
+            cram_hash_table: Vec::with_capacity(1024),
+            cram_build_cells: Vec::with_capacity(512),
+            cram_cell_of: Vec::with_capacity(1024),
+            cram_cell_remap: Vec::with_capacity(512),
+            cram_t01_cursor: Vec::with_capacity(512),
+            cram_t2_cursor: Vec::with_capacity(512),
             cram_orig: Vec::with_capacity(1024),
             cram_x: Vec::with_capacity(1024),
             cram_z: Vec::with_capacity(1024),
@@ -226,7 +248,6 @@ impl SoaScratch {
             cram_neighbors: Vec::with_capacity(1024),
             cram_fallback: Vec::with_capacity(1024),
             cram_cells: Vec::with_capacity(512),
-            cram_large_pos: Vec::with_capacity(32),
         }
     }
 
@@ -428,280 +449,258 @@ pub unsafe fn tick_batch(
     SCRATCH.with(|cell| {
         let mut sc = cell.borrow_mut();
 
-        // ============================================================
-        // Phase A: Single-Pass Morton / Z-order Spatial Index (1 hash table clear!)
-        // ============================================================
-        let inv_cell_f64 = 1.0 / (cell_size as f64);
-        let max_normal_span = cell_size;
-        let table_mask = active_table_size - 1;
-
-        grid.hash_table.fill(-1);
-        sc.build_cells.clear();
-        sc.normal_ids.clear();
-        sc.normal_cram_kind.clear();
-        sc.large_ids.clear();
-        sc.cell_of.clear();
-
         let do_cram = (batch_flags & BATCH_DO_CRAM) != 0;
-        let mut max_normal_half: f32 = 0.0;
-        let half_limit = (cell_size * 0.5) as f64;
-        // Extra tiny safety pad covering f64->f32 rounding (1 ULP) + move_pad
-        let pad_f32 = move_pad + 1.0e-3f32;
+        let do_grid = (batch_flags & BATCH_DO_GRID) != 0;
+        let mut max_cram_half: f64 = 0.0;
+        const CRAM_FINE_HALF_CAP: f64 = 0.60;
 
-        for i in 0..count {
-            let r = &hot[i];
-            if !(r.x.is_finite() && r.z.is_finite()
-                && r.min_x.is_finite() && r.max_x.is_finite()
-                && r.min_z.is_finite() && r.max_z.is_finite()
-                && r.box_min_y.is_finite() && r.box_max_y.is_finite())
-            {
-                sc.large_ids.push(i as u32);
-                continue;
-            }
+        sc.cram_cand_id.clear();
+        sc.cram_cand_kind.clear();
+        sc.cram_large_ids.clear();
 
-            let span_x = r.max_x - r.min_x;
-            let span_z = r.max_z - r.min_z;
-            if span_x > max_normal_span || span_z > max_normal_span
-                || !r.half_w.is_finite() || r.half_w > half_limit
-                || (r.min_x as f64) < r.x - half_limit - 0.5 || (r.max_x as f64) > r.x + half_limit + 0.5
-                || (r.min_z as f64) < r.z - half_limit - 0.5 || (r.max_z as f64) > r.z + half_limit + 0.5
-            {
-                sc.large_ids.push(i as u32);
-                continue;
-            }
+        if do_grid {
+            // ============================================================
+            // Phase A: Single-Pass Morton / Z-order Spatial Index (1 hash table clear!)
+            // ============================================================
+            let inv_cell_f64 = 1.0 / (cell_size as f64);
+            let max_normal_span = cell_size;
+            let table_mask = active_table_size - 1;
 
-            let est_half = (0.5 * span_x.max(span_z)).max(r.half_w as f32);
-            if est_half > max_normal_half {
-                max_normal_half = est_half;
-            }
+            grid.hash_table.fill(-1);
+            sc.build_cells.clear();
+            sc.normal_ids.clear();
+            sc.large_ids.clear();
+            sc.cell_of.clear();
 
-            let cx = cell_coord_f64(r.x, inv_cell_f64);
-            let cz = cell_coord_f64(r.z, inv_cell_f64);
+            let mut max_normal_half: f32 = 0.0;
+            let half_limit = (cell_size * 0.5) as f64;
+            // Extra tiny safety pad covering f64->f32 rounding (1 ULP) + move_pad
+            let pad_f32 = move_pad + 1.0e-3f32;
 
-            let mut slot = hash_cell(cx, cz, table_mask);
-            let mut cell_idx = None;
-            for _ in 0..active_table_size {
-                let entry = *grid.hash_table.get_unchecked(slot);
-                if entry < 0 {
-                    break;
-                }
-                let c = *sc.build_cells.get_unchecked(entry as usize);
-                if c.cx == cx && c.cz == cz {
-                    cell_idx = Some(entry as usize);
-                    break;
-                }
-                slot = (slot + 1) & table_mask;
-            }
-
-            let idx = match cell_idx {
-                Some(idx) => idx,
-                None => {
-                    let new_idx = sc.build_cells.len();
-                    if new_idx >= stride {
-                        sc.large_ids.push(i as u32);
-                        continue;
+            for i in 0..count {
+                let r = &hot[i];
+                if do_cram {
+                    let f = r.flags;
+                    if (f & FLAG_ALIVE) != 0 && (f & FLAG_NO_PHYSICS) == 0 {
+                        let is_mob = (f & FLAG_IS_MOB) != 0;
+                        if (is_mob || (f & (FLAG_PUSHABLE | FLAG_VEHICLE)) != 0)
+                            && r.x.is_finite() && r.z.is_finite()
+                            && r.half_w.is_finite() && r.half_w >= 0.0
+                            && r.box_min_y.is_finite() && r.box_max_y.is_finite()
+                            && r.box_min_y <= r.box_max_y
+                        {
+                            let tier = (f & TIER_MASK) >> TIER_SHIFT;
+                            let ckind = if !is_mob || tier == TIER_2 { 2u8 } else { 1u8 };
+                            if r.half_w <= CRAM_FINE_HALF_CAP {
+                                sc.cram_cand_id.push(i as u32);
+                                sc.cram_cand_kind.push(ckind);
+                                if r.half_w > max_cram_half {
+                                    max_cram_half = r.half_w;
+                                }
+                            } else {
+                                sc.cram_large_ids.push((i as u32, ckind));
+                            }
+                        }
                     }
-                    sc.build_cells.push(BuildCell {
-                        cx,
-                        cz,
-                        morton: morton2d(cx, cz),
-                        count: 0,
-                        cram_t01: 0,
-                        cram_t2: 0,
-                        orig_idx: new_idx as u32,
-                        slot: slot as u32,
-                    });
-                    *grid.hash_table.get_unchecked_mut(slot) = new_idx as i32;
-                    new_idx
                 }
-            };
-            let bc = sc.build_cells.get_unchecked_mut(idx);
-            bc.count += 1;
-            let mut ckind = 0u8;
+
+                if !(r.x.is_finite() && r.z.is_finite()
+                    && r.min_x.is_finite() && r.max_x.is_finite()
+                    && r.min_z.is_finite() && r.max_z.is_finite()
+                    && r.box_min_y.is_finite() && r.box_max_y.is_finite())
+                {
+                    sc.large_ids.push(i as u32);
+                    continue;
+                }
+
+                let span_x = r.max_x - r.min_x;
+                let span_z = r.max_z - r.min_z;
+                if span_x > max_normal_span || span_z > max_normal_span
+                    || !r.half_w.is_finite() || r.half_w > half_limit
+                    || (r.min_x as f64) < r.x - half_limit - 0.5 || (r.max_x as f64) > r.x + half_limit + 0.5
+                    || (r.min_z as f64) < r.z - half_limit - 0.5 || (r.max_z as f64) > r.z + half_limit + 0.5
+                {
+                    sc.large_ids.push(i as u32);
+                    continue;
+                }
+
+                let est_half = (0.5 * span_x.max(span_z)).max(r.half_w as f32);
+                if est_half > max_normal_half {
+                    max_normal_half = est_half;
+                }
+
+                let cx = cell_coord_f64(r.x, inv_cell_f64);
+                let cz = cell_coord_f64(r.z, inv_cell_f64);
+
+                let mut slot = hash_cell(cx, cz, table_mask);
+                let mut cell_idx = None;
+                for _ in 0..active_table_size {
+                    let entry = *grid.hash_table.get_unchecked(slot);
+                    if entry < 0 {
+                        break;
+                    }
+                    let c = *sc.build_cells.get_unchecked(entry as usize);
+                    if c.cx == cx && c.cz == cz {
+                        cell_idx = Some(entry as usize);
+                        break;
+                    }
+                    slot = (slot + 1) & table_mask;
+                }
+
+                let idx = match cell_idx {
+                    Some(idx) => idx,
+                    None => {
+                        let new_idx = sc.build_cells.len();
+                        if new_idx >= stride {
+                            sc.large_ids.push(i as u32);
+                            continue;
+                        }
+                        sc.build_cells.push(BuildCell {
+                            cx,
+                            cz,
+                            morton: morton2d(cx, cz),
+                            count: 0,
+                            orig_idx: new_idx as u32,
+                            slot: slot as u32,
+                        });
+                        *grid.hash_table.get_unchecked_mut(slot) = new_idx as i32;
+                        new_idx
+                    }
+                };
+                sc.build_cells.get_unchecked_mut(idx).count += 1;
+                sc.normal_ids.push(i as u32);
+                sc.cell_of.push(idx as u32);
+            }
+
+            let num_cells = sc.build_cells.len();
+            let normal_count = sc.normal_ids.len();
+            let large_count = sc.large_ids.len();
+
+            // Sort unique occupied cells by 2D Morton code & remap hash table IN PLACE (zero re-clear/rehash!)
+            sc.build_cells.sort_unstable_by_key(|c| c.morton);
+            sc.cell_remap.resize(num_cells, 0);
+            sc.write_cursor.resize(num_cells, 0);
+
+            let mut offset = 0u32;
+            for sorted_ci in 0..num_cells {
+                let c = sc.build_cells[sorted_ci];
+                sc.cell_remap[c.orig_idx as usize] = sorted_ci as u32;
+                grid.cell_cx[sorted_ci] = c.cx;
+                grid.cell_cz[sorted_ci] = c.cz;
+                grid.cell_start[sorted_ci] = offset;
+                sc.write_cursor[sorted_ci] = offset;
+                offset += c.count;
+                grid.cell_end[sorted_ci] = offset;
+                // Probe chain intact -> just update stored cell index at recorded slot!
+                *grid.hash_table.get_unchecked_mut(c.slot as usize) = sorted_ci as i32;
+            }
+
+            // Single-Pass Sequential Scatter into Morton-sorted grid.sorted_* (100% L1 prefetched)
+            for k in 0..normal_count {
+                let orig = *sc.normal_ids.get_unchecked(k) as usize;
+                let sorted_ci = *sc.cell_remap.get_unchecked(*sc.cell_of.get_unchecked(k) as usize) as usize;
+                let pos = *sc.write_cursor.get_unchecked(sorted_ci) as usize;
+                *sc.write_cursor.get_unchecked_mut(sorted_ci) = (pos + 1) as u32;
+
+                let r = hot.get_unchecked(orig);
+                *grid.sorted_orig_id.get_unchecked_mut(pos) = orig as u32;
+                *grid.sorted_min_x.get_unchecked_mut(pos) = r.min_x - pad_f32;
+                *grid.sorted_min_y.get_unchecked_mut(pos) = (r.box_min_y as f32) - pad_f32;
+                *grid.sorted_min_z.get_unchecked_mut(pos) = r.min_z - pad_f32;
+                *grid.sorted_max_x.get_unchecked_mut(pos) = r.max_x + pad_f32;
+                *grid.sorted_max_y.get_unchecked_mut(pos) = (r.box_max_y as f32) + pad_f32;
+                *grid.sorted_max_z.get_unchecked_mut(pos) = r.max_z + pad_f32;
+                *grid.sorted_type_mask.get_unchecked_mut(pos) = r.type_mask;
+                *grid.sorted_flags.get_unchecked_mut(pos) = r.flags;
+            }
+
+            // Append large entities right after normal entities
+            for (k, &orig_u32) in sc.large_ids.iter().enumerate() {
+                let orig = orig_u32 as usize;
+                let pos = normal_count + k;
+                let r = &hot[orig];
+                grid.sorted_orig_id[pos] = orig_u32;
+                grid.sorted_min_x[pos] = r.min_x - pad_f32;
+                grid.sorted_min_y[pos] = (r.box_min_y as f32) - pad_f32;
+                grid.sorted_min_z[pos] = r.min_z - pad_f32;
+                grid.sorted_max_x[pos] = r.max_x + pad_f32;
+                grid.sorted_max_y[pos] = (r.box_max_y as f32) + pad_f32;
+                grid.sorted_max_z[pos] = r.max_z + pad_f32;
+                grid.sorted_type_mask[pos] = r.type_mask;
+                grid.sorted_flags[pos] = r.flags;
+            }
+
+            // Poison SIMD tail padding slots
+            let total_indexed = normal_count + large_count;
+            let pad_end = (total_indexed + 8).min(stride);
+            for pos in total_indexed..pad_end {
+                grid.sorted_orig_id[pos] = 0;
+                grid.sorted_min_x[pos] = f32::INFINITY;
+                grid.sorted_min_y[pos] = f32::INFINITY;
+                grid.sorted_min_z[pos] = f32::INFINITY;
+                grid.sorted_max_x[pos] = f32::NEG_INFINITY;
+                grid.sorted_max_y[pos] = f32::NEG_INFINITY;
+                grid.sorted_max_z[pos] = f32::NEG_INFINITY;
+                grid.sorted_type_mask[pos] = 0;
+                grid.sorted_flags[pos] = 0;
+            }
+
+            grid.header.fill(0);
+            grid.header[0] = GRID_MAGIC;
+            grid.header[1] = count as u32;
+            grid.header[2] = normal_count as u32;
+            grid.header[3] = large_count as u32;
+            grid.header[4] = num_cells as u32;
+            grid.header[5] = active_table_size as u32;
+            grid.header[6] = cell_size.to_bits();
+            grid.header[7] = max_normal_half.to_bits();
+            grid.header[8] = pad_f32.to_bits();
+            grid.header[9] = stride as u32;
+        } else {
+            // Fast path when no Phase 2 spatial queries are active: skip grid build completely!
             if do_cram {
-                let f = r.flags;
-                if (f & FLAG_ALIVE) != 0 && (f & FLAG_NO_PHYSICS) == 0 {
-                    let is_mob = (f & FLAG_IS_MOB) != 0;
-                    if (is_mob || (f & (FLAG_PUSHABLE | FLAG_VEHICLE)) != 0)
-                        && r.half_w >= 0.0 && r.box_min_y <= r.box_max_y
-                    {
-                        let tier = (f & TIER_MASK) >> TIER_SHIFT;
-                        if !is_mob || tier == TIER_2 {
-                            bc.cram_t2 += 1;
-                            ckind = 2;
-                        } else {
-                            bc.cram_t01 += 1;
-                            ckind = 1;
+                for i in 0..count {
+                    let r = hot.get_unchecked(i);
+                    let f = r.flags;
+                    if (f & FLAG_ALIVE) != 0 && (f & FLAG_NO_PHYSICS) == 0 {
+                        let is_mob = (f & FLAG_IS_MOB) != 0;
+                        if (is_mob || (f & (FLAG_PUSHABLE | FLAG_VEHICLE)) != 0)
+                            && r.x.is_finite() && r.z.is_finite()
+                            && r.half_w.is_finite() && r.half_w >= 0.0
+                            && r.box_min_y.is_finite() && r.box_max_y.is_finite()
+                            && r.box_min_y <= r.box_max_y
+                        {
+                            let tier = (f & TIER_MASK) >> TIER_SHIFT;
+                            let ckind = if !is_mob || tier == TIER_2 { 2u8 } else { 1u8 };
+                            if r.half_w <= CRAM_FINE_HALF_CAP {
+                                sc.cram_cand_id.push(i as u32);
+                                sc.cram_cand_kind.push(ckind);
+                                if r.half_w > max_cram_half {
+                                    max_cram_half = r.half_w;
+                                }
+                            } else {
+                                sc.cram_large_ids.push((i as u32, ckind));
+                            }
                         }
                     }
                 }
             }
-            sc.normal_ids.push(i as u32);
-            sc.normal_cram_kind.push(ckind);
-            sc.cell_of.push(idx as u32);
+            grid.header.fill(0);
+            grid.header[1] = count as u32;
+            grid.header[9] = stride as u32;
         }
-
-        let num_cells = sc.build_cells.len();
-        let normal_count = sc.normal_ids.len();
-        let large_count = sc.large_ids.len();
-
-        // Sort unique occupied cells by 2D Morton code & remap hash table IN PLACE (zero re-clear/rehash!)
-        sc.build_cells.sort_unstable_by_key(|c| c.morton);
-        sc.cell_remap.resize(num_cells, 0);
-        sc.write_cursor.resize(num_cells, 0);
-        if do_cram {
-            sc.ensure_cram_capacity(normal_count + large_count + CRAM_PAD);
-            sc.cram_cells.clear();
-            sc.cram_large_pos.clear();
-            sc.grid_to_cram.resize(num_cells, -1);
-            sc.cram_t01_cursor.resize(num_cells, 0);
-            sc.cram_t2_cursor.resize(num_cells, 0);
-        }
-
-        let mut offset = 0u32;
-        let mut cram_off = 0usize;
-        for sorted_ci in 0..num_cells {
-            let c = sc.build_cells[sorted_ci];
-            sc.cell_remap[c.orig_idx as usize] = sorted_ci as u32;
-            grid.cell_cx[sorted_ci] = c.cx;
-            grid.cell_cz[sorted_ci] = c.cz;
-            grid.cell_start[sorted_ci] = offset;
-            sc.write_cursor[sorted_ci] = offset;
-            offset += c.count;
-            grid.cell_end[sorted_ci] = offset;
-            // Probe chain intact -> just update stored cell index at recorded slot!
-            *grid.hash_table.get_unchecked_mut(c.slot as usize) = sorted_ci as i32;
-
-            if do_cram {
-                let n01 = c.cram_t01 as usize;
-                let nt2 = c.cram_t2 as usize;
-                if n01 + nt2 > 0 {
-                    let c_start = cram_off;
-                    let t2_start = c_start + n01;
-                    let c_end = t2_start + nt2;
-                    sc.cram_t01_cursor[sorted_ci] = c_start as u32;
-                    sc.cram_t2_cursor[sorted_ci] = t2_start as u32;
-                    let cc_idx = sc.cram_cells.len();
-                    sc.cram_cells.push(CramCell {
-                        cx: c.cx,
-                        cz: c.cz,
-                        start: c_start,
-                        t2_start,
-                        end: c_end,
-                    });
-                    sc.grid_to_cram[sorted_ci] = cc_idx as i32;
-                    cram_off = c_end;
-                } else {
-                    sc.grid_to_cram[sorted_ci] = -1;
-                }
-            }
-        }
-        let normal_cram_end = cram_off;
-
-        // Fused Single-Pass Sequential Scatter: reads hot[orig] ONCE in linear order (100% L1 prefetched!)
-        // and populates BOTH grid.sorted_* AND Morton-partitioned sc.cram_* simultaneously!
-        for k in 0..normal_count {
-            let orig = *sc.normal_ids.get_unchecked(k) as usize;
-            let sorted_ci = *sc.cell_remap.get_unchecked(*sc.cell_of.get_unchecked(k) as usize) as usize;
-            let pos = *sc.write_cursor.get_unchecked(sorted_ci) as usize;
-            *sc.write_cursor.get_unchecked_mut(sorted_ci) = (pos + 1) as u32;
-
-            let r = hot.get_unchecked(orig);
-            *grid.sorted_orig_id.get_unchecked_mut(pos) = orig as u32;
-            *grid.sorted_min_x.get_unchecked_mut(pos) = r.min_x - pad_f32;
-            *grid.sorted_min_y.get_unchecked_mut(pos) = (r.box_min_y as f32) - pad_f32;
-            *grid.sorted_min_z.get_unchecked_mut(pos) = r.min_z - pad_f32;
-            *grid.sorted_max_x.get_unchecked_mut(pos) = r.max_x + pad_f32;
-            *grid.sorted_max_y.get_unchecked_mut(pos) = (r.box_max_y as f32) + pad_f32;
-            *grid.sorted_max_z.get_unchecked_mut(pos) = r.max_z + pad_f32;
-            *grid.sorted_type_mask.get_unchecked_mut(pos) = r.type_mask;
-            *grid.sorted_flags.get_unchecked_mut(pos) = r.flags;
-
-            let ckind = *sc.normal_cram_kind.get_unchecked(k);
-            if ckind != 0 {
-                let cpos = if ckind == 1 {
-                    let cp = *sc.cram_t01_cursor.get_unchecked(sorted_ci) as usize;
-                    *sc.cram_t01_cursor.get_unchecked_mut(sorted_ci) = (cp + 1) as u32;
-                    cp
-                } else {
-                    let cp = *sc.cram_t2_cursor.get_unchecked(sorted_ci) as usize;
-                    *sc.cram_t2_cursor.get_unchecked_mut(sorted_ci) = (cp + 1) as u32;
-                    cp
-                };
-                let f = r.flags;
-                let pushable = (f & FLAG_PUSHABLE) != 0;
-                let vehicle = (f & FLAG_VEHICLE) != 0;
-                *sc.cram_orig.get_unchecked_mut(cpos) = orig as u32;
-                *sc.cram_x.get_unchecked_mut(cpos) = r.x;
-                *sc.cram_z.get_unchecked_mut(cpos) = r.z;
-                *sc.cram_half.get_unchecked_mut(cpos) = r.half_w;
-                *sc.cram_min_y.get_unchecked_mut(cpos) = r.box_min_y;
-                *sc.cram_max_y.get_unchecked_mut(cpos) = r.box_max_y;
-                *sc.cram_root.get_unchecked_mut(cpos) = r.root_id as f64;
-                *sc.cram_push.get_unchecked_mut(cpos) = if ckind == 1 && pushable && !vehicle { 1.0 } else { 0.0 };
-                *sc.cram_crowd.get_unchecked_mut(cpos) = if pushable && (f & FLAG_PASSENGER) == 0 { 1.0 } else { 0.0 };
-                *sc.cram_tier2.get_unchecked_mut(cpos) = if ckind == 2 { 1 } else { 0 };
-            }
-        }
-
-        // Append large entities right after normal entities
-        for (k, &orig_u32) in sc.large_ids.iter().enumerate() {
-            let orig = orig_u32 as usize;
-            let pos = normal_count + k;
-            let r = &hot[orig];
-            grid.sorted_orig_id[pos] = orig_u32;
-            grid.sorted_min_x[pos] = r.min_x - pad_f32;
-            grid.sorted_min_y[pos] = (r.box_min_y as f32) - pad_f32;
-            grid.sorted_min_z[pos] = r.min_z - pad_f32;
-            grid.sorted_max_x[pos] = r.max_x + pad_f32;
-            grid.sorted_max_y[pos] = (r.box_max_y as f32) + pad_f32;
-            grid.sorted_max_z[pos] = r.max_z + pad_f32;
-            grid.sorted_type_mask[pos] = r.type_mask;
-            grid.sorted_flags[pos] = r.flags;
-        }
-
-        // Poison SIMD tail padding slots
-        let total_indexed = normal_count + large_count;
-        let pad_end = (total_indexed + 8).min(stride);
-        for pos in total_indexed..pad_end {
-            grid.sorted_orig_id[pos] = 0;
-            grid.sorted_min_x[pos] = f32::INFINITY;
-            grid.sorted_min_y[pos] = f32::INFINITY;
-            grid.sorted_min_z[pos] = f32::INFINITY;
-            grid.sorted_max_x[pos] = f32::NEG_INFINITY;
-            grid.sorted_max_y[pos] = f32::NEG_INFINITY;
-            grid.sorted_max_z[pos] = f32::NEG_INFINITY;
-            grid.sorted_type_mask[pos] = 0;
-            grid.sorted_flags[pos] = 0;
-        }
-
-        grid.header.fill(0);
-        grid.header[0] = GRID_MAGIC;
-        grid.header[1] = count as u32;
-        grid.header[2] = normal_count as u32;
-        grid.header[3] = large_count as u32;
-        grid.header[4] = num_cells as u32;
-        grid.header[5] = active_table_size as u32;
-        grid.header[6] = cell_size.to_bits();
-        grid.header[7] = max_normal_half.to_bits();
-        grid.header[8] = pad_f32.to_bits();
-        grid.header[9] = stride as u32;
 
         // ============================================================
-        // Phase B: SIMD Cramming + Repulsion (already packed in fused pass above!)
+        // Phase B: Adaptive Fine-Cell Morton SIMD Cramming + Repulsion
         // ============================================================
         let mut pushed_cnt = 0u32;
         let mut crammed_cnt = 0u32;
         if do_cram {
-            let (p, c) = compute_cramming_from_morton(
+            let (p, c) = compute_cramming_adaptive(
                 hot,
                 &mut cold,
-                &grid,
                 &mut sc,
-                normal_count,
-                large_count,
-                normal_cram_end,
-                active_table_size,
+                max_cram_half,
             );
             pushed_cnt = p;
             crammed_cnt = c;
@@ -768,62 +767,169 @@ pub unsafe fn tick_batch(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn compute_cramming_from_morton(
+fn compute_cramming_adaptive(
     hot: &[HotRecord],
     cold: &mut ColdViewsMut<'_>,
-    grid: &GridViewsMut<'_>,
     sc: &mut SoaScratch,
-    normal_count: usize,
-    large_count: usize,
-    normal_cram_end: usize,
-    active_table_size: usize,
+    max_cram_half: f64,
 ) -> (u32, u32) {
-    let table_mask = active_table_size - 1;
-    let mut pos = normal_cram_end;
-
-    // Large cramming entities
-    for k in 0..large_count {
-        let orig = grid.sorted_orig_id[normal_count + k] as usize;
-        let r = &hot[orig];
-        let f = r.flags;
-        if (f & FLAG_ALIVE) == 0 || (f & FLAG_NO_PHYSICS) != 0 {
-            continue;
-        }
-        let is_mob = (f & FLAG_IS_MOB) != 0;
-        let pushable = (f & FLAG_PUSHABLE) != 0;
-        let vehicle = (f & FLAG_VEHICLE) != 0;
-        if !is_mob && !pushable && !vehicle {
-            continue;
-        }
-        if !(r.x.is_finite() && r.z.is_finite() && r.half_w.is_finite() && r.half_w >= 0.0
-            && r.box_min_y.is_finite() && r.box_max_y.is_finite() && r.box_min_y <= r.box_max_y)
-        {
-            continue;
-        }
-        let tier = (f & TIER_MASK) >> TIER_SHIFT;
-        let is_tier2 = if !is_mob || tier == TIER_2 { 1u8 } else { 0u8 };
-
-        sc.cram_orig[pos] = orig as u32;
-        sc.cram_x[pos] = r.x;
-        sc.cram_z[pos] = r.z;
-        sc.cram_half[pos] = r.half_w;
-        sc.cram_min_y[pos] = r.box_min_y;
-        sc.cram_max_y[pos] = r.box_max_y;
-        sc.cram_root[pos] = r.root_id as f64;
-        sc.cram_push[pos] = if pushable && !vehicle && is_tier2 == 0 { 1.0 } else { 0.0 };
-        sc.cram_crowd[pos] = if pushable && (f & FLAG_PASSENGER) == 0 { 1.0 } else { 0.0 };
-        sc.cram_tier2[pos] = is_tier2;
-        sc.cram_large_pos.push(pos);
-        pos += 1;
-    }
-
-    let total_cram = pos;
+    let normal_n = sc.cram_cand_id.len();
+    let large_n = sc.cram_large_ids.len();
+    let total_cram = normal_n + large_n;
     if total_cram == 0 {
         return (0, 0);
     }
 
-    // Tight SIMD-friendly bulk zero of accumulators (instead of scattered per-entity writes!)
+    sc.ensure_cram_capacity(total_cram + CRAM_PAD);
+    sc.cram_cells.clear();
+    sc.cram_build_cells.clear();
+    sc.cram_cell_of.clear();
+
+    // Adaptive fine cramming cell size: strictly > 2 * max_cram_half so EVERY overlapping pair
+    // is mathematically guaranteed to lie in the same cell or one of the 4 forward neighbors!
+    // On 6500 husks (half_w=0.30) -> 0.68m (8.6x smaller area than 2.0m!);
+    // on husks+minecarts (half_w=0.49) -> 1.00m (4.0x smaller area!).
+    let cram_cell = (max_cram_half * 2.0 + 0.02).max(0.68);
+    let inv_cram_cell = 1.0 / cram_cell;
+
+    let cram_table_size = (normal_n.max(64) * 2).next_power_of_two();
+    let cram_table_mask = cram_table_size - 1;
+    if sc.cram_hash_table.len() < cram_table_size {
+        sc.cram_hash_table.resize(cram_table_size, -1);
+    }
+    sc.cram_hash_table[..cram_table_size].fill(-1);
+
+    unsafe {
+        for k in 0..normal_n {
+            let orig = *sc.cram_cand_id.get_unchecked(k) as usize;
+            let ckind = *sc.cram_cand_kind.get_unchecked(k);
+            let r = hot.get_unchecked(orig);
+            let cx = cell_coord_f64(r.x, inv_cram_cell);
+            let cz = cell_coord_f64(r.z, inv_cram_cell);
+
+            let mut slot = hash_cell(cx, cz, cram_table_mask);
+            let mut found = None;
+            loop {
+                let entry = *sc.cram_hash_table.get_unchecked(slot);
+                if entry < 0 {
+                    break;
+                }
+                let bc = *sc.cram_build_cells.get_unchecked(entry as usize);
+                if bc.cx == cx && bc.cz == cz {
+                    found = Some(entry as usize);
+                    break;
+                }
+                slot = (slot + 1) & cram_table_mask;
+            }
+            let ci = match found {
+                Some(idx) => idx,
+                None => {
+                    let new_idx = sc.cram_build_cells.len();
+                    sc.cram_build_cells.push(CramBuildCell {
+                        cx,
+                        cz,
+                        cram_t01: 0,
+                        cram_t2: 0,
+                        orig_idx: new_idx as u32,
+                        slot: slot as u32,
+                    });
+                    *sc.cram_hash_table.get_unchecked_mut(slot) = new_idx as i32;
+                    new_idx
+                }
+            };
+            let bc = sc.cram_build_cells.get_unchecked_mut(ci);
+            if ckind == 1 {
+                bc.cram_t01 += 1;
+            } else {
+                bc.cram_t2 += 1;
+            }
+            sc.cram_cell_of.push(ci as u32);
+        }
+
+        let n_cells = sc.cram_build_cells.len();
+        // Sort row-major (cz, cx):
+        // 1) (1, 0) neighbor is always cram_cells[ci + 1] (zero hash lookup!)
+        // 2) cz rows form strictly contiguous, disjoint entity index ranges for lock-free parallel strips!
+        sc.cram_build_cells.sort_unstable_by_key(|c| (c.cz, c.cx));
+        sc.cram_cell_remap.resize(n_cells, 0);
+        sc.cram_t01_cursor.resize(n_cells, 0);
+        sc.cram_t2_cursor.resize(n_cells, 0);
+
+        let mut cram_off = 0usize;
+        for sorted_ci in 0..n_cells {
+            let c = *sc.cram_build_cells.get_unchecked(sorted_ci);
+            *sc.cram_cell_remap.get_unchecked_mut(c.orig_idx as usize) = sorted_ci as u32;
+            let c_start = cram_off;
+            let t2_start = c_start + (c.cram_t01 as usize);
+            let c_end = t2_start + (c.cram_t2 as usize);
+            *sc.cram_t01_cursor.get_unchecked_mut(sorted_ci) = c_start as u32;
+            *sc.cram_t2_cursor.get_unchecked_mut(sorted_ci) = t2_start as u32;
+            sc.cram_cells.push(CramCell {
+                cx: c.cx,
+                cz: c.cz,
+                start: c_start,
+                t2_start,
+                end: c_end,
+            });
+            *sc.cram_hash_table.get_unchecked_mut(c.slot as usize) = sorted_ci as i32;
+            cram_off = c_end;
+        }
+        let normal_cram_end = cram_off;
+
+        for k in 0..normal_n {
+            let orig = *sc.cram_cand_id.get_unchecked(k) as usize;
+            let ckind = *sc.cram_cand_kind.get_unchecked(k);
+            let sorted_ci = *sc.cram_cell_remap.get_unchecked(*sc.cram_cell_of.get_unchecked(k) as usize) as usize;
+            let cpos = if ckind == 1 {
+                let cp = *sc.cram_t01_cursor.get_unchecked(sorted_ci) as usize;
+                *sc.cram_t01_cursor.get_unchecked_mut(sorted_ci) = (cp + 1) as u32;
+                cp
+            } else {
+                let cp = *sc.cram_t2_cursor.get_unchecked(sorted_ci) as usize;
+                *sc.cram_t2_cursor.get_unchecked_mut(sorted_ci) = (cp + 1) as u32;
+                cp
+            };
+            let r = hot.get_unchecked(orig);
+            let f = r.flags;
+            let pushable = (f & FLAG_PUSHABLE) != 0;
+            let vehicle = (f & FLAG_VEHICLE) != 0;
+            *sc.cram_orig.get_unchecked_mut(cpos) = orig as u32;
+            *sc.cram_x.get_unchecked_mut(cpos) = r.x;
+            *sc.cram_z.get_unchecked_mut(cpos) = r.z;
+            *sc.cram_half.get_unchecked_mut(cpos) = r.half_w;
+            *sc.cram_min_y.get_unchecked_mut(cpos) = r.box_min_y;
+            *sc.cram_max_y.get_unchecked_mut(cpos) = r.box_max_y;
+            *sc.cram_root.get_unchecked_mut(cpos) = r.root_id as f64;
+            *sc.cram_push.get_unchecked_mut(cpos) = if ckind == 1 && pushable && !vehicle { 1.0 } else { 0.0 };
+            *sc.cram_crowd.get_unchecked_mut(cpos) = if pushable && (f & FLAG_PASSENGER) == 0 { 1.0 } else { 0.0 };
+            *sc.cram_tier2.get_unchecked_mut(cpos) = if ckind == 2 { 1 } else { 0 };
+        }
+
+        // Append large cramming entities (half_w > 0.60) after normal fine-grid entities
+        let mut pos = normal_cram_end;
+        for k in 0..large_n {
+            let (orig_u32, ckind) = *sc.cram_large_ids.get_unchecked(k);
+            let orig = orig_u32 as usize;
+            let r = hot.get_unchecked(orig);
+            let f = r.flags;
+            let pushable = (f & FLAG_PUSHABLE) != 0;
+            let vehicle = (f & FLAG_VEHICLE) != 0;
+            *sc.cram_orig.get_unchecked_mut(pos) = orig_u32;
+            *sc.cram_x.get_unchecked_mut(pos) = r.x;
+            *sc.cram_z.get_unchecked_mut(pos) = r.z;
+            *sc.cram_half.get_unchecked_mut(pos) = r.half_w;
+            *sc.cram_min_y.get_unchecked_mut(pos) = r.box_min_y;
+            *sc.cram_max_y.get_unchecked_mut(pos) = r.box_max_y;
+            *sc.cram_root.get_unchecked_mut(pos) = r.root_id as f64;
+            *sc.cram_push.get_unchecked_mut(pos) = if ckind == 1 && pushable && !vehicle { 1.0 } else { 0.0 };
+            *sc.cram_crowd.get_unchecked_mut(pos) = if pushable && (f & FLAG_PASSENGER) == 0 { 1.0 } else { 0.0 };
+            *sc.cram_tier2.get_unchecked_mut(pos) = if ckind == 2 { 1 } else { 0 };
+            pos += 1;
+        }
+        debug_assert_eq!(pos, total_cram);
+    }
+
+    // Tight SIMD-friendly bulk zero of accumulators
     let pad_end = total_cram + CRAM_PAD;
     sc.cram_acc_x[..pad_end].fill(0.0);
     sc.cram_acc_z[..pad_end].fill(0.0);
@@ -843,11 +949,10 @@ fn compute_cramming_from_morton(
         sc.cram_tier2[p] = 0;
     }
 
-    run_cram_cells_dispatch(sc, grid.hash_table, grid.cell_cx, grid.cell_cz, table_mask);
+    run_cram_cells_dispatch(sc, cram_table_mask, normal_n);
 
-    if !sc.cram_large_pos.is_empty() {
-        let large_start = normal_cram_end;
-        for li in large_start..total_cram {
+    if large_n > 0 {
+        for li in normal_n..total_cram {
             for j in 0..li {
                 cram_scalar_pair::<true>(sc, li, j);
             }
@@ -887,31 +992,26 @@ fn compute_cramming_from_morton(
     (pushed_cnt, crammed_cnt)
 }
 
-#[inline]
-fn find_cram_cell_shared(
+#[inline(always)]
+fn find_cram_cell_direct(
     cram_cells: &[CramCell],
-    grid_to_cram: &[i32],
-    grid_table: &[i32],
-    grid_cx: &[i32],
-    grid_cz: &[i32],
+    cram_table: &[i32],
     mask: usize,
     cx: i32,
     cz: i32,
 ) -> Option<CramCell> {
     let mut slot = hash_cell(cx, cz, mask);
-    for _ in 0..grid_table.len() {
-        let entry = unsafe { *grid_table.get_unchecked(slot) };
+    loop {
+        let entry = unsafe { *cram_table.get_unchecked(slot) };
         if entry < 0 {
             return None;
         }
-        let gi = entry as usize;
-        if unsafe { *grid_cx.get_unchecked(gi) == cx && *grid_cz.get_unchecked(gi) == cz } {
-            let cc = unsafe { *grid_to_cram.get_unchecked(gi) };
-            return if cc >= 0 { Some(unsafe { *cram_cells.get_unchecked(cc as usize) }) } else { None };
+        let cell = unsafe { *cram_cells.get_unchecked(entry as usize) };
+        if cell.cx == cx && cell.cz == cz {
+            return Some(cell);
         }
         slot = (slot + 1) & mask;
     }
-    None
 }
 
 #[inline]
@@ -965,41 +1065,258 @@ fn cram_scalar_pair<const COUNT_NEIGHBOR: bool>(sc: &mut SoaScratch, i: usize, j
     sc.cram_acc_z[j] += pdz * sc.cram_push[j];
 }
 
-fn run_cram_cells_dispatch(
-    sc: &mut SoaScratch,
-    grid_table: &[i32],
-    grid_cx: &[i32],
-    grid_cz: &[i32],
+#[cfg(target_arch = "x86_64")]
+#[derive(Clone, Copy)]
+struct CramJobCtx {
+    x_p: *const f64,
+    z_p: *const f64,
+    h_p: *const f64,
+    min_y_p: *const f64,
+    max_y_p: *const f64,
+    root_p: *const f64,
+    push_p: *const f64,
+    crowd_p: *const f64,
+    tier2_p: *const u8,
+    acc_x_p: *mut f64,
+    acc_z_p: *mut f64,
+    acc_c_p: *mut f64,
+    neigh_p: *mut i32,
+    fall_p: *mut u8,
+    cells_p: *const CramCell,
+    table_p: *const i32,
     table_mask: usize,
-) {
-    #[cfg(target_arch = "x86_64")]
-    unsafe {
-        match simd::active() {
-            simd::LEVEL_AVX512 => {
-                cram_cells_avx512(sc, grid_table, grid_cx, grid_cz, table_mask);
-                return;
-            }
-            simd::LEVEL_AVX2 => {
-                cram_cells_avx2(sc, grid_table, grid_cx, grid_cz, table_mask);
-                return;
-            }
-            simd::LEVEL_SSE2 => {
-                cram_cells_sse2(sc, grid_table, grid_cx, grid_cz, table_mask);
-                return;
-            }
-            _ => {}
-        }
-    }
-    cram_cells_scalar(sc, grid_table, grid_cx, grid_cz, table_mask);
+    simd_level: i32,
 }
 
-fn cram_cells_scalar(
-    sc: &mut SoaScratch,
-    grid_table: &[i32],
-    grid_cx: &[i32],
-    grid_cz: &[i32],
-    table_mask: usize,
-) {
+#[cfg(target_arch = "x86_64")]
+unsafe impl Send for CramJobCtx {}
+#[cfg(target_arch = "x86_64")]
+unsafe impl Sync for CramJobCtx {}
+
+#[cfg(target_arch = "x86_64")]
+#[derive(Clone, Copy, Default)]
+struct CramStrip {
+    start_ci: usize,
+    end_ci: usize,
+    max_cz: i32,
+}
+
+#[cfg(target_arch = "x86_64")]
+struct CramPoolState {
+    gen: u64,
+    active_workers: usize,
+    ctx: Option<CramJobCtx>,
+    strips: [CramStrip; 4],
+}
+
+#[cfg(target_arch = "x86_64")]
+struct CramPool {
+    num_workers: usize,
+    state: Mutex<CramPoolState>,
+    cv: Condvar,
+    gen_atomic: AtomicU64,
+    done_workers: AtomicUsize,
+}
+
+#[cfg(target_arch = "x86_64")]
+static CRAM_POOL: OnceLock<&'static CramPool> = OnceLock::new();
+
+#[cfg(target_arch = "x86_64")]
+fn cram_pool() -> &'static CramPool {
+    *CRAM_POOL.get_or_init(|| {
+        let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+        let num_workers = (cores / 2).clamp(1, 3);
+        let pool: &'static CramPool = Box::leak(Box::new(CramPool {
+            num_workers,
+            state: Mutex::new(CramPoolState {
+                gen: 0,
+                active_workers: 0,
+                ctx: None,
+                strips: [CramStrip::default(); 4],
+            }),
+            cv: Condvar::new(),
+            gen_atomic: AtomicU64::new(0),
+            done_workers: AtomicUsize::new(0),
+        }));
+        for wid in 0..num_workers {
+            let p: &'static CramPool = pool;
+            let _ = std::thread::Builder::new()
+                .name(format!("nephritis-soa-cram-{}", wid + 1))
+                .spawn(move || {
+                    let mut seen_gen = 0u64;
+                    loop {
+                        let (next_gen, run_job) = {
+                            let mut guard = p.state.lock().unwrap();
+                            while guard.gen == seen_gen {
+                                guard = p.cv.wait(guard).unwrap();
+                            }
+                            let g = guard.gen;
+                            let job = if wid < guard.active_workers {
+                                guard.ctx.map(|ctx| (ctx, guard.strips[wid + 1]))
+                            } else {
+                                None
+                            };
+                            (g, job)
+                        };
+                        seen_gen = next_gen;
+                        if let Some((ctx, strip)) = run_job {
+                            unsafe {
+                                run_cram_strip_dispatch(&ctx, strip.start_ci, strip.end_ci, strip.max_cz);
+                            }
+                            p.done_workers.fetch_add(1, Ordering::Release);
+                        }
+                    }
+                });
+        }
+        pool
+    })
+}
+
+fn run_cram_cells_dispatch(sc: &mut SoaScratch, table_mask: usize, normal_n: usize) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        let level = simd::active();
+        if level >= simd::LEVEL_SSE2 {
+            let n_cells = sc.cram_cells.len();
+            if n_cells == 0 {
+                return;
+            }
+            let ctx = CramJobCtx {
+                x_p: sc.cram_x.as_ptr(),
+                z_p: sc.cram_z.as_ptr(),
+                h_p: sc.cram_half.as_ptr(),
+                min_y_p: sc.cram_min_y.as_ptr(),
+                max_y_p: sc.cram_max_y.as_ptr(),
+                root_p: sc.cram_root.as_ptr(),
+                push_p: sc.cram_push.as_ptr(),
+                crowd_p: sc.cram_crowd.as_ptr(),
+                tier2_p: sc.cram_tier2.as_ptr(),
+                acc_x_p: sc.cram_acc_x.as_mut_ptr(),
+                acc_z_p: sc.cram_acc_z.as_mut_ptr(),
+                acc_c_p: sc.cram_acc_c.as_mut_ptr(),
+                neigh_p: sc.cram_neighbors.as_mut_ptr(),
+                fall_p: sc.cram_fallback.as_mut_ptr(),
+                cells_p: sc.cram_cells.as_ptr(),
+                table_p: sc.cram_hash_table.as_ptr(),
+                table_mask,
+                simd_level: level,
+            };
+
+            if normal_n >= 2048 && n_cells >= 24 {
+                let pool = cram_pool();
+                let max_strips = (pool.num_workers + 1).min(4);
+                let mut strips = [CramStrip::default(); 4];
+                let num_strips = build_cz_strips(&sc.cram_cells, normal_n, max_strips, &mut strips);
+                if num_strips >= 2 {
+                    let active_workers = num_strips - 1;
+                    pool.done_workers.store(0, Ordering::Release);
+                    {
+                        let mut guard = pool.state.lock().unwrap();
+                        guard.ctx = Some(ctx);
+                        guard.strips = strips;
+                        guard.active_workers = active_workers;
+                        guard.gen = guard.gen.wrapping_add(1);
+                        pool.gen_atomic.store(guard.gen, Ordering::Release);
+                        pool.cv.notify_all();
+                    }
+                    // Main thread executes strip 0 concurrently with workers
+                    unsafe {
+                        run_cram_strip_dispatch(&ctx, strips[0].start_ci, strips[0].end_ci, strips[0].max_cz);
+                    }
+                    // Wait for all workers (short spin then yield)
+                    let mut spins = 0u32;
+                    while pool.done_workers.load(Ordering::Acquire) < active_workers {
+                        if spins < 2000 {
+                            std::hint::spin_loop();
+                            spins += 1;
+                        } else {
+                            std::thread::yield_now();
+                        }
+                    }
+                    // Finish ONLY the (num_strips - 1) inter-strip cz boundary rows on main thread
+                    unsafe {
+                        for s in 0..active_workers {
+                            run_cram_boundary_dispatch(&ctx, strips[s].start_ci, strips[s].end_ci, strips[s].max_cz);
+                        }
+                    }
+                    return;
+                }
+            }
+
+            unsafe {
+                run_cram_strip_dispatch(&ctx, 0, n_cells, i32::MAX);
+            }
+            return;
+        }
+    }
+    let _ = normal_n;
+    cram_cells_scalar(sc, table_mask);
+}
+
+#[cfg(target_arch = "x86_64")]
+fn build_cz_strips(cells: &[CramCell], normal_n: usize, max_strips: usize, out: &mut [CramStrip; 4]) -> usize {
+    let n_cells = cells.len();
+    if n_cells < 8 || max_strips < 2 {
+        return 1;
+    }
+    let target = (normal_n / max_strips).max(256);
+    let mut s = 0usize;
+    let mut start_ci = 0usize;
+    let mut acc = 0usize;
+    let mut ci = 0usize;
+    while ci < n_cells && s + 1 < max_strips {
+        let row_cz = cells[ci].cz;
+        let mut row_end = ci + 1;
+        let mut row_ents = cells[ci].end - cells[ci].start;
+        while row_end < n_cells && cells[row_end].cz == row_cz {
+            row_ents += cells[row_end].end - cells[row_end].start;
+            row_end += 1;
+        }
+        acc += row_ents;
+        ci = row_end;
+        if acc >= target && ci < n_cells {
+            out[s] = CramStrip {
+                start_ci,
+                end_ci: ci,
+                max_cz: row_cz,
+            };
+            s += 1;
+            start_ci = ci;
+            acc = 0;
+        }
+    }
+    if start_ci < n_cells {
+        out[s] = CramStrip {
+            start_ci,
+            end_ci: n_cells,
+            max_cz: i32::MAX, // Last strip has no next strip -> process all rows!
+        };
+        s += 1;
+    } else if s > 0 {
+        out[s - 1].max_cz = i32::MAX;
+    }
+    s
+}
+
+#[cfg(target_arch = "x86_64")]
+unsafe fn run_cram_strip_dispatch(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, max_cz_excl: i32) {
+    match ctx.simd_level {
+        simd::LEVEL_AVX512 => cram_strip_avx512(ctx, start_ci, end_ci, max_cz_excl),
+        simd::LEVEL_AVX2 => cram_strip_avx2(ctx, start_ci, end_ci, max_cz_excl),
+        _ => cram_strip_sse2(ctx, start_ci, end_ci, max_cz_excl),
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+unsafe fn run_cram_boundary_dispatch(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, boundary_cz: i32) {
+    match ctx.simd_level {
+        simd::LEVEL_AVX512 => cram_boundary_avx512(ctx, start_ci, end_ci, boundary_cz),
+        simd::LEVEL_AVX2 => cram_boundary_avx2(ctx, start_ci, end_ci, boundary_cz),
+        _ => cram_boundary_sse2(ctx, start_ci, end_ci, boundary_cz),
+    }
+}
+
+fn cram_cells_scalar(sc: &mut SoaScratch, table_mask: usize) {
     const FORWARD: [(i32, i32); 4] = [(1, 0), (-1, 1), (0, 1), (1, 1)];
     let n_cells = sc.cram_cells.len();
     for ci in 0..n_cells {
@@ -1016,8 +1333,8 @@ fn cram_cells_scalar(
             }
         }
         for &(ox, oz) in &FORWARD {
-            let Some(other) = find_cram_cell_shared(
-                &sc.cram_cells, &sc.grid_to_cram, grid_table, grid_cx, grid_cz,
+            let Some(other) = find_cram_cell_direct(
+                &sc.cram_cells, &sc.cram_hash_table,
                 table_mask, cell.cx.wrapping_add(ox), cell.cz.wrapping_add(oz),
             ) else {
                 continue;
@@ -1040,140 +1357,188 @@ fn cram_cells_scalar(
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
-unsafe fn cram_cells_avx512(
-    sc: &mut SoaScratch,
-    grid_table: &[i32],
-    grid_cx: &[i32],
-    grid_cz: &[i32],
-    table_mask: usize,
-) {
-    cram_cells_simd::<simd::Avx512>(sc, grid_table, grid_cx, grid_cz, table_mask);
+unsafe fn cram_strip_avx512(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, max_cz_excl: i32) {
+    cram_strip_simd::<simd::Avx512>(ctx, start_ci, end_ci, max_cz_excl);
 }
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-unsafe fn cram_cells_avx2(
-    sc: &mut SoaScratch,
-    grid_table: &[i32],
-    grid_cx: &[i32],
-    grid_cz: &[i32],
-    table_mask: usize,
-) {
-    cram_cells_simd::<simd::Avx2>(sc, grid_table, grid_cx, grid_cz, table_mask);
+unsafe fn cram_strip_avx2(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, max_cz_excl: i32) {
+    cram_strip_simd::<simd::Avx2>(ctx, start_ci, end_ci, max_cz_excl);
 }
 
 #[cfg(target_arch = "x86_64")]
-unsafe fn cram_cells_sse2(
-    sc: &mut SoaScratch,
-    grid_table: &[i32],
-    grid_cx: &[i32],
-    grid_cz: &[i32],
-    table_mask: usize,
-) {
-    cram_cells_simd::<simd::Sse2>(sc, grid_table, grid_cx, grid_cz, table_mask);
+unsafe fn cram_strip_sse2(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, max_cz_excl: i32) {
+    cram_strip_simd::<simd::Sse2>(ctx, start_ci, end_ci, max_cz_excl);
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx512f")]
+unsafe fn cram_boundary_avx512(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, boundary_cz: i32) {
+    cram_boundary_simd::<simd::Avx512>(ctx, start_ci, end_ci, boundary_cz);
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn cram_boundary_avx2(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, boundary_cz: i32) {
+    cram_boundary_simd::<simd::Avx2>(ctx, start_ci, end_ci, boundary_cz);
+}
+
+#[cfg(target_arch = "x86_64")]
+unsafe fn cram_boundary_sse2(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, boundary_cz: i32) {
+    cram_boundary_simd::<simd::Sse2>(ctx, start_ci, end_ci, boundary_cz);
 }
 
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
-unsafe fn cram_cells_simd<S: Simd>(
-    sc: &mut SoaScratch,
-    grid_table: &[i32],
-    grid_cx: &[i32],
-    grid_cz: &[i32],
-    table_mask: usize,
+unsafe fn find_cram_cell_ptr(
+    cells_p: *const CramCell,
+    table_p: *const i32,
+    mask: usize,
+    cx: i32,
+    cz: i32,
+) -> Option<CramCell> {
+    let mut slot = hash_cell(cx, cz, mask);
+    loop {
+        let entry = *table_p.add(slot);
+        if entry < 0 {
+            return None;
+        }
+        let cell = *cells_p.add(entry as usize);
+        if cell.cx == cx && cell.cz == cz {
+            return Some(cell);
+        }
+        slot = (slot + 1) & mask;
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+unsafe fn cram_cell_pair_simd<S: Simd>(
+    ctx: &CramJobCtx,
+    cell: CramCell,
+    other: CramCell,
+    min_contact: S::V,
+    one: S::V,
+    scale: S::V,
 ) {
-    const FORWARD: [(i32, i32); 4] = [(1, 0), (-1, 1), (0, 1), (1, 1)];
-    let n_cells = sc.cram_cells.len();
+    let cell_len = (cell.end - cell.start) as i32;
+    let other_len = (other.end - other.start) as i32;
+    for i in cell.start..cell.end {
+        *ctx.neigh_p.add(i) += other_len;
+    }
+    for j in other.start..other.end {
+        *ctx.neigh_p.add(j) += cell_len;
+    }
+    if other.start < other.t2_start {
+        for i in cell.start..cell.t2_start {
+            cram_one_vs_range::<S>(
+                ctx.x_p, ctx.z_p, ctx.h_p, ctx.min_y_p, ctx.max_y_p, ctx.root_p, ctx.push_p, ctx.crowd_p,
+                ctx.acc_x_p, ctx.acc_z_p, ctx.acc_c_p, i, other.start, other.t2_start, min_contact, one, scale,
+            );
+        }
+    }
+    if cell.t2_start < cell.end && other.start < other.t2_start {
+        for t2 in cell.t2_start..cell.end {
+            for j in other.start..other.t2_start {
+                cram_scalar_pair_raw(
+                    ctx.x_p, ctx.z_p, ctx.h_p, ctx.min_y_p, ctx.max_y_p, ctx.root_p, ctx.push_p, ctx.crowd_p, ctx.tier2_p,
+                    ctx.acc_x_p, ctx.acc_z_p, ctx.acc_c_p, ctx.fall_p, t2, j,
+                );
+            }
+        }
+    }
+    if other.t2_start < other.end && cell.start < cell.t2_start {
+        for t2 in other.t2_start..other.end {
+            for i in cell.start..cell.t2_start {
+                cram_scalar_pair_raw(
+                    ctx.x_p, ctx.z_p, ctx.h_p, ctx.min_y_p, ctx.max_y_p, ctx.root_p, ctx.push_p, ctx.crowd_p, ctx.tier2_p,
+                    ctx.acc_x_p, ctx.acc_z_p, ctx.acc_c_p, ctx.fall_p, t2, i,
+                );
+            }
+        }
+    }
+}
 
-    let x_p = sc.cram_x.as_ptr();
-    let z_p = sc.cram_z.as_ptr();
-    let h_p = sc.cram_half.as_ptr();
-    let min_y_p = sc.cram_min_y.as_ptr();
-    let max_y_p = sc.cram_max_y.as_ptr();
-    let root_p = sc.cram_root.as_ptr();
-    let push_p = sc.cram_push.as_ptr();
-    let crowd_p = sc.cram_crowd.as_ptr();
-    let tier2_p = sc.cram_tier2.as_ptr();
-    let acc_x_p = sc.cram_acc_x.as_mut_ptr();
-    let acc_z_p = sc.cram_acc_z.as_mut_ptr();
-    let acc_c_p = sc.cram_acc_c.as_mut_ptr();
-    let neigh_p = sc.cram_neighbors.as_mut_ptr();
-    let fall_p = sc.cram_fallback.as_mut_ptr();
-
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+unsafe fn cram_strip_simd<S: Simd>(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, max_cz_excl: i32) {
+    const NEXT_ROW: [(i32, i32); 3] = [(-1, 1), (0, 1), (1, 1)];
     let min_contact = S::splat(MIN_CONTACT);
     let one = S::splat(1.0);
     let scale = S::splat(PUSH_SCALE);
 
-    for ci in 0..n_cells {
-        let cell = sc.cram_cells[ci];
+    for ci in start_ci..end_ci {
+        let cell = *ctx.cells_p.add(ci);
         let cell_len = (cell.end - cell.start) as i32;
         if cell_len > 1 {
             for i in cell.start..cell.end {
-                *neigh_p.add(i) += cell_len - 1;
+                *ctx.neigh_p.add(i) += cell_len - 1;
             }
         }
 
         // Tier 0/1 vs Tier 0/1 inside cell ALWAYS run full SIMD!
         for i in cell.start..cell.t2_start {
             cram_one_vs_range::<S>(
-                x_p, z_p, h_p, min_y_p, max_y_p, root_p, push_p, crowd_p,
-                acc_x_p, acc_z_p, acc_c_p, i, i + 1, cell.t2_start, min_contact, one, scale,
+                ctx.x_p, ctx.z_p, ctx.h_p, ctx.min_y_p, ctx.max_y_p, ctx.root_p, ctx.push_p, ctx.crowd_p,
+                ctx.acc_x_p, ctx.acc_z_p, ctx.acc_c_p, i, i + 1, cell.t2_start, min_contact, one, scale,
             );
         }
-        // Only Tier 2 entities check scalar fallback overlap against Tier 0/1
         if cell.t2_start < cell.end {
             for t2 in cell.t2_start..cell.end {
                 for j in cell.start..cell.t2_start {
                     cram_scalar_pair_raw(
-                        x_p, z_p, h_p, min_y_p, max_y_p, root_p, push_p, crowd_p, tier2_p,
-                        acc_x_p, acc_z_p, acc_c_p, fall_p, t2, j,
+                        ctx.x_p, ctx.z_p, ctx.h_p, ctx.min_y_p, ctx.max_y_p, ctx.root_p, ctx.push_p, ctx.crowd_p, ctx.tier2_p,
+                        ctx.acc_x_p, ctx.acc_z_p, ctx.acc_c_p, ctx.fall_p, t2, j,
                     );
                 }
             }
         }
 
-        for &(ox, oz) in &FORWARD {
-            let Some(other) = find_cram_cell_shared(
-                &sc.cram_cells, &sc.grid_to_cram, grid_table, grid_cx, grid_cz,
-                table_mask, cell.cx.wrapping_add(ox), cell.cz.wrapping_add(oz),
-            ) else {
-                continue;
-            };
-            let other_len = (other.end - other.start) as i32;
-            for i in cell.start..cell.end {
-                *neigh_p.add(i) += other_len;
+        // Row-major (1, 0) neighbor: guaranteed to be cells[ci + 1] if present (ZERO hash probe!)
+        if ci + 1 < end_ci {
+            let next = *ctx.cells_p.add(ci + 1);
+            if next.cz == cell.cz && next.cx == cell.cx.wrapping_add(1) {
+                cram_cell_pair_simd::<S>(ctx, cell, next, min_contact, one, scale);
             }
-            for j in other.start..other.end {
-                *neigh_p.add(j) += cell_len;
-            }
-            // Tier 0/1 vs Tier 0/1 across neighbor cells ALWAYS run full SIMD!
-            if other.start < other.t2_start {
-                for i in cell.start..cell.t2_start {
-                    cram_one_vs_range::<S>(
-                        x_p, z_p, h_p, min_y_p, max_y_p, root_p, push_p, crowd_p,
-                        acc_x_p, acc_z_p, acc_c_p, i, other.start, other.t2_start, min_contact, one, scale,
-                    );
+        }
+
+        // Next-row neighbors (-1, 1), (0, 1), (1, 1): strictly inside strip when cell.cz < max_cz_excl!
+        if cell.cz < max_cz_excl {
+            for &(ox, oz) in &NEXT_ROW {
+                if let Some(other) = find_cram_cell_ptr(
+                    ctx.cells_p, ctx.table_p, ctx.table_mask,
+                    cell.cx.wrapping_add(ox), cell.cz.wrapping_add(oz),
+                ) {
+                    cram_cell_pair_simd::<S>(ctx, cell, other, min_contact, one, scale);
                 }
             }
-            if cell.t2_start < cell.end && other.start < other.t2_start {
-                for t2 in cell.t2_start..cell.end {
-                    for j in other.start..other.t2_start {
-                        cram_scalar_pair_raw(
-                            x_p, z_p, h_p, min_y_p, max_y_p, root_p, push_p, crowd_p, tier2_p,
-                            acc_x_p, acc_z_p, acc_c_p, fall_p, t2, j,
-                        );
-                    }
-                }
-            }
-            if other.t2_start < other.end && cell.start < cell.t2_start {
-                for t2 in other.t2_start..other.end {
-                    for i in cell.start..cell.t2_start {
-                        cram_scalar_pair_raw(
-                            x_p, z_p, h_p, min_y_p, max_y_p, root_p, push_p, crowd_p, tier2_p,
-                            acc_x_p, acc_z_p, acc_c_p, fall_p, t2, i,
-                        );
-                    }
-                }
+        }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+unsafe fn cram_boundary_simd<S: Simd>(ctx: &CramJobCtx, start_ci: usize, end_ci: usize, boundary_cz: i32) {
+    const NEXT_ROW: [(i32, i32); 3] = [(-1, 1), (0, 1), (1, 1)];
+    let min_contact = S::splat(MIN_CONTACT);
+    let one = S::splat(1.0);
+    let scale = S::splat(PUSH_SCALE);
+
+    // Walk backward from end_ci while cell.cz == boundary_cz (only the single last row of the strip!)
+    let mut ci = end_ci;
+    while ci > start_ci {
+        ci -= 1;
+        let cell = *ctx.cells_p.add(ci);
+        if cell.cz != boundary_cz {
+            break;
+        }
+        for &(ox, oz) in &NEXT_ROW {
+            if let Some(other) = find_cram_cell_ptr(
+                ctx.cells_p, ctx.table_p, ctx.table_mask,
+                cell.cx.wrapping_add(ox), cell.cz.wrapping_add(oz),
+            ) {
+                cram_cell_pair_simd::<S>(ctx, cell, other, min_contact, one, scale);
             }
         }
     }
@@ -1287,33 +1652,35 @@ unsafe fn cram_one_vs_range<S: Simd>(
         let hs = S::add(hi, S::load(h_p.add(j)));
 
         let mut ov = S::and(S::lt(adx, hs), S::lt(adz, hs));
-        ov = S::and(ov, S::lt(min_yi, S::load(max_y_p.add(j))));
-        ov = S::and(ov, S::lt(S::load(min_y_p.add(j)), max_yi));
-        ov = S::and(ov, S::ne(root_i, S::load(root_p.add(j))));
         if rem < S::LANES {
             ov = S::and(ov, S::head(rem));
         }
 
         if S::bits(ov) != 0 {
-            sum_c = S::add(sum_c, S::select(ov, S::load(crowd_p.add(j))));
-            let cj = S::add(S::load(acc_c_p.add(j)), S::select(ov, crowd_i));
-            S::store(acc_c_p.add(j), cj);
+            ov = S::and(ov, S::lt(min_yi, S::load(max_y_p.add(j))));
+            ov = S::and(ov, S::lt(S::load(min_y_p.add(j)), max_yi));
+            ov = S::and(ov, S::ne(root_i, S::load(root_p.add(j))));
+            if S::bits(ov) != 0 {
+                sum_c = S::add(sum_c, S::select(ov, S::load(crowd_p.add(j))));
+                let cj = S::add(S::load(acc_c_p.add(j)), S::select(ov, crowd_i));
+                S::store(acc_c_p.add(j), cj);
 
-            let f = S::max(adx, adz);
-            let mv = S::and(ov, S::ge(f, min_contact));
-            if S::bits(mv) != 0 {
-                let sf = S::sqrt(S::max(f, min_contact));
-                let g = S::min(one, S::div(one, sf));
-                let coeff = S::div(S::mul(g, scale), sf);
-                let pdx = S::select(mv, S::mul(dx, coeff));
-                let pdz = S::select(mv, S::mul(dz, coeff));
+                let f = S::max(adx, adz);
+                let mv = S::and(ov, S::ge(f, min_contact));
+                if S::bits(mv) != 0 {
+                    let sf = S::sqrt(S::max(f, min_contact));
+                    let g = S::min(one, S::div(one, sf));
+                    let coeff = S::div(S::mul(g, scale), sf);
+                    let pdx = S::select(mv, S::mul(dx, coeff));
+                    let pdz = S::select(mv, S::mul(dz, coeff));
 
-                sum_x = S::sub(sum_x, S::mul(pdx, push_i));
-                sum_z = S::sub(sum_z, S::mul(pdz, push_i));
+                    sum_x = S::sub(sum_x, S::mul(pdx, push_i));
+                    sum_z = S::sub(sum_z, S::mul(pdz, push_i));
 
-                let pj = S::load(push_p.add(j));
-                S::store(acc_x_p.add(j), S::add(S::load(acc_x_p.add(j)), S::mul(pdx, pj)));
-                S::store(acc_z_p.add(j), S::add(S::load(acc_z_p.add(j)), S::mul(pdz, pj)));
+                    let pj = S::load(push_p.add(j));
+                    S::store(acc_x_p.add(j), S::add(S::load(acc_x_p.add(j)), S::mul(pdx, pj)));
+                    S::store(acc_z_p.add(j), S::add(S::load(acc_z_p.add(j)), S::mul(pdz, pj)));
+                }
             }
         }
         j += S::LANES;
@@ -2151,7 +2518,7 @@ mod tests {
                     players.as_ptr(), players.len,
                     n, 5, stride, table_size, max_players,
                     2.0, 0.35, 1024.0,
-                    BATCH_DO_CRAM | BATCH_DO_NEAREST | BATCH_DO_SLEEP,
+                    BATCH_DO_GRID | BATCH_DO_CRAM | BATCH_DO_NEAREST | BATCH_DO_SLEEP,
                 );
                 assert_eq!(rc, 0, "tick_batch failed at level {level}");
 
@@ -2353,6 +2720,248 @@ mod tests {
                     if (cv.dirty_flags[i] & DIRTY_FALLBACK_PUSH) == 0 && (cv.dirty_flags[i] & DIRTY_CRAM) != 0 {
                         assert_eq!(cv.cramming_count[i], cv_ref.cramming_count[i], "level={level} i={i} cram");
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn soa_mixed_radii_fine_grid_and_large_matches_reference_exact() {
+        let _g = crate::simd::test_lock();
+        let n = 180usize;
+        let stride = 256usize;
+        let table_size = 1024usize;
+        let max_players = 64usize;
+
+        let mut hot = AlignedBuf::new(hot_bytes(stride));
+        let mut cold = AlignedBuf::new(cold_bytes(stride));
+        let mut grid = AlignedBuf::new(grid_bytes(stride, table_size));
+        let players = AlignedBuf::new(players_bytes(max_players));
+
+        unsafe {
+            let recs = std::slice::from_raw_parts_mut(hot.as_mut_ptr() as *mut HotRecord, stride);
+            let mut rng: u64 = 0xDEADBEEF_1234_5678;
+            let mut next_f = || -> f64 {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                ((rng >> 11) as f64) / ((1u64 << 53) as f64)
+            };
+            for i in 0..n {
+                let px = (next_f() - 0.5) * 6.0;
+                let pz = (next_f() - 0.5) * 6.0;
+                let py = 64.0 + (i % 3) as f64 * 0.4;
+                // Mix 0.30 (husk), 0.49 (minecart), 0.70 (iron golem > 0.60), 1.15 (ravager)
+                let hw = match i % 20 {
+                    0 => 0.70,
+                    1 => 1.15,
+                    2 => 0.49,
+                    _ => 0.30,
+                };
+                let tier = if i % 19 == 0 { TIER_2 } else { TIER_0 };
+                recs[i] = HotRecord {
+                    x: px, y: py, z: pz,
+                    half_w: hw, box_min_y: py, box_max_y: py + 1.8,
+                    min_x: (px - hw) as f32, max_x: (px + hw) as f32,
+                    min_z: (pz - hw) as f32, max_z: (pz + hw) as f32,
+                    flags: FLAG_ALIVE | FLAG_PUSHABLE | FLAG_IS_MOB | FLAG_ON_GROUND | (tier << TIER_SHIFT),
+                    type_mask: 1, root_id: (i + 1) as i32, _pad: 0,
+                };
+            }
+
+            // O(N^2) exact reference
+            let mut ref_x = vec![0.0f64; n];
+            let mut ref_z = vec![0.0f64; n];
+            let mut ref_c = vec![0i32; n];
+            let mut ref_fb = vec![false; n];
+            for i in 0..n {
+                let t2_i = ((recs[i].flags & TIER_MASK) >> TIER_SHIFT) == TIER_2;
+                for j in (i + 1)..n {
+                    let t2_j = ((recs[j].flags & TIER_MASK) >> TIER_SHIFT) == TIER_2;
+                    let dx = recs[j].x - recs[i].x;
+                    let dz = recs[j].z - recs[i].z;
+                    let hs = recs[i].half_w + recs[j].half_w;
+                    if dx.abs() >= hs || dz.abs() >= hs { continue; }
+                    if !(recs[i].box_min_y < recs[j].box_max_y && recs[j].box_min_y < recs[i].box_max_y) { continue; }
+                    if t2_i || t2_j {
+                        if !t2_i { ref_fb[i] = true; }
+                        if !t2_j { ref_fb[j] = true; }
+                        continue;
+                    }
+                    ref_c[i] += 1;
+                    ref_c[j] += 1;
+                    let f = dx.abs().max(dz.abs());
+                    if f >= MIN_CONTACT {
+                        let sf = f.sqrt();
+                        let g = (1.0 / sf).min(1.0);
+                        let s = g * PUSH_SCALE / sf;
+                        ref_x[i] -= dx * s;
+                        ref_z[i] -= dz * s;
+                        ref_x[j] += dx * s;
+                        ref_z[j] += dz * s;
+                    }
+                }
+            }
+
+            for level in 0..=crate::simd::detect() {
+                crate::simd::select(level);
+                assert_eq!(
+                    tick_batch(
+                        hot.as_ptr(), hot.len, cold.as_mut_ptr(), cold.len,
+                        grid.as_mut_ptr(), grid.len, players.as_ptr(), players.len,
+                        n, 0, stride, table_size, max_players, 2.0, 0.55, 1024.0, BATCH_DO_CRAM
+                    ),
+                    0
+                );
+                let cv = ColdViewsMut::from_raw(cold.as_mut_ptr(), stride);
+                for i in 0..n {
+                    let t2_i = ((recs[i].flags & TIER_MASK) >> TIER_SHIFT) == TIER_2;
+                    if t2_i { continue; }
+                    let fb = (cv.dirty_flags[i] & DIRTY_FALLBACK_PUSH) != 0;
+                    assert_eq!(fb, ref_fb[i], "level={level} i={i} fb");
+                    if fb { continue; }
+                    let c = if (cv.dirty_flags[i] & DIRTY_CRAM) != 0 { cv.cramming_count[i] } else { 0 };
+                    assert_eq!(c, ref_c[i], "level={level} i={i} cram");
+                    let px = if (cv.dirty_flags[i] & DIRTY_PUSH) != 0 { cv.push_out_x[i] } else { 0.0 };
+                    let pz = if (cv.dirty_flags[i] & DIRTY_PUSH) != 0 { cv.push_out_z[i] } else { 0.0 };
+                    assert!((px - (ref_x[i] * VANILLA_PAIR_FACTOR) as f32).abs() < 1e-4, "level={level} i={i} px");
+                    assert!((pz - (ref_z[i] * VANILLA_PAIR_FACTOR) as f32).abs() < 1e-4, "level={level} i={i} pz");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn soa_parallel_strips_matches_scalar_exact() {
+        let _g = crate::simd::test_lock();
+        let n = 3000usize;
+        let stride = 3072usize;
+        let table_size = 8192usize;
+        let max_players = 64usize;
+
+        let mut hot = AlignedBuf::new(hot_bytes(stride));
+        let mut cold_ref = AlignedBuf::new(cold_bytes(stride));
+        let mut grid_ref = AlignedBuf::new(grid_bytes(stride, table_size));
+        let mut cold_cur = AlignedBuf::new(cold_bytes(stride));
+        let mut grid_cur = AlignedBuf::new(grid_bytes(stride, table_size));
+        let players = AlignedBuf::new(players_bytes(max_players));
+
+        unsafe {
+            let recs = std::slice::from_raw_parts_mut(hot.as_mut_ptr() as *mut HotRecord, stride);
+            let mut rng: u64 = 0x50A5_4321_9988_7766;
+            let mut next_f = || -> f64 {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                ((rng >> 11) as f64) / ((1u64 << 53) as f64)
+            };
+            for i in 0..n {
+                let px = (next_f() - 0.5) * 24.0;
+                let pz = (next_f() - 0.5) * 24.0;
+                let py = 64.0;
+                let hw = if i % 150 == 0 { 0.49 } else { 0.30 };
+                let tier = if i % 150 == 0 { TIER_2 } else { TIER_0 };
+                recs[i] = HotRecord {
+                    x: px, y: py, z: pz,
+                    half_w: hw, box_min_y: py, box_max_y: py + 1.8,
+                    min_x: (px - hw) as f32, max_x: (px + hw) as f32,
+                    min_z: (pz - hw) as f32, max_z: (pz + hw) as f32,
+                    flags: FLAG_ALIVE | FLAG_PUSHABLE | FLAG_IS_MOB | FLAG_ON_GROUND | (tier << TIER_SHIFT),
+                    type_mask: 1, root_id: (i + 1) as i32, _pad: 0,
+                };
+            }
+
+            crate::simd::select(0);
+            assert_eq!(
+                tick_batch(
+                    hot.as_ptr(), hot.len, cold_ref.as_mut_ptr(), cold_ref.len,
+                    grid_ref.as_mut_ptr(), grid_ref.len, players.as_ptr(), players.len,
+                    n, 0, stride, table_size, max_players, 2.0, 0.55, 1024.0, BATCH_DO_CRAM
+                ),
+                0
+            );
+            let cv_ref = ColdViewsMut::from_raw(cold_ref.as_mut_ptr(), stride);
+
+            for level in 1..=crate::simd::detect() {
+                crate::simd::select(level);
+                assert_eq!(
+                    tick_batch(
+                        hot.as_ptr(), hot.len, cold_cur.as_mut_ptr(), cold_cur.len,
+                        grid_cur.as_mut_ptr(), grid_cur.len, players.as_ptr(), players.len,
+                        n, 0, stride, table_size, max_players, 2.0, 0.55, 1024.0, BATCH_DO_CRAM
+                    ),
+                    0
+                );
+                let cv = ColdViewsMut::from_raw(cold_cur.as_mut_ptr(), stride);
+                for i in 0..n {
+                    assert_eq!(cv.dirty_flags[i], cv_ref.dirty_flags[i], "level={level} i={i} dirty");
+                    assert_eq!(cv.neighbor_count[i], cv_ref.neighbor_count[i], "level={level} i={i} neigh");
+                    if (cv.dirty_flags[i] & DIRTY_FALLBACK_PUSH) == 0 && (cv.dirty_flags[i] & DIRTY_PUSH) != 0 {
+                        assert!((cv.push_out_x[i] - cv_ref.push_out_x[i]).abs() < 1e-4, "level={level} i={i} px");
+                        assert!((cv.push_out_z[i] - cv_ref.push_out_z[i]).abs() < 1e-4, "level={level} i={i} pz");
+                    }
+                    if (cv.dirty_flags[i] & DIRTY_FALLBACK_PUSH) == 0 && (cv.dirty_flags[i] & DIRTY_CRAM) != 0 {
+                        assert_eq!(cv.cramming_count[i], cv_ref.cramming_count[i], "level={level} i={i} cram");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn soa_cram_hash_table_grow_clears_stale_entries() {
+        let _g = crate::simd::test_lock();
+        let stride = 1024usize;
+        let table_size = 4096usize;
+        let max_players = 64usize;
+
+        let mut hot = AlignedBuf::new(hot_bytes(stride));
+        let mut cold_small = AlignedBuf::new(cold_bytes(stride));
+        let mut grid_small = AlignedBuf::new(grid_bytes(stride, table_size));
+        let mut cold_ref = AlignedBuf::new(cold_bytes(stride));
+        let mut grid_ref = AlignedBuf::new(grid_bytes(stride, table_size));
+        let mut cold_cur = AlignedBuf::new(cold_bytes(stride));
+        let mut grid_cur = AlignedBuf::new(grid_bytes(stride, table_size));
+        let players = AlignedBuf::new(players_bytes(max_players));
+
+        unsafe {
+            let recs = std::slice::from_raw_parts_mut(hot.as_mut_ptr() as *mut HotRecord, stride);
+            let mut rng: u64 = 0x1122_3344_5566_7788;
+            let mut next_f = || -> f64 {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                ((rng >> 11) as f64) / ((1u64 << 53) as f64)
+            };
+            for i in 0..600 {
+                let px = (next_f() - 0.5) * 8.0;
+                let pz = (next_f() - 0.5) * 8.0;
+                let py = 64.0;
+                recs[i] = HotRecord {
+                    x: px, y: py, z: pz,
+                    half_w: 0.30, box_min_y: py, box_max_y: py + 1.8,
+                    min_x: (px - 0.30) as f32, max_x: (px + 0.30) as f32,
+                    min_z: (pz - 0.30) as f32, max_z: (pz + 0.30) as f32,
+                    flags: FLAG_ALIVE | FLAG_PUSHABLE | FLAG_IS_MOB | FLAG_ON_GROUND | (TIER_0 << TIER_SHIFT),
+                    type_mask: 1, root_id: (i + 1) as i32, _pad: 0,
+                };
+            }
+
+            // First call with small n=100, then grow to n=600 on the same thread-local scratch!
+            crate::simd::select(0);
+            assert_eq!(tick_batch(hot.as_ptr(), hot.len, cold_small.as_mut_ptr(), cold_small.len, grid_small.as_mut_ptr(), grid_small.len, players.as_ptr(), players.len, 100, 0, stride, table_size, max_players, 2.0, 0.55, 1024.0, BATCH_DO_CRAM), 0);
+            assert_eq!(tick_batch(hot.as_ptr(), hot.len, cold_ref.as_mut_ptr(), cold_ref.len, grid_ref.as_mut_ptr(), grid_ref.len, players.as_ptr(), players.len, 600, 0, stride, table_size, max_players, 2.0, 0.55, 1024.0, BATCH_DO_CRAM), 0);
+
+            crate::simd::select(crate::simd::detect());
+            assert_eq!(tick_batch(hot.as_ptr(), hot.len, cold_small.as_mut_ptr(), cold_small.len, grid_small.as_mut_ptr(), grid_small.len, players.as_ptr(), players.len, 100, 0, stride, table_size, max_players, 2.0, 0.55, 1024.0, BATCH_DO_CRAM), 0);
+            assert_eq!(tick_batch(hot.as_ptr(), hot.len, cold_cur.as_mut_ptr(), cold_cur.len, grid_cur.as_mut_ptr(), grid_cur.len, players.as_ptr(), players.len, 600, 0, stride, table_size, max_players, 2.0, 0.55, 1024.0, BATCH_DO_CRAM), 0);
+
+            let cv_ref = ColdViewsMut::from_raw(cold_ref.as_mut_ptr(), stride);
+            let cv = ColdViewsMut::from_raw(cold_cur.as_mut_ptr(), stride);
+            for i in 0..600 {
+                assert_eq!(cv.dirty_flags[i], cv_ref.dirty_flags[i], "i={i} dirty");
+                if (cv.dirty_flags[i] & DIRTY_CRAM) != 0 {
+                    assert_eq!(cv.cramming_count[i], cv_ref.cramming_count[i], "i={i} cram");
                 }
             }
         }

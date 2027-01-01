@@ -12,6 +12,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -174,6 +175,13 @@ public final class EntitySoAManager {
         EntitySoAAccess acc = (EntitySoAAccess) mob;
         EntitySoAStore store = acc.nephritis$soaStore();
         return store != null && store.handlePushEntities(mob);
+    }
+
+    public static List<VoxelShape> collectEntityCollisions(ServerLevel level, Entity source, AABB bounds) {
+        if (!enabled || !phase2Query || level == null) return null;
+        EntitySoAStore store = storeOf(level, false);
+        if (store == null || !store.isBatchActive()) return null;
+        return store.collectEntityCollisions(source, bounds);
     }
 
     public static List<Entity> queryRaw(ServerLevel level, Entity except, AABB bounds, Predicate<? super Entity> predicate) {

@@ -54,7 +54,7 @@ public abstract class EntitySoAMixin implements EntitySoAAccess {
     @Inject(method = "setBoundingBox(Lnet/minecraft/world/phys/AABB;)V", at = @At("TAIL"))
     private void nephritis$syncSoaBounds(AABB box, CallbackInfo ci) {
         EntitySoAStore store = this.nephritis$soaStore;
-        if (store != null && store.isBatchActive()) {
+        if (store != null && store.isGridBuilt()) {
             int id = this.nephritis$soaId;
             if (id >= 0) {
                 store.onBoundsChanged(id, box);
