@@ -1,5 +1,6 @@
 package me.nakoulaf4.nephritis.entity;
 
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
@@ -70,8 +71,24 @@ public final class DynamicAiThrottle {
         }
 
         int maxFreq = maxTickFreq;
-        List<ServerPlayer> players = level.players();
         int freq;
+        float soaDistSq = EntitySoAManager.nearestPlayerDistSq(mob);
+        if (soaDistSq >= 0.0f) {
+            if (soaDistSq == Float.MAX_VALUE) {
+                freq = maxFreq;
+            } else {
+                int sd = startDistance;
+                double startDistSq = (double) sd * (double) sd;
+                if ((double) soaDistSq <= startDistSq) {
+                    ticked++;
+                    return TICK_FULL;
+                }
+                double excess = (double) soaDistSq - startDistSq;
+                freq = 1 + (int) (excess / ACTIVATION_DIST_MOD);
+                if (freq > maxFreq) freq = maxFreq;
+            }
+        } else {
+        List<ServerPlayer> players = level.players();
         int n = players.size();
         if (n == 0) {
             freq = maxFreq;
@@ -102,6 +119,7 @@ public final class DynamicAiThrottle {
                 freq = 1 + (int) (excess / ACTIVATION_DIST_MOD);
                 if (freq > maxFreq) freq = maxFreq;
             }
+        }
         }
 
         boolean inFluid = mob.isInWater() || mob.isInLava();

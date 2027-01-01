@@ -29,6 +29,7 @@
     "network.EventLoopMixin",
     "network.ListenerAccess",
     "LivingEntityMixin",
+    "EntitySoAMixin",
     "EntityCubeCollisionMixin",
     "MobAiThrottleMixin",
     "ItemEntityMergeMixin",

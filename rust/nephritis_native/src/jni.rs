@@ -9,14 +9,19 @@ use crate::{
 
 pub type JniEnvPtr = *mut *const *const c_void;
 pub type JClass = *mut c_void;
+pub type JObject = *mut c_void;
 pub type JArray = *mut c_void;
 type JBoolean = u8;
 type JInt = i32;
+type JLong = i64;
+type JFloat = f32;
 type JSize = i32;
 
 const SLOT_GET_ARRAY_LENGTH: usize = 171;
 const SLOT_GET_PRIMITIVE_ARRAY_CRITICAL: usize = 222;
 const SLOT_RELEASE_PRIMITIVE_ARRAY_CRITICAL: usize = 223;
+const SLOT_GET_DIRECT_BUFFER_ADDRESS: usize = 230;
+const SLOT_GET_DIRECT_BUFFER_CAPACITY: usize = 231;
 
 const JNI_COMMIT_AND_FREE: JInt = 0;
 const JNI_ABORT: JInt = 2;
@@ -153,6 +158,182 @@ pub unsafe extern "system" fn Java_me_nakoulaf4_nephritis_nativebridge_RustJniNa
             return -1;
         }
         nephritis_aabb_filter(p.ptr as *const f64, q_ptr, h.ptr as *mut i32, count)
+    })) {
+        Ok(found) => found,
+        Err(_) => -1,
+    }
+}
+
+#[inline]
+unsafe fn get_direct_buffer(env: JniEnvPtr, buf: JObject) -> Option<(*mut u8, usize)> {
+    if env.is_null() || (*env).is_null() || buf.is_null() {
+        return None;
+    }
+    let vtable = *env;
+    let get_addr: unsafe extern "system" fn(JniEnvPtr, JObject) -> *mut c_void =
+        std::mem::transmute(*vtable.add(SLOT_GET_DIRECT_BUFFER_ADDRESS));
+    let get_cap: unsafe extern "system" fn(JniEnvPtr, JObject) -> JLong =
+        std::mem::transmute(*vtable.add(SLOT_GET_DIRECT_BUFFER_CAPACITY));
+    let ptr = get_addr(env, buf);
+    let cap = get_cap(env, buf);
+    if ptr.is_null() || cap < 0 {
+        return None;
+    }
+    Some((ptr as *mut u8, cap as usize))
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_me_nakoulaf4_nephritis_nativebridge_RustJniNative_directBufferAddress(
+    env: JniEnvPtr,
+    _cls: JClass,
+    buf: JObject,
+) -> JLong {
+    match get_direct_buffer(env, buf) {
+        Some((ptr, _)) => ptr as usize as JLong,
+        None => 0,
+    }
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "system" fn Java_me_nakoulaf4_nephritis_nativebridge_RustJniNative_soaTickBatch(
+    env: JniEnvPtr,
+    _cls: JClass,
+    hot_buf: JObject,
+    cold_buf: JObject,
+    grid_buf: JObject,
+    players_buf: JObject,
+    count: JInt,
+    player_count: JInt,
+    stride: JInt,
+    table_size: JInt,
+    max_players: JInt,
+    cell_size: JFloat,
+    move_pad: JFloat,
+    sleep_dist_sq: JFloat,
+    batch_flags: JInt,
+) -> JInt {
+    if count < 0 || player_count < 0 || stride <= 0 || table_size <= 0 || max_players < 0 {
+        return -1;
+    }
+    let Some((hot_ptr, hot_cap)) = get_direct_buffer(env, hot_buf) else { return -10; };
+    let Some((cold_ptr, cold_cap)) = get_direct_buffer(env, cold_buf) else { return -11; };
+    let Some((grid_ptr, grid_cap)) = get_direct_buffer(env, grid_buf) else { return -12; };
+    let (players_ptr, players_cap) = if player_count > 0 {
+        match get_direct_buffer(env, players_buf) {
+            Some(v) => (v.0 as *const u8, v.1),
+            None => return -13,
+        }
+    } else {
+        (std::ptr::null(), 0)
+    };
+    match catch_unwind(AssertUnwindSafe(|| {
+        crate::soa::tick_batch(
+            hot_ptr as *const u8,
+            hot_cap,
+            cold_ptr,
+            cold_cap,
+            grid_ptr,
+            grid_cap,
+            players_ptr,
+            players_cap,
+            count as usize,
+            player_count as usize,
+            stride as usize,
+            table_size as usize,
+            max_players as usize,
+            cell_size,
+            move_pad,
+            sleep_dist_sq,
+            batch_flags as u32,
+        )
+    })) {
+        Ok(rc) => rc,
+        Err(_) => -99,
+    }
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "system" fn Java_me_nakoulaf4_nephritis_nativebridge_RustJniNative_soaQueryAabb(
+    env: JniEnvPtr,
+    _cls: JClass,
+    grid_buf: JObject,
+    min_x: JFloat,
+    min_y: JFloat,
+    min_z: JFloat,
+    max_x: JFloat,
+    max_y: JFloat,
+    max_z: JFloat,
+    req_mask: JInt,
+    exc_mask: JInt,
+    hits_buf: JObject,
+    hits_cap: JInt,
+) -> JInt {
+    if hits_cap < 0 {
+        return -1;
+    }
+    let Some((grid_ptr, grid_cap)) = get_direct_buffer(env, grid_buf) else { return -1; };
+    let Some((hits_ptr, hits_bytes)) = get_direct_buffer(env, hits_buf) else { return -1; };
+    let max_hits = hits_bytes / 4;
+    let cap = (hits_cap as usize).min(max_hits);
+    match catch_unwind(AssertUnwindSafe(|| {
+        crate::soa::query_aabb(
+            grid_ptr as *const u8,
+            grid_cap,
+            min_x,
+            min_y,
+            min_z,
+            max_x,
+            max_y,
+            max_z,
+            req_mask as u32,
+            exc_mask as u32,
+            hits_ptr as *mut i32,
+            cap,
+        )
+    })) {
+        Ok(found) => found,
+        Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "system" fn Java_me_nakoulaf4_nephritis_nativebridge_RustJniNative_soaQueryAabbPtr(
+    _env: JniEnvPtr,
+    _cls: JClass,
+    grid_addr: JLong,
+    grid_cap: JInt,
+    min_x: JFloat,
+    min_y: JFloat,
+    min_z: JFloat,
+    max_x: JFloat,
+    max_y: JFloat,
+    max_z: JFloat,
+    req_mask: JInt,
+    exc_mask: JInt,
+    hits_addr: JLong,
+    hits_cap: JInt,
+) -> JInt {
+    if grid_addr == 0 || hits_addr == 0 || grid_cap <= 0 || hits_cap < 0 {
+        return -1;
+    }
+    match catch_unwind(AssertUnwindSafe(|| {
+        crate::soa::query_aabb(
+            grid_addr as usize as *const u8,
+            grid_cap as usize,
+            min_x,
+            min_y,
+            min_z,
+            max_x,
+            max_y,
+            max_z,
+            req_mask as u32,
+            exc_mask as u32,
+            hits_addr as usize as *mut i32,
+            hits_cap as usize,
+        )
     })) {
         Ok(found) => found,
         Err(_) => -1,

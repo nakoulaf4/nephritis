@@ -19,6 +19,7 @@ import me.nakoulaf4.nephritis.monitor.MonitorManager;
 import me.nakoulaf4.nephritis.monitor.StatusReport;
 import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
 import me.nakoulaf4.nephritis.network.NetworkMetrics;
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -105,6 +106,17 @@ public final class NephritisCommand {
                 .executes(ctx -> networkStatus(ctx.getSource()))
                 .then(Commands.literal("status").executes(ctx -> networkStatus(ctx.getSource())))
                 .then(Commands.literal("reset").executes(ctx -> networkReset(ctx.getSource()))))
+            .then(Commands.literal("soa")
+                .executes(ctx -> soaStatus(ctx.getSource()))
+                .then(Commands.literal("status").executes(ctx -> soaStatus(ctx.getSource())))
+                .then(Commands.literal("on").executes(ctx -> soaToggle(ctx.getSource(), true)))
+                .then(Commands.literal("off").executes(ctx -> soaToggle(ctx.getSource(), false)))
+                .then(Commands.literal("verify")
+                    .then(Commands.literal("on").executes(ctx -> soaVerify(ctx.getSource(), true)))
+                    .then(Commands.literal("off").executes(ctx -> soaVerify(ctx.getSource(), false))))
+                .then(Commands.literal("threshold")
+                    .then(Commands.argument("count", IntegerArgumentType.integer(0, 4096))
+                        .executes(ctx -> soaThreshold(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count"))))))
             .then(Commands.literal("log")
                 .then(Commands.literal("monitors")
                     .then(Commands.literal("on").executes(ctx -> monitorToggle(ctx.getSource(), true)))
@@ -128,6 +140,31 @@ public final class NephritisCommand {
     private static int networkReset(CommandSourceStack source) {
         NetworkMetrics.reset();
         source.sendSuccess(() -> Component.literal("Nephritis network counters reset."), true);
+        return 1;
+    }
+
+    private static int soaStatus(CommandSourceStack source) {
+        for (String line : EntitySoAManager.detailLines()) {
+            source.sendSuccess(() -> Component.literal(line), false);
+        }
+        return EntitySoAManager.isEnabled() ? 1 : 0;
+    }
+
+    private static int soaToggle(CommandSourceStack source, boolean value) {
+        EntitySoAManager.setEnabled(value);
+        source.sendSuccess(() -> Component.literal("Nephritis SoA: " + EntitySoAManager.status()), true);
+        return 1;
+    }
+
+    private static int soaVerify(CommandSourceStack source, boolean value) {
+        EntitySoAManager.setVerifyMode(value);
+        source.sendSuccess(() -> Component.literal("Nephritis SoA verify mode: " + (value ? "ON" : "OFF")), true);
+        return 1;
+    }
+
+    private static int soaThreshold(CommandSourceStack source, int threshold) {
+        EntitySoAManager.setBreakEvenThreshold(threshold);
+        source.sendSuccess(() -> Component.literal("Nephritis SoA break-even threshold: " + threshold), true);
         return 1;
     }
 

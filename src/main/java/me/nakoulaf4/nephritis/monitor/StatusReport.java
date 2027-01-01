@@ -17,6 +17,7 @@ import me.nakoulaf4.nephritis.mixin.NephritisMixinPlugin;
 import me.nakoulaf4.nephritis.nativebridge.NativeBridge;
 import me.nakoulaf4.nephritis.network.NetworkMetrics;
 import me.nakoulaf4.nephritis.pathfinding.JpsPathEngine;
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,6 +44,7 @@ public final class StatusReport {
         lines.add("Mod compat: " + NephritisMixinPlugin.compatSummary());
         lines.add("Cramming: " + (CrammingDispatcher.isEnabled() ? "ON" : "OFF")
             + ", backend=" + CrammingDispatcher.backendStatus());
+        lines.add("EntitySoA: " + EntitySoAManager.status());
         lines.add("AABB SIMD kernel: " + NativeBridge.aabbKernel());
         lines.add("EntityQuery: " + EntityQueryIndex.status());
         lines.add("ColliderSkip: " + (ColliderSkip.isEnabled() ? "ON" : "OFF"));

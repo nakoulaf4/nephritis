@@ -44,6 +44,7 @@ public final class ForeignMixinGuard {
 
     private static volatile String foreignCubeCollisionMod;
     private static volatile String foreignFluidSkipMod;
+    private static volatile String foreignPushEntitiesMod;
 
     private ForeignMixinGuard() {}
 
@@ -53,6 +54,10 @@ public final class ForeignMixinGuard {
 
     public static String fluidSkipForeignMod() {
         return foreignFluidSkipMod;
+    }
+
+    public static String pushEntitiesForeignMod() {
+        return foreignPushEntitiesMod;
     }
 
     public static void checkCubeCollision(ClassNode targetClass) {
@@ -66,6 +71,13 @@ public final class ForeignMixinGuard {
         String foreign = findForeignMixinByHookToken(targetClass, "$nephritis$skip");
         if (foreign != null) {
             foreignFluidSkipMod = foreign;
+        }
+    }
+
+    public static void checkPushEntities(ClassNode targetClass) {
+        String foreign = findForeignMixinByHookToken(targetClass, "$nephritis$batchCramming");
+        if (foreign != null) {
+            foreignPushEntitiesMod = foreign;
         }
     }
 

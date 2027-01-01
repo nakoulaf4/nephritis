@@ -1,6 +1,7 @@
 package me.nakoulaf4.nephritis.mixin;
 
 import me.nakoulaf4.nephritis.entity.EntityQueryIndex;
+import me.nakoulaf4.nephritis.soa.EntitySoAManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -28,9 +29,15 @@ public abstract class LevelEntityQueryMixin {
         Predicate<? super Entity> predicate,
         CallbackInfoReturnable<List<Entity>> cir
     ) {
-        if (!EntityQueryIndex.isCandidatesEnabled() || EntityQueryIndex.isBypass()) return;
+        if (EntityQueryIndex.isBypass()) return;
         Level self = (Level) (Object) this;
         if (!(self instanceof ServerLevel level)) return;
+        List<Entity> soaResult = EntitySoAManager.queryRaw(level, except, bounds, predicate);
+        if (soaResult != null) {
+            cir.setReturnValue(soaResult);
+            return;
+        }
+        if (!EntityQueryIndex.isCandidatesEnabled()) return;
         List<Entity> result = EntityQueryIndex.query(level, except, bounds, predicate);
         if (result != null) cir.setReturnValue(result);
     }

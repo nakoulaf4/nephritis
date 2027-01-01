@@ -4,6 +4,7 @@ mod aabb;
 mod cramming;
 mod jni;
 mod simd;
+mod soa;
 
 pub(crate) const FLAG_PUSHABLE: u32 = 1 << 0;
 pub(crate) const FLAG_VEHICLE: u32 = 1 << 1;
